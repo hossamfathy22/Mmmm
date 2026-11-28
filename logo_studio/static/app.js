@@ -288,7 +288,8 @@ const STEPS = {
     const showWord = () => { if (!S.state.word) return; $('#nwRes').innerHTML = `<p><img src="/api/projects/${S.id}/file/word.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
       <p class="muted">نسبة العرض من الشعار: ${S.state.word.widen}. ما ليس له عائلة في الشعار: ${Object.values(S.state.word.odd || {}).reduce((a, b) => a + b, 0)}.</p>`; };
     const WHAT = t => t.replace('edge direction', 'اتجاه حافة').replace('stroke width', 'عرض ضربة').replace('height level', 'مستوى ارتفاع').replace('counter height', 'ارتفاع فراغ داخلي')
-      .replace('dot gap above', 'فراغ النقاط فوق').replace('dot gap below', 'فراغ النقاط تحت').replace('corner outer', 'زاوية خارجية').replace('corner inner', 'زاوية داخلية').replace(': turn', ': انعطاف').replace(': radius', ': نصف قطر');
+      .replace('dot gap above', 'فراغ النقاط فوق').replace('dot gap below', 'فراغ النقاط تحت').replace('corner outer', 'زاوية خارجية').replace('corner inner', 'زاوية داخلية').replace(': turn', ': انعطاف').replace(': radius', ': نصف قطر')
+      .replace(' (same place in the logo)', ' (مكانها نفسه في الشعار)').replace('join detail (under a counter)', 'تفصيل الاتصال (تحت فراغ داخلي)').replace('join detail (between letters)', 'تفصيل الاتصال (بين حرفين)');
     const showCheck = () => { const r = S.state.word_check; if (!r) return;
       const first = r.rounds[0], last = r.rounds[r.rounds.length - 1];
       let h = `<p>قبل: <b class="${first.off ? 'bad' : 'good'}">${first.off}</b> مخالفة من ${first.rows.length}. بعد التطبيق: <b class="${last.off ? 'bad' : 'good'}">${last.off}</b> مخالفة (${r.rounds.length - 1} جولة).</p>

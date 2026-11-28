@@ -1,6 +1,7 @@
 """A project on disk: the picture, the curves, the designer's marks and choices, every result. One folder per logo."""
 import os, json, uuid, time, numpy as np, cv2
 from shapely.geometry import Point
+from shapely.ops import unary_union
 from .vectorize import vectorize, parts_svg
 from .geom import polys_of, centrelines
 from .measure import measure_mark, spans, unify, gate, CATS
@@ -209,7 +210,9 @@ class Project:
         logo = dict(body, **{'dot%d' % i: d for i, d in enumerate(dot_parts)})
         _, logo_r = RCK.measure(logo, U, base)
         w = self.state['word']
-        hist, odd = RCK.recheck(g, logo_r, U, base, rounds=rounds, gap_above=w['gap_above'], gap_below=w['gap_below'])
+        lmj = [j['top'] for j in (self.state.get('letters') or {}).get('joins', []) if j['bottom'] < 0.05]
+        hist, odd = RCK.recheck(g, logo_r, U, base, rounds=rounds, gap_above=w['gap_above'], gap_below=w['gap_below'],
+                                logo_body=unary_union(list(body.values())), bar_top=float(np.mean(lmj)) if lmj else None)
         first, last = hist[0], hist[-1]
         cv2.imwrite(self.f('word_measures_before.png'), fsheet(RCK._parts(first['geom']), first['measure'], U, base))
         cv2.imwrite(self.f('word_measures_after.png'), fsheet(RCK._parts(last['geom']), last['measure'], U, base))

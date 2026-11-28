@@ -26,8 +26,10 @@ def _near(v, cands):
 def _ad(a, b):
     return abs(((a-b)+90) % 180-90)
 
-def compare(logo, new, tol_angle=1.0, tol_width=0.01, tol_turn=8.0, tol_radius=0.012, tol_level=0.02, tol_cut=3.0):
-    """every measured number of the new word next to the logo's: [{'what', 'logo', 'new', 'diff', 'ok'}]"""
+def compare(logo, new, tol_angle=1.0, tol_width=0.01, tol_turn=8.0, tol_radius=0.012, tol_level=0.02, tol_cut=3.0, px=0.0):
+    """every measured number of the new word next to the logo's: [{'what', 'logo', 'new', 'diff', 'ok'}]; px: one pixel of
+    the logo's picture in U (no difference smaller than that is a difference)"""
+    tol_radius = max(tol_radius, px); tol_width = max(tol_width, 0.6*px); tol_level = max(tol_level, px)
     rows = []
     lu, nu = logo['unified'], new['unified']
     la = [f['mean'] for f in lu['edge_angles']]
@@ -39,18 +41,30 @@ def compare(logo, new, tol_angle=1.0, tol_width=0.01, tol_turn=8.0, tol_radius=0
         m = _near(f['mean'], lw); d = abs(m-f['mean'])
         at = [q['at'] for q in new['outline']['pairs'] if f['min']-1e-6 <= q['width'] <= f['max']+1e-6]
         rows.append(dict(what='stroke width', new=f['mean'], logo=m, diff=round(d, 3), n=f['n'], ok=d <= tol_width, at=at))
-    for g in nu['corner_families']:
-        cand = [h for h in lu['corner_families'] if h['kind'] == g['kind']]
+    # corners: each against the logo's corner in the same place (edge directions in and out, a box corner or not);
+    # where the logo has none in that place, against the family of its kind and turn
+    places = logo['outline']['families'].get('corner_places') or []
+    dd = lambda a, b: abs((a-b+180) % 360-180)
+    rest = []
+    for c in new['outline']['corners']:
+        if c['kind'] == 'flat':
+            continue
+        same = [q for q in places if 'place' in c and q['kind'] == c['kind'] and q['boxy'] == c['place'][2] and dd(q['din'], c['place'][0]) <= 10 and dd(q['dout'], c['place'][1]) <= 10]
+        if same:
+            q = min(same, key=lambda q: (round(abs(q['turn']-c['turn'])/4), abs(q['radius']-c['radius'])))
+            lr = q['radius']; d = abs(lr-c['radius'])
+            rows.append(dict(what='corner %s %.0f° (same place in the logo): radius' % (c['kind'], q['turn']), new=c['radius'], logo=round(lr, 3),
+                             diff=round(d, 3), n=1, ok=d <= max(tol_radius, 0.12*lr), at=[c['at']]))
+        else:
+            rest.append(c)
+    for c in rest:
+        cand = [h for h in lu['corner_families'] if h['kind'] == c['kind']]
         if not cand:
-            rows.append(dict(what='corner %s %.0f°' % (g['kind'], g['turn']['mean']), new=None, logo=None, diff=None, n=g['turn']['n'], ok=False)); continue
-        h = min(cand, key=lambda h: abs(h['turn']['mean']-g['turn']['mean'])); dt = abs(h['turn']['mean']-g['turn']['mean'])
-        at = [c['at'] for c in new['corners'] if c['kind'] == g['kind'] and g['turn']['min'] <= c['turn'] <= g['turn']['max']]
-        rows.append(dict(what='corner %s: turn' % g['kind'], new=g['turn']['mean'], logo=h['turn']['mean'], diff=round(dt, 1), n=g['turn']['n'], ok=dt <= tol_turn, at=at))
-        lr = [r['mean'] for r in h['radii']]
-        for r in g['radii']:
-            m = _near(r['mean'], lr); d = abs(m-r['mean'])
-            rows.append(dict(what='corner %s %.0f°: radius' % (g['kind'], h['turn']['mean']), new=r['mean'], logo=m, diff=round(d, 3), n=r['n'], ok=d <= tol_radius,
-                             at=[c['at'] for c in new['corners'] if c['kind'] == g['kind'] and g['turn']['min'] <= c['turn'] <= g['turn']['max'] and r['min']-1e-6 <= c['radius'] <= r['max']+1e-6]))
+            rows.append(dict(what='corner %s %.0f°' % (c['kind'], c['turn']), new=None, logo=None, diff=None, n=1, ok=False, at=[c['at']])); continue
+        h = min(cand, key=lambda h: abs(h['turn']['mean']-c['turn'])); dt = abs(h['turn']['mean']-c['turn'])
+        m = _near(c['radius'], [r['mean'] for r in h['radii']]); d = abs(m-c['radius'])
+        rows.append(dict(what='corner %s: turn' % c['kind'], new=c['turn'], logo=h['turn']['mean'], diff=round(dt, 1), n=1, ok=dt <= tol_turn, at=[c['at']]))
+        rows.append(dict(what='corner %s %.0f°: radius' % (c['kind'], h['turn']['mean']), new=c['radius'], logo=m, diff=round(d, 3), n=1, ok=d <= tol_radius, at=[c['at']]))
     ll = [l['height'] for l in logo.get('body_levels', logo['levels'])]
     for l in new.get('body_levels', new['levels']):
         m = _near(l['height'], ll); d = abs(m-l['height'])
@@ -100,13 +114,13 @@ def place_dots(body, dots, U, gap_above, gap_below):
             out.append(affinity.translate(d, 0, (col.bounds[3]+gap_below*U)-y0))
     return out
 
-def recheck(new_geom, logo_measure, U, baseline, rounds=2, gap_above=None, gap_below=None, logo_dots=None):
+def recheck(new_geom, logo_measure, U, baseline, rounds=2, gap_above=None, gap_below=None, logo_dots=None, logo_body=None, bar_top=None):
     """measure the new word, compare, apply the logo's numbers again (directions, widths, corner radii, horizontal
     strokes onto the logo's levels by role; dots at the logo's gap from their letter), measure and compare again.
     logo_measure: full_measure of the logo (with 'outline' and 'levels'); logo_dots: the logo's dot gaps
     (from the letter map), else measured on the logo."""
     def rows_of(geom, r):
-        rows = compare(logo_measure, r)
+        rows = compare(logo_measure, r, px=1.0/U)
         body, dots = split_dots(geom, U)
         for g in dot_gaps(body, dots, U):
             ref = gap_above if g['where'] == 'above' else gap_below
@@ -135,6 +149,21 @@ def recheck(new_geom, logo_measure, U, baseline, rounds=2, gap_above=None, gap_b
         hist.append(dict(rows=rows_of(geom, r), measure=r, geom=geom))
         if sum(not x['ok'] for x in hist[-1]['rows']) == 0:
             break
+    # the join details: under the bar, between the strokes standing on it, what the logo leaves out (the V notch under
+    # the م's counter) is left out of the new word at the windows of the same role and a near width; then measured again
+    if logo_body is not None and bar_top is not None:
+        from . import joins as JN
+        temps = JN.templates(logo_body, U, baseline, bar_top, logo_corners=logo_measure['outline']['corners'])
+        body, dots = split_dots(geom, U)
+        body, done = JN.apply(body, temps, U, baseline, bar_top)
+        geom = unary_union([body]+dots).buffer(0)
+        parts, r = measure(geom, U, baseline)
+        rows = rows_of(geom, r)
+        for d in done:
+            if d.get('applied') is not None:
+                rows.append(dict(what='join detail (%s)' % ('under a counter' if d['counter'] else 'between letters'), new=d['gap'], logo=d.get('template_gap'),
+                                 diff=None, n=1, ok=True, at=[[d['x'], baseline]], applied=d['applied'], depth=d.get('depth')))
+        hist.append(dict(rows=rows, measure=r, geom=geom, joins=done, templates=[{k: v for k, v in t.items() if k != 'shape'} for t in temps]))
     return hist, odd
 
 def table_image(rows_before, rows_after, title_before='before', title_after='after', W=1500):

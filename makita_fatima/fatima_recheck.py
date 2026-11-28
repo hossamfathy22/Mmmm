@@ -13,7 +13,10 @@ p, U, base = g['p'], g['U'], g['base']
 logo = {k: p.polys[k] for k in ('part_01', 'part_02', 'part_03', 'part_06')}
 _, logo_r = RC.measure(logo, U, base)                                   # the logo's complete measurements (its body levels apart)
 # the logo's dot gaps from the letter map: two dots above the ت 0.085 U over it, two below the ي 0.037 U under it
-hist, odd = RC.recheck(g['final'], logo_r, U, base, rounds=3, gap_above=0.085, gap_below=0.037)
+from shapely.ops import unary_union as _uu
+# join details from the logo's word bodies (the bar that carries the word: baseline to 0.313, the letter map's joins)
+hist, odd = RC.recheck(g['final'], logo_r, U, base, rounds=3, gap_above=0.085, gap_below=0.037,
+                       logo_body=_uu([p.polys['part_01'], p.polys['part_02']]), bar_top=0.313)
 for i, h in enumerate(hist):
     off = [r for r in h['rows'] if not r['ok']]
     print('round %d: %d measures, %d off' % (i, len(h['rows']), len(off)))
@@ -29,10 +32,3 @@ cv2.imwrite(os.path.join(ROOT, 'fatima_final.png'), render_png([(fin, (25, 25, 2
 open(os.path.join(ROOT, 'fatima_final.svg'), 'w').write(polygon_svg(affinity.translate(fin, -b[0]+5, -b[1]+5), (b[2]-b[0]+10, b[3]-b[1]+10), title='fatima'))
 iou = fin.intersection(first['geom']).area/fin.union(first['geom']).area
 print('the word moved by applying again: IoU %.4f' % iou)
-if os.environ.get('DBG'):
-    from logo_studio.core import outline as OL
-    m = OL.measure(RC._parts(first['geom']), U)
-    for e in m['edges']:
-        h = (base-e['c'][1])/U
-        if abs(e['angle']) < 2 and e['length'] > 0.1 and any(abs(h-x) < 0.03 for x in (1.248, 0.947, 0.693, 0.641)):
-            print('edge at h %.3f x %.2f len %.2f' % (h, e['c'][0]/U, e['length']))

@@ -185,8 +185,30 @@ def measure(polys, U, step=0.01, win=0.03, straight_r=1.0, min_edge=0.05, min_tu
         e['c'] = e['c'].tolist(); e['u'] = e['u'].tolist(); e['angle'] = round(e['angle'], 2); e['length'] = round(e['length'], 3); e['straight_dev'] = round(e['straight_dev'], 4)
     for c in corners:
         c['at'] = np.asarray(c['at']).tolist()
+    # each corner's place: the directions of the edge coming in and the edge going out (in the outline's own turning
+    # sense, so a box's top-left and top-right differ), and whether both edges face a counter (a box around a counter)
+    partner = {}
+    for q in pairs:
+        partner.setdefault(q['a'], q['b']); partner.setdefault(q['b'], q['a'])
+    for rk, v in rings.items():
+        ks, cs = v['edges'], v['corners']
+        if not ks:
+            continue
+        P = v['P']; area = 0.5*np.sum(P[:, 0]*np.roll(P[:, 1], -1)-np.roll(P[:, 0], -1)*P[:, 1]); flip = (area < 0) != v['hole']
+        for t, ci in enumerate(cs):
+            ein, eout = ks[t], ks[(t+1) % len(ks)]
+            din = np.degrees(np.arctan2(-edges[ein]['u'][1], edges[ein]['u'][0])) % 360
+            dout = np.degrees(np.arctan2(-edges[eout]['u'][1], edges[eout]['u'][0])) % 360
+            if flip:
+                din, dout = (dout+180) % 360, (din+180) % 360
+            # a box corner: a counter close by (half a unit), on the letter's outside outline
+            at = np.asarray(corners[ci]['at'], float)
+            boxy = (not v['hole']) and any(LinearRing(rr['P']).distance(Point(*at)) < 0.5*U for rr in rings.values() if rr['hole'] and rr['part'] == v['part'])
+            corners[ci]['place'] = [round(float(din), 1), round(float(dout), 1), bool(boxy)]
+    places = [dict(din=c['place'][0], dout=c['place'][1], boxy=c['place'][2], kind=c['kind'], turn=c['turn'], radius=c['radius'])
+              for c in corners if 'place' in c and c['kind'] != 'flat']
     return dict(edges=edges, corners=corners, pairs=pairs, rings={k: dict(part=v['part'], g=v['g'], hole=v['hole'], edges=v['edges'], corners=v['corners']) for k, v in rings.items()},
-                families=dict(edge_angles=angle_f, widths=width_f, corners=corner_f), straight_share=round(float(min(on_edges, 1.0)), 3))
+                families=dict(edge_angles=angle_f, widths=width_f, corners=corner_f, corner_places=places), straight_share=round(float(min(on_edges, 1.0)), 3))
 
 # ---------------------------------------------------------------- drawing back
 def _fillet(V, R, steps=10):
@@ -218,10 +240,18 @@ def _snap_width(w, fams, tol=0.03):
         return w
     m = min(ms, key=lambda m: abs(m-w)); return m if abs(m-w) < tol else w
 
-def _snap_radius(c, fams, turn_tol=12.0):
-    """the radius of the corner family of this kind and turn, the radius family nearest to the corner's own"""
+def _snap_radius(c, fams, turn_tol=12.0, place_tol=10.0, places=None):
+    """the radius of the logo's corner in the same place (same edge directions coming in and going out, same kind, a box
+    corner or not), when the logo has one; otherwise the corner family of this kind and turn, the radius family nearest
+    to the corner's own"""
     if c['kind'] == 'flat':
         return 0.0
+    if places and 'place' in c:
+        din, dout, boxy = c['place']
+        dd = lambda a, b: abs((a-b+180) % 360-180)
+        same = [q for q in places if q['kind'] == c['kind'] and q['boxy'] == boxy and dd(q['din'], din) <= place_tol and dd(q['dout'], dout) <= place_tol]
+        if same:                                                             # the closest of them: by turn, then by radius
+            return float(min(same, key=lambda q: (round(abs(q['turn']-c['turn'])/4), abs(q['radius']-c['radius'])))['radius'])
     gs = [g for g in fams if g['kind'] == c['kind'] and (g['turn']['min']-turn_tol/2 <= c['turn'] <= g['turn']['max']+turn_tol/2)]
     if not gs:
         return c['radius']
@@ -309,7 +339,7 @@ def redraw(polys, m, U, level=5, families=None, levels=None, baseline=None, leve
                     if v is None or np.linalg.norm(v-np.array(cc['at'])) > 0.4*U:
                         v = np.array(cc['at'], float)
                     V.append(v)
-                    R.append(0.0 if level < 2 else (cc['radius'] if level < 5 else _snap_radius(cc, fam['corners']))*U)
+                    R.append(0.0 if level < 2 else (cc['radius'] if level < 5 else _snap_radius(cc, fam['corners'], places=fam.get('corner_places')))*U)
                 V = np.array(V); P = _fillet(V, np.array(R)) if level >= 2 else V
                 g = Polygon(P).buffer(0) if len(P) >= 3 else Polygon()
                 rs.append(g if not g.is_empty else Polygon(ring.coords))
