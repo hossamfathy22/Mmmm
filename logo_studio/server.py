@@ -93,6 +93,17 @@ def full(pid: str, body: dict):
     p.state['step'] = max(p.state.get('step', 1), 6); p.save()
     return J({k: v for k, v in r.items()})
 
+@app.post('/api/projects/{pid}/letters')
+def letters(pid: str, body: dict):
+    p = P(pid)
+    if not body.get('paths'):
+        raise HTTPException(400, 'draw one path through each letter first')
+    return J(p.letters(body['paths'], body.get('names'), body.get('dots'), body.get('parts')))
+
+@app.get('/api/projects/{pid}/letters.png')
+def letters_png(pid: str):
+    return FileResponse(P(pid).f('letters.png'), media_type='image/png', filename='letters.png')
+
 @app.get('/api/projects/{pid}/redraw_check.png')
 def redraw_png(pid: str):
     return FileResponse(P(pid).f('redraw_check.png'), media_type='image/png', filename='redraw_check.png')
@@ -147,7 +158,8 @@ def report(pid: str):
                reference={k: v for k, v in (s.get('reference') or {}).items() if k not in ('glyph_path', 'word_path', 'edges')},
                design=s.get('design'), checks=(s.get('result') or {}).get('checks'),
                complete_measurements=(s.get('full') or {}).get('unified'), levels=(s.get('full') or {}).get('levels'),
-               redraw_check=(s.get('full') or {}).get('redraw'))
+               redraw_check=(s.get('full') or {}).get('redraw'),
+               letter_map={k: v for k, v in (s.get('letters') or {}).items() if k != 'paths'})
     return Response(json.dumps(_np(out), ensure_ascii=False, indent=1), media_type='application/json',
                     headers={'Content-Disposition': 'attachment; filename="logo_report.json"'})
 

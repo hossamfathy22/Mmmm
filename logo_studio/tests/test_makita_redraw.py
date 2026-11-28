@@ -27,6 +27,20 @@ def run(verbose=True):
     assert rd[2]['iou'] > 0.99 and rd[2]['max_off'] < 0.03                     # each element's own numbers: one pixel
     assert rd[5]['iou'] > 0.975 and rd[5]['max_off'] < 0.08                    # all unified
     assert c.get(f'/api/projects/{pid}/redraw_check.png').status_code == 200
+    # the letter map from the designer's paths (one per letter, drawn on the logo)
+    import json
+    lm = json.load(open(os.path.join(os.path.dirname(IMG), 'makita_letters.json')))
+    r = c.post(f'/api/projects/{pid}/letters', json=lm).json()
+    forms = [l['form'] for l in r['letters']]
+    say('letters', [(l['name'], l['form'], l['bottom'], l['top']) for l in r['letters']])
+    for j in r['joins']:
+        say('join', j['right']+1, '->', j['left']+1, j['bottom'], j['top'], j['width'], j['kind'])
+    assert forms == ['initial', 'final', 'initial', 'medial', 'medial', 'final']
+    assert len(r['joins']) == 4 and all(abs(j['width']-0.31) < 0.03 for j in r['joins'])          # every join: one stroke width
+    assert [round(j['bottom'], 1) for j in r['joins']] == [0.0, 0.0, 0.1, 0.3]                    # the stair: 0, 0, 0.14, 0.27
+    dots = {d['part']: l['index'] for l in r['letters'] for d in l['dots']}
+    assert dots == {'part_03': 4, 'part_06': 3}
+    assert c.get(f'/api/projects/{pid}/letters.png').status_code == 200
     return pid
 
 def test_makita_redraw():

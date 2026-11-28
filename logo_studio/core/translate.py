@@ -1,0 +1,298 @@
+"""A reference letter in the logo's vocabulary: the reference decides the structure (which strokes, where the loop is,
+where the stem stands, where it joins); the logo decides every number.
+
+  1. the reference word is set on the logo's baseline, scaled so its alif is as tall as the logo's, widened by the
+     logo's proportion, and leaned like the logo's verticals;
+  2. each centre-line is cut into straight pieces; each piece takes the nearest of the logo's stroke directions
+     (a near minor family if one is close, otherwise the nearest main family), and neighbouring pieces meet where
+     their lines cross: a round bowl becomes the logo's box;
+  3. horizontal pieces go onto the logo's levels of horizontal strokes, free ends of uprights onto the logo's top
+     levels;
+  4. every piece is drawn with the logo's stroke width; free ends are cut like the logo's (a horizontal's end along
+     the lean, an upright's end level);
+  5. the outline is drawn again with the logo's families (edge directions, widths, corner radii by kind and turn)."""
+import numpy as np
+from shapely.geometry import Polygon, LineString, Point
+from shapely.ops import unary_union
+from shapely import affinity
+from .geom import centrelines
+from . import outline as OL
+
+def _ang(v):
+    a = np.degrees(np.arctan2(-v[1], v[0])) % 180
+    return float(a-180 if a > 135 else a)
+
+def _ad(a, b):
+    return abs(((a-b)+90) % 180-90)
+
+def _rdp(P, eps):
+    if len(P) < 3:
+        return P
+    a, b = P[0], P[-1]; ab = b-a; L = np.linalg.norm(ab)
+    d = np.abs(ab[0]*(P[:, 1]-a[1])-ab[1]*(P[:, 0]-a[0]))/L if L > 1e-9 else np.linalg.norm(P-a, axis=1)
+    i = int(np.argmax(d))
+    if d[i] > eps:
+        return np.vstack([_rdp(P[:i+1], eps)[:-1], _rdp(P[i:], eps)])
+    return np.array([a, b])
+
+def _inter(c1, u1, c2, u2):
+    M = np.array([u1, -u2]).T
+    if abs(np.linalg.det(M)) < 1e-6:
+        return None
+    t = np.linalg.solve(M, c2-c1); return c1+u1*t[0]
+
+def vocabulary(logo_polys, U, baseline, m=None, main_share=0.15):
+    """the logo's words: stroke directions (main and minor families), width, levels of horizontal strokes, top levels"""
+    m = m or OL.measure(logo_polys, U)
+    fam = m['families']; angs = [f for f in fam['edge_angles'] if f['n'] >= 2]
+    main = [f['mean'] for f in angs if f['share'] >= main_share]; minor = [f['mean'] for f in angs if f['share'] < main_share]
+    W = max((f for f in fam['widths'] if f['n'] >= 2), key=lambda f: f['weight'])['mean']
+    hc = [(baseline-p['at'][1])/U for p in m['pairs'] if abs(p['angle']) < 3]
+    levels = [f['mean'] for f in OL.clusters(hc, gap=0.05)] if hc else [W/2]
+    he = [((baseline-e['c'][1])/U, e['length']) for e in m['edges'] if abs(e['angle']) < 3 and e['length'] > 0.05]
+    edge_levels = [f['mean'] for f in OL.clusters([h for h, _ in he], [l for _, l in he], gap=0.04)]
+    vert = [a for a in main if a > 45]
+    return dict(main=main, minor=minor, width=W, levels=sorted(levels), edge_levels=sorted(edge_levels),
+                lean=(90-vert[0]) if vert else 0.0, families=fam, measure=m)
+
+def _snap_dir(a, voc, near=4.0):
+    cand = [(abs(_ad(a, f)), f) for f in voc['minor']+voc['main']]
+    d, f = min(cand)
+    if d <= near:
+        return f
+    return min(voc['main'], key=lambda f: _ad(a, f))
+
+def skeleton(poly, U, eps=0.1, prune=0.08, spur=0.3, others=()):
+    """the reference letter's centre-lines as straight pieces: [{'P': polyline, 'ends': [...]}]; short spurs
+    (serifs, hooks, tails: a free end on a piece shorter than spur U joined to the rest) are left out"""
+    edges, _ = centrelines(poly, U, recentred=False, prune=prune)     # recentring scrambles the order in thick glyphs
+    out = []
+    for e in edges:
+        P = np.asarray(e['P'], float)
+        if len(P) < 2:
+            continue
+        L = float(np.sum(np.linalg.norm(np.diff(P, axis=0), axis=1)))/U
+        if len(edges) > 1 and L < spur and e['ends'].count('end') == 1:
+            free = P[0] if e['ends'][0] == 'end' else P[-1]
+            if not any(o.distance(Point(*free)) < 0.35*U for o in others):      # a short stroke reaching the next letter is a join: kept
+                continue
+        Q = _rdp(P, eps*U)
+        keep = [Q[0]]                                                            # pieces shorter than 0.08 U melt into their neighbours
+        for q in Q[1:-1]:
+            if np.linalg.norm(q-keep[-1]) >= 0.08*U:
+                keep.append(q)
+        keep.append(Q[-1]); out.append(dict(P=np.array(keep), ends=list(e['ends'])))
+    return out
+
+def snap(sk, U, baseline, voc, level_tol=0.22, top_tol=0.3):
+    """each straight piece onto the logo's directions and levels; neighbours meet where their lines cross"""
+    lv = voc['levels']; tops = [h for h in voc['edge_levels'] if h > 0.5]
+    # two free ends of one letter almost touching are one corner the reference rounds (or puts an ear on)
+    fe = [(i, k) for i, e in enumerate(sk) for k in (0, 1) if e['ends'][k] == 'end']
+    for x_ in range(len(fe)):
+        for y_ in range(x_+1, len(fe)):
+            (i, k), (j, m_) = fe[x_], fe[y_]
+            if i != j and np.linalg.norm(sk[i]['P'][0 if k == 0 else -1]-sk[j]['P'][0 if m_ == 0 else -1]) < 0.3*U:
+                sk[i]['ends'][k] = 'junction'; sk[j]['ends'][m_] = 'junction'
+    out = []
+    for e in sk:
+        P = e['P']; pieces = []; npc = len(P)-1
+        for k_, (a, b) in enumerate(zip(P[:-1], P[1:])):
+            if np.linalg.norm(b-a) < 1e-6:
+                continue
+            ang = _snap_dir(_ang(b-a), voc) if np.linalg.norm(b-a) >= 0.3*U else min(voc['main'], key=lambda f: _ad(_ang(b-a), f))
+            at_join = (k_ == 0 and e['ends'][0] == 'join') or (k_ == npc-1 and e['ends'][1] == 'join')
+            low = (baseline-(a[1]+b[1])/2)/U < 0.4
+            if (at_join or low) and _ad(_ang(b-a), 0) < 35:
+                ang = 0.0                                                         # the letter map: joins, and strokes on the baseline, are horizontal
+                at_join = True
+            r = np.radians(ang); u = np.array([np.cos(r), -np.sin(r)])
+            if u@(b-a) < 0:
+                u = -u
+            c = (a+b)/2
+            if abs(ang) < 1e-6 or _ad(ang, 0) < 1:                                  # a horizontal: onto the nearest level
+                h = (baseline-c[1])/U; near = min(voc.get('join_levels') or lv, key=lambda x: abs(x-h)) if at_join else min(lv, key=lambda x: abs(x-h))
+                if abs(near-h) <= level_tol or at_join:
+                    c = np.array([c[0], baseline-near*U])
+            if pieces and _ad(pieces[-1]['ang'], ang) < 1:                       # same direction: one piece
+                q = pieces[-1]; q['c'] = (q['c']*q['n']+c)/(q['n']+1); q['n'] += 1; q['b'] = b
+                continue
+            pieces.append(dict(c=c, u=u, ang=ang, a=a, b=b, n=1))
+        if not pieces:
+            continue
+        # a short piece in the middle of a line (a corner the reference rounds) melts into its neighbours
+        k_ = 1
+        while k_ < len(pieces)-1:
+            if np.linalg.norm(pieces[k_]['b']-pieces[k_]['a']) < 0.15*U:
+                pieces.pop(k_)
+                if _ad(pieces[k_-1]['ang'], pieces[k_]['ang']) < 1:
+                    q = pieces[k_-1]; r_ = pieces.pop(k_); q['c'] = (q['c']+r_['c'])/2; q['b'] = r_['b']
+                continue
+            k_ += 1
+        V = [pieces[0]['a']]
+        for p0, p1 in zip(pieces[:-1], pieces[1:]):
+            v = _inter(p0['c'], p0['u'], p1['c'], p1['u'])
+            V.append(v if v is not None and np.linalg.norm(v-p0['b']) < 1.2*U else (p0['b']+p1['a'])/2)
+        V.append(pieces[-1]['b'])
+        V = np.array(V, float)
+        # the end points lie on their piece's line
+        for k, pc in ((0, pieces[0]), (-1, pieces[-1])):
+            V[k] = pc['c']+pc['u']*((V[k]-pc['c'])@pc['u'])
+        # free ends: the reference's centre-line stops about half a stroke short of the stroke's end, so it is carried
+        # out to the end; an upright's end then goes onto the nearest of the logo's levels (its tops, its baseline)
+        for k, which in ((0, 0), (-1, 1)):
+            if e['ends'][which] != 'end' or len(V) < 2:
+                continue
+            pc = pieces[0] if k == 0 else pieces[-1]
+            out_ = V[k]-V[1 if k == 0 else -2]; out_ = out_/(np.linalg.norm(out_)+1e-9)
+            V[k] = V[k]+out_*voc['width']*U/2
+            if _ad(pc['ang'], 0) > 45 and voc['edge_levels']:
+                h = (baseline-V[k][1])/U; near = min(voc['edge_levels'], key=lambda x: abs(x-h))
+                if abs(near-h) <= top_tol and abs(out_[1]) > 1e-6:
+                    V[k] = V[k]+out_*(((baseline-near*U)-V[k][1])/out_[1])
+        out.append(dict(P=V, ends=e['ends'], angles=[p['ang'] for p in pieces], orig=[np.asarray(e['P'][0]), np.asarray(e['P'][-1])]))
+    # junctions: the ends that met at one place in the reference meet at one place again (each edge was snapped alone)
+    js = [(i, k) for i, e in enumerate(out) for k in (0, 1) if e['ends'][k] == 'junction']
+    done = set(); links = []
+    for a in js:
+        if a in done:
+            continue
+        grp = [b for b in js if np.linalg.norm(out[a[0]]['orig'][a[1]]-out[b[0]]['orig'][b[1]]) < 0.35*U]
+        # every stroke keeps its direction: each is carried along its own line to the line of the longest stroke
+        # meeting there (strokes parallel to it go to where the two longest different strokes cross)
+        ends_ = []
+        for i, k in grp:
+            P_ = out[i]['P']; a_, b_ = (P_[0], P_[1]) if k == 0 else (P_[-1], P_[-2]); u_ = a_-b_; L_ = np.linalg.norm(u_)
+            ends_.append((L_, a_, u_/L_ if L_ > 1e-6 else np.array([1.0, 0]), i, k))
+        ends_.sort(key=lambda t: -t[0]); A = ends_[0]; cross = None
+        for t in ends_[1:]:
+            if abs(A[2]@t[2]) < 0.97:
+                cross = _inter(A[1], A[2], t[1], t[2]); break
+        for L_, a_, u_, i, k in ends_:
+            if (i, k) == (A[3], A[4]):
+                v_ = cross
+            elif abs(A[2]@u_) < 0.97:
+                v_ = _inter(a_, u_, A[1], A[2])
+            else:
+                v_ = cross
+            if v_ is not None and np.linalg.norm(v_-a_) < 0.6*U:
+                out[i]['P'][0 if k == 0 else -1] = v_
+            done.add((i, k))
+        anchor = out[A[3]]['P'][0 if A[4] == 0 else -1]
+        for L_, a_, u_, i, k in ends_:
+            q_ = out[i]['P'][0 if k == 0 else -1]
+            if np.linalg.norm(q_-anchor) > 0.12*U:                               # a real gap left: a short stroke joins them
+                links.append(dict(P=np.array([q_, anchor], float), ends=['junction', 'junction'], angles=[], orig=[q_, anchor]))
+    out = out+links
+    out = [e for e in out if np.sum(np.linalg.norm(np.diff(np.asarray(e['P']), axis=0), axis=1)) >= 0.1*U]    # nothing shorter than 0.1 U is a stroke
+    # two strokes meeting alone at a junction are one line with a corner (drawn with a sharp mitre, as the logo's)
+    def key(p_):
+        return (round(float(p_[0]), 1), round(float(p_[1]), 1))
+    merged = True
+    while merged:
+        merged = False
+        deg = {}
+        for i, e in enumerate(out):
+            for k in (0, 1):
+                if e['ends'][k] == 'junction':
+                    deg.setdefault(key(e['P'][0 if k == 0 else -1]), []).append((i, k))
+        for pt, mem in deg.items():
+            if len(mem) == 2 and mem[0][0] != mem[1][0]:
+                (i, ki), (j, kj) = mem
+                A_ = out[i]['P'] if ki == 1 else out[i]['P'][::-1]               # ends at the junction
+                B_ = out[j]['P'] if kj == 0 else out[j]['P'][::-1]               # starts at the junction
+                ta = A_[-1]-A_[-2]; tb = B_[1]-B_[0]
+                if ta@tb < -0.9*np.linalg.norm(ta)*np.linalg.norm(tb):          # turning back on itself (over ~155 deg): two strokes, not a corner
+                    continue
+                ea = out[i]['ends'][1-ki]; eb = out[j]['ends'][1-kj]
+                new_ = dict(P=np.vstack([A_, B_[1:]]), ends=[ea, eb], angles=[], orig=[A_[0], B_[-1]])
+                out = [e for x, e in enumerate(out) if x not in (i, j)]+[new_]; merged = True
+                break
+    return out
+
+def body(snapped, U, voc):
+    """every piece with the logo's width; free ends cut like the logo's"""
+    W = voc['width']*U; lean = np.radians(voc['lean']); parts = []
+    for e in snapped:
+        P = np.asarray(e['P'], float)
+        for which in (0, 1):                                                     # junction ends run half a width into what they meet
+            if e['ends'][which] == 'junction' and len(P) >= 2:
+                Q = P if which == 1 else P[::-1]; d = Q[-1]-Q[-2]; d = d/(np.linalg.norm(d)+1e-9)
+                Q = np.vstack([Q[:-1], Q[-1]+d*W/2]); P = Q if which == 1 else Q[::-1]
+        for which in (0, 1):                                                     # carry free ends out by a width, to be cut; joins run on
+            if e['ends'][which] in ('end', 'join'):
+                Q = P if which == 1 else P[::-1]; d = Q[-1]-Q[-2]; d = d/(np.linalg.norm(d)+1e-9)
+                Q = np.vstack([Q[:-1], Q[-1]+d*W]); P = Q if which == 1 else Q[::-1]
+        g = LineString(P).buffer(W/2, cap_style=2, join_style=2, mitre_limit=4.0)
+        for which in (0, 1):
+            if e['ends'][which] != 'end':
+                continue
+            Q = P if which == 1 else P[::-1]; d = Q[-1]-Q[-2]; d = d/(np.linalg.norm(d)+1e-9)
+            end = Q[-1]-d*W                                                       # where the stroke ends (the snapped end point)
+            horiz = _ad(_ang(d), 0) < 45
+            cut = np.array([np.sin(lean), -np.cos(lean)]) if horiz else np.array([1.0, 0.0])   # along the lean / level
+            nrm = np.array([-cut[1], cut[0]]); nrm = nrm if nrm@d > 0 else -nrm
+            if horiz:
+                end = end+d*(W/2)*abs(np.tan(lean))*0                            # the cut passes through the stroke's centre at its end
+            L = 4*W
+            g = g.difference(Polygon([end+cut*L, end-cut*L, end-cut*L+nrm*L, end+cut*L+nrm*L]))
+        parts.append(g)
+    return unary_union(parts).buffer(0)
+
+# the dots of each Arabic letter (count, side), for a reference glyph drawn without them
+DOTS = {'ب': (1, 'below'), 'ت': (2, 'above'), 'ث': (3, 'above'), 'ج': (1, 'below'), 'خ': (1, 'above'), 'ذ': (1, 'above'), 'ز': (1, 'above'),
+        'ش': (3, 'above'), 'ض': (1, 'above'), 'ظ': (1, 'above'), 'غ': (1, 'above'), 'ف': (1, 'above'), 'ق': (2, 'above'), 'ن': (1, 'above'),
+        'ي': (2, 'below'), 'ة': (2, 'above'), 'ئ': (0, 'above')}
+
+def word(font_bytes, text, logo_polys, U, baseline, voc=None, widen=1.0, alif_height=None, x_right=None, eps=0.1):
+    """the reference word in the logo's vocabulary: returns the letters [{'char', 'name', 'ref', 'skeleton', 'body',
+    'marks'}] and the scale used"""
+    from .reference import shape_word
+    voc = voc or vocabulary(logo_polys, U, baseline)
+    gl, _ = shape_word(font_bytes, text)
+    alif = [g for g in gl if g['char'] == 'ا' and not g['poly'].is_empty]
+    ah = alif_height if alif_height else max((baseline-q.bounds[1])/U for q in logo_polys.values())
+    s = ah*U/alif[0]['poly'].bounds[3] if alif else 1.0
+    T = np.tan(np.radians(voc['lean']))
+    letters = []
+    for g in gl:
+        if g['poly'].is_empty:
+            continue
+        q = affinity.affine_transform(g['poly'], [s*widen, 0, 0, -s, 0, baseline])     # y down, on the logo's baseline
+        q = affinity.affine_transform(q, [1, -T, 0, 1, T*baseline, 0])                 # leaned like the logo
+        parts = list(q.geoms) if q.geom_type == 'MultiPolygon' else [q]
+        big = max(p.area for p in parts)
+        main = unary_union([p for p in parts if p.area > 0.2*big]); marks = [p for p in parts if p.area <= 0.2*big]
+        letters.append(dict(char=g['char'], name=g['name'], ref=q, main=main, marks=marks))
+    for i, l in enumerate(letters):                                             # a free end touching another letter is a join
+        others = [o['main'] for j, o in enumerate(letters) if j != i]; sk = skeleton(l['main'], U, eps=eps, others=others)
+        for e in sk:
+            for which, k in ((0, 0), (1, -1)):
+                if e['ends'][which] == 'end' and any(o.distance(Point(*e['P'][k])) < 0.35*U for o in others):
+                    e['ends'][which] = 'join'
+        sn = snap(sk, U, baseline, voc); l.update(skeleton=sk, snapped=sn, body=body(sn, U, voc))
+    if x_right is not None and letters:
+        dx = x_right-max(l['ref'].bounds[2] for l in letters)
+        for l in letters:
+            for k in ('ref', 'body'):
+                l[k] = affinity.translate(l[k], dx, 0)
+            l['marks'] = [affinity.translate(mk, dx, 0) for mk in l['marks']]
+            for key in ('skeleton', 'snapped'):
+                for e in l[key]:
+                    e['P'] = np.asarray(e['P'])+[dx, 0]
+    return letters, s, voc
+
+def finish(letters, U, voc, baseline=None, floor=None):
+    """the whole word drawn again with the logo's families (edge directions, widths, corner radii); with floor (U
+    above the baseline), nothing goes below the logo's lowest level"""
+    g = unary_union([l['body'] for l in letters]).buffer(0)
+    if floor is not None and baseline is not None:
+        x0, y0, x1, y1 = g.bounds
+        g = g.intersection(Polygon([(x0-10, y0-10), (x1+10, y0-10), (x1+10, baseline-floor*U), (x0-10, baseline-floor*U)])).buffer(0)
+    # notches and nubs smaller than a stroke (where the reference's centre-lines meet) close and open away; the
+    # redraw below gives back the logo's sharp corners and radii
+    r = 0.04*U                                                                  # only slivers and pin-holes; the rest is the redraw's
+    g = g.buffer(r, join_style=2, mitre_limit=10).buffer(-r, join_style=2, mitre_limit=10).buffer(0)
+    parts = {'w%d' % i: q for i, q in enumerate(getattr(g, 'geoms', [g])) if q.area > (0.2*U)**2}
+    shapes, m, odd = OL.apply(parts, voc['measure'], U)
+    return unary_union(list(shapes.values())), odd

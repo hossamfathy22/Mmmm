@@ -8,6 +8,7 @@ from .reference import shape_word, to_logo, place
 from .build import build, polygon_svg, render_png
 from .fullmeasure import full_measure, sheet as full_sheet
 from . import outline as OL
+from . import letters as LT
 
 ROOT = os.environ.get('LOGO_STUDIO_PROJECTS', os.path.join(os.path.dirname(os.path.dirname(__file__)), 'projects'))
 
@@ -136,6 +137,28 @@ class Project:
         r['parts'] = names
         self.state['full'] = r; self.save()
         return r
+
+    # ---------- step 5b: the letter map (the designer draws one path through each letter, right to left)
+    def letters(self, paths, names=None, dots=None, parts=None):
+        names_all = [q['name'] for q in self.state['parts']]
+        dots = {k: int(v) for k, v in (dots or {}).items() if k in names_all}
+        use = parts or names_all
+        polys = {k: self.polys[k] for k in use if k in self.polys}
+        for d in dots:
+            polys.setdefault(d, self.polys[d])
+        P = sorted([dict(points=q) for q in paths if len(q) >= 2], key=lambda q: -float(np.mean(np.array(q['points'])[:, 0])))
+        body = {k: v for k, v in polys.items() if k not in dots}
+        # only the parts the paths go through are the word
+        from shapely.geometry import LineString
+        body = {k: v for k, v in body.items() if any(v.distance(LineString(q['points'])) < 0.2*self.state['U'] for q in P)}
+        polys = dict(body, **{d: self.polys[d] for d in dots})
+        fam = ((self.state.get('full') or {}).get('unified') or {}).get('edge_angles')
+        L, J = LT.letter_map(polys, P, self.state['U'], self.state['baseline'], fam, names=names, dots=dots)
+        cv2.imwrite(self.f('letters.png'), LT.sheet(polys, L, J, self.state['U'], self.state['baseline']))
+        out = dict(paths=[q['points'] for q in P], names=names, dots=dots,
+                   letters=[{k: v for k, v in l.items() if k != 'ink'} for l in L], joins=J)
+        self.state['letters'] = out; self.save()
+        return out
 
     # ---------- step 6: reference
     def set_font(self, data, filename):

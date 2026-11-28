@@ -69,6 +69,10 @@ const TOOLS = {
   rightx: { up: (a, b) => { $('#inRX').value = b[0].toFixed(2); hint('سيقع الطرف الأيمن للحرف عند x = ' + b[0].toFixed(1)); } },
   extend: { up: (a, b) => { const st = S.design.strokes[S.active.i]; const key = S.active.where === 'before' ? 'extend_before' : 'extend_after'; (st[key] = st[key] || []).push(b); drawDesign(); renderStrokes(); } },
   conn: { up: (a, b) => { const c = S.design.connections[S.active.i]; c.points.push(b); drawDesign(); renderConnections(); } },
+  letter: { down: p => { S.curPath = [p]; },
+    move: (a, b) => { const P = S.curPath; if (!P) return; const q = P[P.length - 1]; if (Math.hypot(b[0] - q[0], b[1] - q[1]) > U() * 0.03) P.push(b);
+      const g = clear('#L-temp'); polyline(P, { stroke: S.letterPaths.length % 2 ? '#1f6fe0' : '#e0b400', 'stroke-width': U() * .06, 'stroke-linecap': 'round', opacity: .8 }, g); },
+    up: () => { const P = S.curPath; S.curPath = null; clear('#L-temp'); if (P && P.length > 3) { S.letterPaths.push(P); drawLetterPaths(); renderLetterList(); } } },
   erase: { move: (a, b) => tempRect(a, b, '#c62828'), up: (a, b) => { clear('#L-temp'); const part = $('#erasePart').value; S.design.erase.push({ part, rect: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])] }); drawDesign(); renderErase(); } },
 };
 function setTool(t, label) {
@@ -212,6 +216,19 @@ const STEPS = {
       S.state.full = await post(`/api/projects/${S.id}/full`, { parts }); renderFull(); } catch (e) { fail(e); } }, true);
     if (!S.parts) api(`/api/projects/${S.id}/parts`).then(p => { S.parts = p; setStep(5); });
     if (S.state.full) renderFull();
+    // the letter map
+    const lm = S.state.letters || {};
+    S.letterPaths = S.letterPaths || (lm.paths || []).map(P => P);
+    $('#panel').insertAdjacentHTML('beforeend', `<h2>خريطة الحروف</h2>
+      <p>ارسم مساراً واحداً داخل كل حرف (اسحب بالفأرة)، بترتيب القراءة من اليمين إلى اليسار. يعرف البرنامج منها حبر كل حرف، وشكله (منفصل، أول، وسط، آخر)، وأين يتصل بما حوله وعلى أي ارتفاع وبأي عرض واتجاه. النقاط: اختر لكل جزء منها حرفه.</p>
+      <div id="lpaths"></div><div id="ldots"></div><div class="row"><button class="btn" id="bLetters">ارسم خريطة الحروف</button> <button class="btn" id="bLClear">امسح المسارات</button></div><div id="lres"></div>`);
+    tool('ارسم مسار حرف', 'letter', 'اسحب داخل الحرف من بدايته إلى نهايته. حرف واحد في كل سحبة.');
+    $('#bLClear').onclick = () => { S.letterPaths = []; drawLetterPaths(); renderLetterList(); };
+    $('#bLetters').onclick = async () => { try {
+      const names = [...document.querySelectorAll('[data-lname]')].map(i => i.value);
+      const dots = {}; document.querySelectorAll('[data-ldot]').forEach(sel => { if (sel.value !== '') dots[sel.dataset.ldot] = +sel.value; });
+      S.state.letters = await post(`/api/projects/${S.id}/letters`, { paths: S.letterPaths, names, dots }); renderLetters(); } catch (e) { fail(e); } };
+    drawLetterPaths(); renderLetterList(); if (S.state.letters) renderLetters();
   },
   6() {
     drawLogo();
@@ -273,6 +290,31 @@ const STEPS = {
       </div>`;
   },
 };
+
+// ---------- the letter map
+function drawLetterPaths() {
+  const g = clear('#L-ref'); (S.letterPaths || []).forEach((P, i) => {
+    polyline(P, { stroke: i % 2 ? '#1f6fe0' : '#e0b400', 'stroke-width': U() * .06, 'stroke-linecap': 'round', opacity: .8 }, g);
+    const t = el('text', { x: P[0][0], y: P[0][1] - U() * .1, 'font-size': U() * .3, fill: '#000', 'font-weight': 'bold' }, g); t.textContent = i + 1; });
+}
+function renderLetterList() {
+  const lm = S.state.letters || {}; const order = (S.letterPaths || []).map((P, i) => i);
+  $('#lpaths').innerHTML = order.length ? `<table><tr><th>#</th><th>الحرف</th><th></th></tr>${order.map(i => `<tr><td>${i + 1}</td><td><input data-lname style="width:60px" value="${(lm.names || [])[i] || ''}"></td><td><button class="btn" data-ldel="${i}">احذف</button></td></tr>`).join('')}</table>` : '<p class="muted">لا مسارات بعد.</p>';
+  document.querySelectorAll('[data-ldel]').forEach(b => b.onclick = () => { S.letterPaths.splice(+b.dataset.ldel, 1); drawLetterPaths(); renderLetterList(); });
+  const opts = i => `<option value="">ليس نقطة</option>` + order.map(k => `<option value="${k}" ${String(i) === String(k) ? 'selected' : ''}>للحرف ${k + 1}</option>`).join('');
+  $('#ldots').innerHTML = (S.parts || []).length ? `<div class="row">النقاط: ${(S.parts || []).map(p => `<label class="chip">${p.name} <select data-ldot="${p.name}">${opts((lm.dots || {})[p.name])}</select></label>`).join('')}</div>` : '';
+}
+const FORM_AR = { isolated: 'منفصل', initial: 'أول', medial: 'وسط', final: 'آخر' };
+function renderLetters() {
+  const r = S.state.letters; if (!r) return;
+  let h = `<h3>الحروف</h3><table><tr><th>#</th><th>الحرف</th><th>شكله</th><th>من–إلى فوق القاعدة</th><th>النقاط</th></tr>`;
+  for (const l of r.letters) h += `<tr><td>${l.index + 1}</td><td>${l.name || ''}</td><td>${FORM_AR[l.form]}</td><td class="num">${(+l.bottom).toFixed(2)} – ${(+l.top).toFixed(2)}</td><td>${l.dots.map(d => `${d.where === 'above' ? 'فوق' : 'تحت'} (فراغ ${(+d.gap).toFixed(3)})`).join('، ') || '—'}</td></tr>`;
+  h += `</table><h3>الاتصالات</h3><table><tr><th>من → إلى</th><th>الارتفاع (أسفل–أعلى)</th><th>العرض</th><th>الاتجاه</th><th>النوع</th></tr>`;
+  const KIND = k => k.replace(', ', '، ').replace('along the baseline', 'على خط القاعدة').replace('raised', 'مرفوع').replace('level', 'أفقي').replace('rising to the right', 'صاعد يميناً').replace('falling to the right', 'نازل يميناً');
+  for (const j of r.joins) h += `<tr><td>${j.right + 1} → ${j.left + 1}</td><td class="num">${(+j.bottom).toFixed(2)} – ${(+j.top).toFixed(2)}</td><td class="num">${(+j.width).toFixed(3)}</td><td class="num">${(+j.angle).toFixed(1)}°</td><td>${KIND(j.kind)}</td></tr>`;
+  h += `</table><p><img src="/api/projects/${S.id}/letters.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>`;
+  $('#lres').innerHTML = h;
+}
 
 // ---------- panels
 const FULL_NAMES = { width_families: 'عائلات العرض (كل عائلة بنصيبها من طول الضربات)', angle_families: 'عائلات الاتجاه (درجة من الأفق، بنصيبها من الطول)',
