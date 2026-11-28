@@ -372,9 +372,31 @@ function renderOutline(r) {
   }
   return h;
 }
+function renderCurves(r) {
+  const c = r.curves; if (!c) return '';
+  const NAMES = ['السُّمك كما قيس عند كل نقطة', 'السُّمك من جدول الاتجاهات', 'السُّمك من القلم', 'الجدول × ضغط كل ضربة', 'الجدول × الضغط × الانتفاخ على طول الضربة'];
+  const step = c.table.step || 15;
+  let h = `<h3>على خطوط الوسط والسُّمك (للشعارات المنحنية: فرشاة، قلم، خط يدوي)</h3>
+    <p class="muted">تُقاس كل ضربة على خط وسطها: سُمكها عند كل نقطة واتجاهها هناك. القلم العريض أو الفرشاة المائلة يرسمان ثخيناً في اتجاه ورفيعاً في آخر، فيُستخرج جدول السُّمك بالاتجاه وزاوية القلم، ثم ضغط كل ضربة (أثخن أو أرفع من اتجاهاتها)، وانتفاخها على طولها.</p>
+    <table><tr><th>القياس</th><th>القيمة</th></tr>
+    <tr><td>السُّمك (الوسيط، 10%–90%)</td><td class="num">${(+c.width.median).toFixed(3)} <span class="muted">(${(+c.width.p10).toFixed(3)}–${(+c.width.p90).toFixed(3)})</span></td></tr>
+    <tr><td>التباين (الثخين ÷ الرفيع)</td><td class="num">${c.contrast}</td></tr>
+    <tr><td>القلم: زاوية الاتجاه الأثخن، الثخين، الرفيع</td><td class="num">${c.pen ? `${c.pen.angle}° — ${c.pen.thick} / ${c.pen.thin}` : '—'}</td></tr>
+    <tr><td>السُّمك بالاتجاه (درجة من الأفق)</td><td class="num" style="text-align:right">${c.table.width.map((w, i) => `<span style="display:inline-block;width:110px">${Math.round(i * step)}–${Math.round((i + 1) * step)}°: ${(+w).toFixed(3)}</span>`).join('')}</td></tr>
+    <tr><td>الانتفاخ على طول الضربة (من البداية إلى النهاية)</td><td class="num">${(c.swell || []).map(x => (+x).toFixed(2)).join(' ، ')}</td></tr>
+    <tr><td>ضغط كل ضربة (طولها: ضغطها)</td><td class="num">${c.strokes.map(st => `${(+st.length).toFixed(2)}: ${st.pressure}`).join(' ، ')}</td></tr></table>`;
+  if (r.curves_check) {
+    h += `<h3>الاختبار: الرسم من خطوط الوسط والسُّمك</h3><table><tr><th>المرحلة</th><th>التطابق</th><th>أكبر انحراف (وحدة)</th></tr>`;
+    for (const l of r.curves_check) h += `<tr><td>${l.level}. ${NAMES[l.level - 1]}</td><td class="${l.iou >= .9 ? 'good' : (l.iou >= .8 ? '' : 'bad')}">${(100 * l.iou).toFixed(1)}%</td><td class="num">${(+l.max_off).toFixed(3)}</td></tr>`;
+    h += `</table><p><a href="/api/projects/${S.id}/file/curves_check.png?${Date.now()}" target="_blank"><img src="/api/projects/${S.id}/file/curves_check.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></a></p>`;
+  }
+  return h;
+}
 function renderFull() {
   const r = S.state.full; if (!r) return; const u = r.unified;
-  let h = renderOutline(r) + `<h3>على خط الوسط (الضربات)</h3><table><tr><th>القياس</th><th>المتوسط (± الانحراف، من–إلى، العدد)</th></tr>`;
+  const style = r.style === 'curved' ? `<p><b>هذا شعار منحنٍ</b> (المحيط المستقيم ${Math.round(100 * r.outline.straight_share)}%): قياسات خطوط الوسط والسُّمك أولاً.</p>`
+    : `<p><b>هذا شعار هندسي</b> (المحيط المستقيم ${Math.round(100 * (r.outline || {}).straight_share)}%): قياسات المحيط أولاً.</p>`;
+  let h = style + (r.style === 'curved' ? renderCurves(r) + renderOutline(r) : renderOutline(r) + renderCurves(r)) + `<h3>على خط الوسط (الضربات)</h3><table><tr><th>القياس</th><th>المتوسط (± الانحراف، من–إلى، العدد)</th></tr>`;
   for (const k in FULL_NAMES) { const v = u[k]; if (v === undefined) continue;
     const cell = Array.isArray(v) ? (v.length ? v.map((g, i) => `<div>عائلة ${i + 1}: ${fmtS(g)}${g.share !== undefined ? ` <b>— ${Math.round(100 * g.share)}%</b>` : ''}</div>`).join('') : '—') : (typeof v === 'number' ? v : fmtS(v));
     h += `<tr><td>${FULL_NAMES[k]}</td><td class="num" style="text-align:right">${cell}</td></tr>`; }

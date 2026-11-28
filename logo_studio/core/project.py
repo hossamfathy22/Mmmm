@@ -12,6 +12,7 @@ from . import outline as OL
 from . import letters as LT
 from . import translate as TRL
 from . import recheck as RCK
+from . import curves as CRV
 
 ROOT = os.environ.get('LOGO_STUDIO_PROJECTS', os.path.join(os.path.dirname(os.path.dirname(__file__)), 'projects'))
 
@@ -139,6 +140,12 @@ class Project:
         # the check: draw the parts back from these numbers, level by level, and compare
         r['redraw'] = OL.check(polys, r['outline'], self.state['U'])
         cv2.imwrite(self.f('redraw_check.png'), OL.check_sheet(polys, r['outline'], self.state['U']))
+        # the curved path: centre-lines and thickness by direction, pressure and swelling; and its own check
+        body = {k: v for k, v in polys.items() if v.area > 0.25*self.state['U']**2} or polys
+        r['curves'] = CRV.measure(body, self.state['U'])
+        r['curves_check'] = CRV.check(body, r['curves'], self.state['U'])
+        cv2.imwrite(self.f('curves_check.png'), CRV.check_sheet(body, r['curves'], self.state['U']))
+        r['style'] = 'geometric' if r['outline']['straight_share'] >= 0.6 else 'curved'
         r['parts'] = names
         self.state['full'] = r; self.save()
         return r

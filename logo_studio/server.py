@@ -121,7 +121,7 @@ def recheck(pid: str, body: dict):
 
 @app.get('/api/projects/{pid}/file/{name}')
 def project_file(pid: str, name: str):
-    allowed = {'word.png', 'word.svg', 'word_final.png', 'word_final.svg', 'word_measures_before.png', 'word_measures_after.png', 'word_recheck_table.png'}
+    allowed = {'curves_check.png', 'word.png', 'word.svg', 'word_final.png', 'word_final.svg', 'word_measures_before.png', 'word_measures_after.png', 'word_recheck_table.png'}
     if name not in allowed:
         raise HTTPException(404, 'no such file')
     return FileResponse(P(pid).f(name), filename=name)

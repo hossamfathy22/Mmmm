@@ -1,0 +1,35 @@
+"""A curved logo (brush lettering, يشم): the program must see it is curved and measure it on centre-lines and
+thickness (by direction, pressure, swelling), and those numbers must draw the word back."""
+import os, sys, tempfile
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+os.environ.setdefault('LOGO_STUDIO_PROJECTS', tempfile.mkdtemp())
+from fastapi.testclient import TestClient
+from logo_studio.server import app
+
+IMG = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'yashm.jpg')
+
+def run(verbose=True):
+    c = TestClient(app); say = print if verbose else (lambda *a: None)
+    pid = c.post('/api/projects', files={'file': ('yashm.jpg', open(IMG, 'rb'), 'image/jpeg')}).json()['id']
+    v = c.post(f'/api/projects/{pid}/vectorize', json={}).json()
+    assert v['report']['match_vs_picture'] > 0.98
+    c.post(f'/api/projects/{pid}/settings', json={'U': 80.125, 'baseline': 278.0})     # the Latin x-height; the Arabic row's baseline
+    arabic = [q['name'] for q in v['parts'] if q.get('row') == 1]
+    fm = c.post(f'/api/projects/{pid}/full', json={'parts': arabic}).json()
+    cv = fm['curves']; ck = {l['level']: l for l in fm['curves_check']}
+    say('style', fm['style'], 'straight share', fm['outline']['straight_share'])
+    say('thickness', cv['width'], 'contrast', cv['contrast'], 'pen', cv['pen'])
+    for l in fm['curves_check']:
+        say(l['level'], l['name'], l['iou'], l['max_off'])
+    assert fm['style'] == 'curved'
+    assert 50 <= cv['pen']['angle'] <= 90 and cv['pen']['thick'] > cv['pen']['thin']        # thick rising at ~70 deg, thin falling
+    assert ck[1]['iou'] > 0.88                                                               # the measurement draws the word
+    assert ck[5]['iou'] > 0.82 and ck[5]['iou'] > ck[2]['iou']                               # the rules (direction, pressure, swelling) draw most of it
+    assert c.get(f'/api/projects/{pid}/file/curves_check.png').status_code == 200
+    return pid
+
+def test_curved_logo():
+    run(verbose=False)
+
+if __name__ == '__main__':
+    run()
