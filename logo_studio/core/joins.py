@@ -43,10 +43,18 @@ def windows(g, U, baseline, top, h_span=(0.05, 0.3), min_gap=0.05, max_gap=2.0):
         H = [t[0] for t in L]
         fit = lambda ys: np.polyfit(H, ys, 1)
         counter = _hole_at(g, Point(xm, baseline-(top+0.1)*U))
+        # does the bar carry on past the left stroke (into the next letter, as under the logo's م into its ا), or does
+        # the word end there?
+        on_left = False
+        for h in (top*0.3, top*0.6):
+            iv = _row(g, baseline-h*U); lx = min(t[1] for t in L)                 # the left stroke's left edge, above the bar
+            seg = [q for q in iv if q[0] <= lx-0.05*U <= q[1] or (q[0] < lx and q[1] > lx-0.05*U)]
+            if seg and min(q[0] for q in seg) < lx-0.15*U:
+                on_left = True
         # the window runs across both strokes (outer edge to outer edge, and a little beyond): the logo carves
         # under the strokes too (the round side of the م's notch runs under its wall)
         out.append(dict(left=fit([t[1] for t in L]), right=fit([t[2] for t in R]), inner_left=fit([t[2] for t in L]), inner_right=fit([t[1] for t in R]),
-                        gap=round(gap, 3), counter=bool(counter), x=xm))
+                        gap=round(gap, 3), counter=bool(counter), on_left=bool(on_left), x=xm))
     return out
 
 def _window_poly(w, top, baseline, U, down=0.06, margin=0.12):
@@ -85,7 +93,7 @@ def templates(logo_geom, U, baseline, top, logo_corners=None):
         depth = round(max(h for _, h in shape), 3) if shape else 0.0
         if depth >= top-0.02:
             continue                                                         # empty all the way up: no bar there (two words, a step), not a detail
-        out.append(dict(gap=w['gap'], counter=w['counter'], x=w['x'], top=top, shape=shape, depth=depth, mouth_r=mouth_r))
+        out.append(dict(gap=w['gap'], counter=w['counter'], on_left=w['on_left'], x=w['x'], top=top, shape=shape, depth=depth, mouth_r=mouth_r))
     return out
 
 def apply(geom, temps, U, baseline, top, max_ratio=1.5):
@@ -93,12 +101,12 @@ def apply(geom, temps, U, baseline, top, max_ratio=1.5):
     within max_ratio of it): the notch is cut, fitted to the window"""
     done = []
     for w in windows(geom, U, baseline, top):
-        cand = [t for t in temps if t['counter'] == w['counter']]
+        cand = [t for t in temps if t['counter'] == w['counter'] and t.get('on_left', w['on_left']) == w['on_left']]   # same role: a counter or not, the bar going on or the word ending
         if not cand:
-            done.append(dict(x=w['x'], gap=w['gap'], counter=w['counter'], applied=None)); continue
+            done.append(dict(x=w['x'], gap=w['gap'], counter=w['counter'], on_left=w['on_left'], applied=None)); continue
         t = min(cand, key=lambda t: abs(np.log(w['gap']/t['gap'])))
         if not (1/max_ratio <= w['gap']/t['gap'] <= max_ratio):
-            done.append(dict(x=w['x'], gap=w['gap'], counter=w['counter'], applied=None, nearest=t['gap'])); continue
+            done.append(dict(x=w['x'], gap=w['gap'], counter=w['counter'], on_left=w['on_left'], applied=None, nearest=t['gap'])); continue
         if t['shape']:
             sh = [(u, h if h > 0.012 else -0.08) for u, h in t['shape']]       # what lies on the baseline goes a little under it, to cut clean
             P = np.array([((np.polyval(w['left'], h)+np.polyval(w['right'], h))/2+u*U, baseline-h*U) for u, h in sh])
@@ -120,5 +128,5 @@ def apply(geom, temps, U, baseline, top, max_ratio=1.5):
                 D2, D = m.buffer(max(4*r, 0.3)*U), m.buffer(max(2*r, 0.12)*U)
                 opened = geom.intersection(D2).buffer(-r*U, join_style=1).buffer(r*U, join_style=1)
                 geom = geom.difference(D).union(opened.intersection(D)).buffer(0)
-        done.append(dict(x=w['x'], gap=w['gap'], counter=w['counter'], applied=bool(t['shape']), template_gap=t['gap'], depth=t['depth']))
+        done.append(dict(x=w['x'], gap=w['gap'], counter=w['counter'], on_left=w['on_left'], applied=bool(t['shape']), template_gap=t['gap'], depth=t['depth']))
     return geom, done

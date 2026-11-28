@@ -32,3 +32,5 @@ cv2.imwrite(os.path.join(ROOT, 'fatima_final.png'), render_png([(fin, (25, 25, 2
 open(os.path.join(ROOT, 'fatima_final.svg'), 'w').write(polygon_svg(affinity.translate(fin, -b[0]+5, -b[1]+5), (b[2]-b[0]+10, b[3]-b[1]+10), title='fatima'))
 iou = fin.intersection(first['geom']).area/fin.union(first['geom']).area
 print('the word moved by applying again: IoU %.4f' % iou)
+for d in hist[-1].get('joins', []):
+    print('window x %.2f gap %.2f counter %s bar goes on %s -> %s' % (d['x']/U, d['gap'], d['counter'], d.get('on_left'), 'notch' if d.get('applied') else '-'))
