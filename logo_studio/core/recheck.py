@@ -85,33 +85,55 @@ def split_dots(geom, U, max_area=0.45):
     body = unary_union([g for g in parts if g not in dots])
     return body, dots
 
+def _dot_letter(body, d, mid=0.96, n=13):
+    """the letter a dot belongs to and the gap to it: short rays straight down and straight up from across the dot's
+    middle; a ray that starts inside ink (a tall stroke beside the dot) does not count; the nearest ink hit is the
+    letter. Returns (where: 'above' the letter / 'below' it, gap in drawing units) or None"""
+    from shapely.geometry import LineString, Point
+    x0, y0, x1, y1 = d.bounds; cx, hw = (x0+x1)/2, (x1-x0)*mid/2
+    best = {}
+    for x in np.linspace(cx-hw, cx+hw, n):
+        for where, y, far in (('above', y1, 1e5), ('below', y0, -1e5)):
+            # the ray starts at the dot's own outline at this x (its bottom or top there), not at its box
+            col = d.intersection(LineString([(x, -1e5), (x, 1e5)]))
+            if col.is_empty:
+                continue
+            ys = [c[1] for g in getattr(col, 'geoms', [col]) for c in g.coords]
+            y = max(ys) if where == 'above' else min(ys)
+            if body.contains(Point(x, y+(0.5 if where == 'above' else -0.5))):
+                continue
+            hit = body.intersection(LineString([(x, y), (x, far)]))
+            if hit.is_empty:
+                continue
+            hy = [c[1] for g in getattr(hit, 'geoms', [hit]) for c in g.coords]
+            gap = (min(hy)-y) if where == 'above' else (y-max(hy))
+            if gap >= -0.5 and (where not in best or gap < best[where]):
+                best[where] = gap
+    return min(best.items(), key=lambda t: t[1]) if best else None
+
 def dot_gaps(body, dots, U):
-    """for each dot: above or below its letter, and the gap to the letter (the body under / over it)"""
-    from shapely.geometry import box
+    """for each dot: above or below its letter, and the gap to the letter (the ink straight under / over it)"""
     out = []
     for d in dots:
-        x0, y0, x1, y1 = d.bounds
-        col = body.intersection(box(x0, -1e5, x1, 1e5))
-        if col.is_empty:
+        r = _dot_letter(body, d)
+        if r is None:
             continue
-        above = y1 <= col.bounds[1]+1
-        gap = (col.bounds[1]-y1) if above else (y0-col.bounds[3])
-        out.append(dict(where='above' if above else 'below', gap=round(gap/U, 3), at=[(x0+x1)/2, (y0+y1)/2]))
+        x0, y0, x1, y1 = d.bounds
+        out.append(dict(where=r[0], gap=round(r[1]/U, 3), at=[(x0+x1)/2, (y0+y1)/2]))
     return out
 
 def place_dots(body, dots, U, gap_above, gap_below):
     """each dot at the logo's gap from its letter (it moves with the letter)"""
-    from shapely.geometry import box
     from shapely import affinity
     out = []
     for d in dots:
-        x0, y0, x1, y1 = d.bounds; col = body.intersection(box(x0, -1e5, x1, 1e5))
-        if col.is_empty:
+        r = _dot_letter(body, d)
+        if r is None:
             out.append(d); continue
-        if y1 <= col.bounds[1]+1:
-            out.append(affinity.translate(d, 0, (col.bounds[1]-gap_above*U)-y1))
-        else:
-            out.append(affinity.translate(d, 0, (col.bounds[3]+gap_below*U)-y0))
+        want = gap_above if r[0] == 'above' else gap_below
+        if want is None:
+            out.append(d); continue
+        out.append(affinity.translate(d, 0, (r[1]-want*U) if r[0] == 'above' else (want*U-r[1])))
     return out
 
 def recheck(new_geom, logo_measure, U, baseline, rounds=2, gap_above=None, gap_below=None, logo_dots=None, logo_body=None, bar_top=None):

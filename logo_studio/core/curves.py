@@ -365,3 +365,72 @@ def gate(font_bytes, logo_text, logo_body, m, U, baseline, s=None, widen=None):
         h = affinity.translate(g, dx, 0); iou = h.intersection(logo_body).area/max(h.union(logo_body).area, 1e-9)
         best = max(best, (iou, dx))
     return round(float(best[0]), 3)
+
+
+# ---------------------------------------------------------------- the whole measurement of a curved word: levels,
+# lean, swelling and dots besides the thickness
+def extremes(m, table, U, baseline, window=0.2):
+    """where the strokes turn round in height (tops and bottoms of the ink: the centre-line's highest and lowest
+    points, half the stroke's thickness out) and the free ends that are highest or lowest around them:
+    [{'kind': 'top'|'bottom', 'h' (U above the baseline), 'x', 'y' (the centre-line point)}]"""
+    out = []
+    for st in m['strokes']:
+        P = np.asarray(st['P'], float)
+        W = np.array([np.nan if w is None else w for w in st['W']], float)
+        tw = np.array([table_width(table, d) for d in st['D']]); W = np.where(np.isfinite(W), W, tw)
+        h = (baseline-P[:, 1])/U; s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]/U
+        for j in range(len(P)):
+            if (s[j] < 0.1 and st['ends'][0] != 'end') or (s[-1]-s[j] < 0.1 and st['ends'][1] != 'end'):
+                continue                                                        # at a junction: the other stroke's ink
+            win = np.abs(s-s[j]) < window; tip = j in (0, len(P)-1)
+            if h[j] >= h[win].max()-1e-9 and (np.ptp(h[win]) > 0.02 or tip):
+                out.append(dict(kind='top', h=round(float(h[j]+W[j]/2), 3), x=float(P[j, 0]), y=float(P[j, 1])))
+            if h[j] <= h[win].min()+1e-9 and (np.ptp(h[win]) > 0.02 or tip):
+                out.append(dict(kind='bottom', h=round(float(h[j]-W[j]/2), 3), x=float(P[j, 0]), y=float(P[j, 1])))
+    # one per turn: neighbouring samples of the same turn (a flat top) kept once, the most extreme
+    keep = []
+    for e in sorted(out, key=lambda e: -e['h'] if e['kind'] == 'top' else e['h']):
+        if not any(k['kind'] == e['kind'] and np.hypot(k['x']-e['x'], k['y']-e['y']) < 0.3*U for k in keep):
+            keep.append(e)
+    return keep
+
+def slant(m, lo=60.0, hi=120.0):
+    """the lean of the uprights: the median direction of the strokes within 30 degrees of upright (90 upright, less
+    leaning right)"""
+    D = [d for st in m['strokes'] for d, ok in zip(st['D'], st.get('ok', [True]*len(st['D']))) if ok and lo <= d <= hi]
+    return (round(float(np.median(D)), 1), len(D)) if len(D) >= 20 else (None, len(D))
+
+def full(m, U, baseline, table=None):
+    """the curved measurement and, on top of it, the levels, the lean"""
+    table = table or m['table']
+    return dict(m, extremes=extremes(m, table, U, baseline), slant=slant(m)[0])
+
+def level_of(h, kind, logo_ext, capture=0.15):
+    """the logo's nearest top (or bottom) to a height, within capture"""
+    c = [e['h'] for e in logo_ext if e['kind'] == kind]
+    if not c:
+        return None
+    v = min(c, key=lambda v: abs(v-h))
+    return v if abs(v-h) <= capture else None
+
+def full_compare(logo, new, px=0.0, tol_level=0.025, tol_slant=1.5, tol_swell=0.08):
+    """every measure of the new word against the logo's: thickness by direction, pen, median; the swelling along the
+    strokes; each top and bottom against the logo's nearest; the lean of the uprights"""
+    rows = compare(logo, new, px)
+    if logo.get('swell') and new.get('swell'):
+        # the shape of the swelling: how much fuller the strokes are at their ends than in their middle (the logo's
+        # profile is measured on its few long strokes: bin by bin it is too noisy to hold a word to)
+        ratio = lambda sw: float(np.mean([sw[0], sw[1], sw[-2], sw[-1]])/np.mean(sw[3:7]))
+        a, b = ratio(logo['swell']), ratio(new['swell'])
+        rows.append(dict(what='swelling along the stroke (ends / middle)', logo=round(a, 3), new=round(b, 3), diff=round(abs(a-b), 3), n=1, ok=abs(a-b) <= tol_swell))
+    for e in sorted(new.get('extremes', []), key=lambda e: e['x']):
+        v = level_of(e['h'], e['kind'], logo.get('extremes', []))
+        if v is None:
+            rows.append(dict(what='%s level (none in the logo near it)' % e['kind'], logo=None, new=e['h'], diff=None, n=1, ok=True, info=True, at=(e['x'], e['y'])))
+            continue
+        d = abs(v-e['h'])
+        rows.append(dict(what='%s level' % e['kind'], logo=v, new=e['h'], diff=round(d, 3), n=1, ok=d <= max(tol_level, px), at=(e['x'], e['y'])))
+    if logo.get('slant') is not None and new.get('slant') is not None:
+        d = abs(logo['slant']-new['slant'])
+        rows.append(dict(what='lean of the uprights', logo=logo['slant'], new=new['slant'], diff=round(d, 1), n=1, ok=d <= tol_slant))
+    return rows

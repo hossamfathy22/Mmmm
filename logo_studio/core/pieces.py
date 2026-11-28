@@ -301,9 +301,18 @@ def place(q, r, U, keep=0.5, n=200, m=None, pressure=False, gain=1.0):
     if m is not None and W is not None:
         Wr = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(W)), W[::-1] if rev else W)
         D2 = np.array([CV._dir(P2, j) for j in range(n)]); D1 = np.array([CV._dir(P, j) for j in range(n)])
-        tgt = np.array([CV.table_width(m['table'], dd) for dd in D2])
+        # the logo's rule: its pen in the stroke's new direction, its swelling along the stroke (the piece's own ends keep
+        # their shape beyond the centre-line); pressure=True keeps the piece's own pressure on top
+        t1 = np.array([CV.table_width(m['table'], dd) for dd in D1]); t2 = np.array([CV.table_width(m['table'], dd) for dd in D2])
+        tgt = t2.copy()
+        sl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P2, axis=0), axis=1))]; Lp = sl[-1]
+        if m.get('swell') and Lp > 0.6*U:
+            c = (np.arange(10)+0.5)/10; tgt = tgt*np.interp(sl/Lp, np.r_[0, c, 1], np.r_[m['swell'][0], m['swell'], m['swell'][-1]])
         if pressure:
-            tgt = tgt*Wr/np.array([CV.table_width(m['table'], dd) for dd in D1])
+            mid = (sl > 0.2*Lp) & (sl < 0.8*Lp)
+            tgt = tgt*float(np.median((Wr/np.maximum(t1, 1e-6))[mid])) if mid.any() else tgt
+        if not np.isscalar(gain):                                                    # a correction for each direction
+            tgt = tgt*np.array([CV.table_width(dict(width=list(gain), step=180/len(gain)), dd) for dd in D2]); gain = 1.0
         across = np.clip(gain*tgt/np.maximum(Wr, 1e-6), 0.5, 2.0)
     return warp(q['ink'], P, P2, across), P2, dict(rev=bool(rev), fit=round(res/U, 3), keep=round(kp, 2), stretch=round(float(np.sum(np.linalg.norm(np.diff(R, axis=0), axis=1))/max(np.sum(np.linalg.norm(np.diff(P, axis=0), axis=1)), 1e-9)), 2))
 
@@ -320,14 +329,21 @@ def compose(rp, lib, m, U, choice, seam=0.15, pressure=False, keep=0.5, gain=1.0
         if q is None:
             ink.append(CV.stroke_ink(r['P'], m, U)); placed.append(dict(ref=r['id'], piece=None)); continue
         g, P2, info = place(q, r, U, keep=r.get('keep', keep), m=m, pressure=pressure, gain=gain)
-        ink.append(g); placed.append(dict(ref=r['id'], piece=q['id'], **info))
-        # a free end where the piece itself was cut (both its ends met other strokes in the logo): a round end in the
-        # logo's pen, not the cut
+        # a free end where the piece itself was cut (both its ends met other strokes in the logo): the cut trimmed
+        # off and a round end drawn in the logo's pen instead
         fe = q.get('free_ends', [False, False]); rev = info.get('rev', False)
         sl2 = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P2, axis=0), axis=1))]/U
-        for e, sel in ((0, sl2 <= 0.2), (1, sl2 >= sl2[-1]-0.2)):
+        caps = []
+        for e, sel in ((0, sl2 <= 0.25), (1, sl2 >= sl2[-1]-0.25)):
             if r['ends'][e] == 'end' and not fe[(1-e) if rev else e] and sel.sum() >= 3:
-                ink.append(CV.stroke_ink(P2[sel], m, U, swell=False))
+                j = int(np.argmin(np.abs(sl2-(0.12 if e == 0 else sl2[-1]-0.12))))
+                t = P2[min(j+1, len(P2)-1)]-P2[max(j-1, 0)]; t = t/max(np.linalg.norm(t), 1e-9)
+                if e == 0:
+                    t = -t                                                    # pointing out of the stroke at this end
+                n_ = np.array([-t[1], t[0]]); c = P2[j]; R = U
+                g = g.difference(Polygon([c+n_*R, c+n_*R+t*R, c-n_*R+t*R, c-n_*R]))
+                caps.append(CV.stroke_ink(P2[sel], m, U, swell=False))
+        ink.append(unary_union([g]+caps)); placed.append(dict(ref=r['id'], piece=q['id'], **info))
         # where the piece meets another: the last stretch of the reference's path drawn with the logo's thickness, so
         # the pieces' cut ends close on each other
         sl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(r['P'], axis=0), axis=1))]/U
@@ -391,18 +407,48 @@ def drawing_pieces(strokes, U, baseline, text=''):
     order_ids = [i for g in groups for i in g]
     return [rp[i] for i in order_ids], groups
 
+def move_paths(rp, moves, U, reach=0.5, sigma=0.4, damp=1.0, baseline=None):
+    """the paths stretched up or down so that a top or bottom comes to the logo's level: the part of the letter between
+    that top (or bottom) and reach U into the letter moves evenly less towards the inside (no dent in the curve), and
+    less with the sideways distance from it, so strokes that meet move together.
+    moves: [(x, y, dy, kind)] with y the centre-line point of the top or bottom (drawing units, y down)"""
+    if not moves:
+        return rp
+    allP = np.vstack([np.asarray(r['P'], float) for r in rp])
+    C = []
+    for x, y, d, kind in moves:
+        q = allP[np.argmin(np.hypot(allP[:, 0]-x, allP[:, 1]-y))]               # fastened to the nearest path point
+        C.append((q[0], q[1], damp*d, kind))
+    out = []
+    for r in rp:
+        P = np.asarray(r['P'], float); num = np.zeros(len(P)); den = np.zeros(len(P))
+        for cx, cy, d, kind in C:
+            wx = np.exp(-(P[:, 0]-cx)**2/(2*(sigma*U)**2))
+            # y down: a top is the smallest y; the band runs from it reach U down into the letter (a bottom: up)
+            wy = np.clip(((cy+reach*U)-P[:, 1])/(reach*U), 0, 1) if kind == 'top' else np.clip((P[:, 1]-(cy-reach*U))/(reach*U), 0, 1)
+            num += wx*wy*d; den += wx
+        out.append(dict(r, P=np.c_[P[:, 0], P[:, 1]+num/np.maximum(1.0, den)]))
+    return out
+
+def lean_paths(rp, k, baseline):
+    """the paths leaned: every point moved sideways by k times its height above the baseline (k > 0 leans right)"""
+    return [dict(r, P=np.c_[np.asarray(r['P'])[:, 0]+k*(baseline-np.asarray(r['P'])[:, 1]), np.asarray(r['P'])[:, 1]]) for r in rp]
+
+def logo_dot_gaps(dot_parts, logo_body, U):
+    """how far the logo's dots sit from its strokes, above and below"""
+    from .recheck import dot_gaps
+    g = dot_gaps(logo_body, list((dot_parts or {}).values()), U)
+    pick = lambda w: [x['gap'] for x in g if x['where'] == w]
+    return (float(np.median(pick('above')))*U if pick('above') else None, float(np.median(pick('below')))*U if pick('below') else None)
+
 def drawing_dots(rp, groups, dot_parts, logo_body, U):
     """the logo's own dots over the letters that have them, as far above the letter as the logo's dots sit above its
     strokes"""
     from shapely import affinity
     from shapely.geometry import box
     from .curves import DOTS
-    gaps = []
-    for d in (dot_parts or {}).values():
-        x0, y0, x1, y1 = d.bounds; under = logo_body.intersection(box(x0, y1, x1, y1+3*U))
-        if not under.is_empty:
-            gaps.append(under.bounds[1]-y1)
-    gap = float(np.median(gaps)) if gaps else 0.15*U
+    above, below = logo_dot_gaps(dot_parts, logo_body, U)
+    gap = above if above is not None else (below if below is not None else 0.1*U)     # the dots of these letters sit above
     two, three = (dot_parts or {}).get(2), (dot_parts or {}).get(3)
     out = []
     by_letter = {}

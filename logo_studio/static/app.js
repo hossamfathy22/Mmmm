@@ -307,7 +307,8 @@ const STEPS = {
         ثلاث نقاط = <select id="nwDot3">${['<option value="">—</option>'].concat((S.parts || []).map(p => `<option ${((w.dot_parts || {})['3'] === p.name) ? 'selected' : ''}>${p.name}</option>`)).join('')}</select>
         <span class="muted">(للشعارات المنحنية: النقاط ضربات من الشعار نفسه)</span></div><div id="nwRes"></div>
       <h2>قياس الكلمة الجديدة وتطبيق القياسات مرة أخرى</h2>
-      <p>تُقاس الكلمة الجديدة بالقياسات الكاملة نفسها التي قيس بها الشعار، ويُقارن كل رقم برقم الشعار. ما يخالف يُعاد إلى رقم الشعار (اتجاه، عرض، زاوية، مستوى ارتفاع، فراغ داخلي، فراغ النقاط)، ثم تُقاس مرة أخرى حتى لا يبقى ما يخالف.</p>
+      <p>تُقاس الكلمة الجديدة بالقياسات الكاملة نفسها التي قيس بها الشعار، ويُقارن كل رقم برقم الشعار. ما يخالف يُعاد إلى رقم الشعار (اتجاه، عرض، زاوية، مستوى ارتفاع، فراغ داخلي، فراغ النقاط)، ثم تُقاس مرة أخرى حتى لا يبقى ما يخالف.
+        وفي الشعار المنحني: السُّمك في كل اتجاه، وزاوية القلم، والانتفاخ على طول الضربة، وكل قمة وقاع على أقرب مستوى في الشعار، وميل القوائم، وفراغ النقاط.</p>
       <div class="row"><button class="btn" id="bRecheck">قِس وطبّق</button></div><div id="rcRes"></div>`);
     const KIND = { stem: 'قائم', loop: 'عُروة', tooth: 'سن', tail: 'ذيل', arch: 'قوس', join: 'وصلة' };
     const showPieces = () => { const w = S.state.word; if (!w || w.style !== 'pieces') return '';
@@ -337,7 +338,10 @@ const STEPS = {
     const WHAT = t => t.replace('edge direction', 'اتجاه حافة').replace('stroke width', 'عرض ضربة').replace('height level', 'مستوى ارتفاع').replace('counter height', 'ارتفاع فراغ داخلي')
       .replace('dot gap above', 'فراغ النقاط فوق').replace('dot gap below', 'فراغ النقاط تحت').replace('corner outer', 'زاوية خارجية').replace('corner inner', 'زاوية داخلية').replace(': turn', ': انعطاف').replace(': radius', ': نصف قطر')
       .replace(' (same place in the logo)', ' (مكانها نفسه في الشعار)').replace(/thickness at (\d+)-(\d+) deg/, 'السُّمك في الاتجاه $1–$2°').replace('pen angle', 'زاوية القلم').replace('median thickness', 'السُّمك الوسيط')
-      .replace("contrast (pressure: the designer's)", 'التباين (ضغط الضربات: قرار المصمم، للعلم)').replace('join detail (under a counter)', 'تفصيل الاتصال (تحت فراغ داخلي)').replace('join detail (between letters)', 'تفصيل الاتصال (بين حرفين)');
+      .replace("contrast (pressure: the designer's)", 'التباين (ضغط الضربات: قرار المصمم، للعلم)')
+      .replace('swelling along the stroke (ends / middle)', 'الانتفاخ على طول الضربة (الطرفان / الوسط)').replace('top level (none in the logo near it)', 'قمة (لا مستوى قريباً في الشعار، للعلم)')
+      .replace('bottom level (none in the logo near it)', 'قاع (لا مستوى قريباً في الشعار، للعلم)').replace('top level', 'قمة: مستوى الشعار الأقرب').replace('bottom level', 'قاع: مستوى الشعار الأقرب')
+      .replace('lean of the uprights', 'ميل القوائم (درجة)').replace('join detail (under a counter)', 'تفصيل الاتصال (تحت فراغ داخلي)').replace('join detail (between letters)', 'تفصيل الاتصال (بين حرفين)');
     const showCheck = () => { const r = S.state.word_check; if (!r) return;
       const first = r.rounds[0], last = r.rounds[r.rounds.length - 1];
       let h = `<p>قبل: <b class="${first.off ? 'bad' : 'good'}">${first.off}</b> مخالفة من ${first.rows.length}. بعد التطبيق: <b class="${last.off ? 'bad' : 'good'}">${last.off}</b> مخالفة (${r.rounds.length - 1} جولة).</p>

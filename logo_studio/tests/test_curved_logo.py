@@ -57,7 +57,9 @@ def run(verbose=True):
     assert sum(r['letter'] in ('مط', 'اف', 'ةم') for r in w['recipe']) >= 2   # the joined letters are tied
     rc = c.post(f'/api/projects/{pid}/recheck', json={}).json()
     say('pieces recheck off', [r['off'] for r in rc['rounds']])
-    assert rc['rounds'][0]['off'] == 0                                      # the pieces already keep every thickness rule
+    whats = {r['what'] for r in rc['rounds'][0]['rows']}
+    assert {'lean of the uprights', 'top level', 'bottom level', 'swelling along the stroke (ends / middle)'} <= whats   # the whole measurement
+    assert rc['rounds'][-1]['off'] == 0                                     # the logo's measurements applied until nothing is off
     # the designer overrides one piece: the alef drawn with the logo's pen instead
     w2 = c.post(f'/api/projects/{pid}/compose', json={'text': 'فاطمة', 'logo_text': 'يشم', 'dot_parts': dots, 'choice': {alef[0]['ref']: ''}}).json()
     assert [r for r in w2['recipe'] if r['ref'] == alef[0]['ref']][0]['piece'] is None
@@ -76,7 +78,7 @@ def run(verbose=True):
     assert all(kinds[r['piece']] == r['kind'] for r in w3['recipe'])        # every stroke from a piece of its colour
     rc = c.post(f'/api/projects/{pid}/recheck', json={}).json()
     say('drawing recheck off', [r['off'] for r in rc['rounds']])
-    assert rc['rounds'][0]['off'] == 0
+    assert rc['rounds'][0]['off'] > 0 and rc['rounds'][-1]['off'] == 0     # the drawing's lean and levels brought to the logo's
     return pid
 
 def test_curved_logo():
