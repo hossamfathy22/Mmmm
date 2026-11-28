@@ -60,7 +60,8 @@ function tempRect(a, b, color) { const g = clear('#L-temp'); el('rect', { x: Mat
 const TOOLS = {
   crop: { move: (a, b) => tempRect(a, b, '#1f6fe0'), up: (a, b) => { S.box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]; tempRect(a, b, '#1f6fe0'); hint('تم تحديد منطقة الشعار. اضغط «حوّل إلى منحنيات».'); } },
   unit: { move: (a, b) => tempLine(a, b, '#d62828', U() * 0.03), up: (a, b) => { const u = Math.abs(b[1] - a[1]); if (u > 1) { $('#inU').value = u.toFixed(2); hint('الوحدة = ' + u.toFixed(2) + ' بكسل. احفظ.'); } } },
-  baseline: { up: (a, b) => { $('#inBase').value = b[1].toFixed(2); drawSettings(+$('#inU').value, b[1]); } },
+  baseline: { up: (a, b) => { if (S.rowPick != null && document.querySelector(`[data-rowbase="${S.rowPick}"]`)) { document.querySelector(`[data-rowbase="${S.rowPick}"]`).value = b[1].toFixed(2); S.rowPick = null; hint('احفظ.'); return; }
+      $('#inBase').value = b[1].toFixed(2); drawSettings(+$('#inU').value, b[1]); } },
   mark: { move: (a, b) => tempLine(a, b, S.cats[S.cat].color, U() * 0.08), up: (a, b) => {
       clear('#L-temp'); if (Math.hypot(b[0] - a[0], b[1] - a[1]) < U() * 0.05) return;
       const id = String(1 + Math.max(0, ...S.marks.map(m => +m.id || 0)));
@@ -176,10 +177,16 @@ const STEPS = {
       <p>كل الأرقام تُكتب بوحدة واحدة. في Women Tech كانت الوحدة ارتفاع الحرف اللاتيني الصغير. اختر ما يناسب هذا الشعار: ارسم خطاً عمودياً بطول الوحدة، أو اكتب الرقم. ثم حدّد خط القاعدة الذي تجلس عليه الحروف العربية.</p>
       <div class="row">الوحدة (بكسل): <input type="number" step="0.01" id="inU" value="${(st.U || 0).toFixed(2)}">
       خط القاعدة (y): <input type="number" step="0.01" id="inBase" value="${(st.baseline || 0).toFixed(2)}"></div>
-      <p class="muted">البكسل الواحد في الصورة = <b id="pxU">${(1 / (st.U || 1)).toFixed(3)}</b> من الوحدة. أي فرق أصغر من ذلك ليس حقيقياً.</p>`;
+      <p class="muted">البكسل الواحد في الصورة = <b id="pxU">${(1 / (st.U || 1)).toFixed(3)}</b> من الوحدة. أي فرق أصغر من ذلك ليس حقيقياً.</p>
+      <h3>خط قاعدة لكل سطر</h3><p class="muted">إذا كان في الشعار أكثر من سطر (مثلاً سطر لاتيني وسطر عربي) فلكل سطر خط قاعدته، وتقيس كل خطوة بخط قاعدة السطر الذي تعمل عليه. خط قاعدة السطر الأول هو خط القاعدة أعلاه.</p>
+      <div id="rowBases">${Object.entries(st.row_baselines || {}).filter(([r]) => r !== '0').map(([r, y]) => `<div class="row">السطر ${+r + 1}: <input type="number" step="0.01" data-rowbase="${r}" value="${(+y).toFixed(2)}"> <button class="btn" data-rowpick="${r}">انقر عليه في الشعار</button></div>`).join('') || '<p class="muted">سطر واحد.</p>'}</div>`;
     tool('ارسم الوحدة', 'unit', 'اسحب من أعلى الحرف إلى أسفله.');
     tool('حدّد خط القاعدة', 'baseline', 'انقر على خط القاعدة.');
-    btn('احفظ', async () => { try { const r = await post(`/api/projects/${S.id}/settings`, { U: +$('#inU').value, baseline: +$('#inBase').value }); S.state.U = r.U; S.state.baseline = r.baseline; $('#pxU').textContent = (1 / r.U).toFixed(3); drawSettings(r.U, r.baseline); hint('حُفظت.'); } catch (e) { fail(e); } }, true);
+    document.querySelectorAll('[data-rowpick]').forEach(b => b.onclick = () => { S.rowPick = b.dataset.rowpick; setTool('baseline', 'انقر على خط قاعدة السطر ' + (+S.rowPick + 1) + '.'); });
+    btn('احفظ', async () => { try {
+      const rb = {}; document.querySelectorAll('[data-rowbase]').forEach(i => rb[i.dataset.rowbase] = +i.value);
+      const r = await post(`/api/projects/${S.id}/settings`, { U: +$('#inU').value, baseline: +$('#inBase').value, row_baselines: rb });
+      S.state.U = r.U; S.state.baseline = r.baseline; S.state.row_baselines = r.row_baselines; $('#pxU').textContent = (1 / r.U).toFixed(3); drawSettings(r.U, r.baseline); hint('حُفظت.'); } catch (e) { fail(e); } }, true);
     $('#inU').oninput = $('#inBase').oninput = () => drawSettings(+$('#inU').value, +$('#inBase').value);
     drawSettings(st.U, st.baseline);
   },
@@ -281,7 +288,12 @@ const STEPS = {
       <p>الهيكل من الخط المرجعي (الخطوة ٧)، وكل رقم من الشعار: اتجاهات الحواف ومستويات الارتفاع والعرض وأطراف الضربات وأنصاف أقطار الزوايا. الاتصالات والنقاط من خريطة الحروف (الخطوة ٥).</p>
       <div class="row">الكلمة: <input type="text" id="nwText" value="${w.text || ''}" style="width:180px">
         <label><input type="checkbox" id="nwMain" ${(!S.state.word || (w.minor && !w.minor.length)) ? 'checked' : ''}> كل الضربات بالاتجاهات الرئيسة للشعار فقط (الأفقي والقائم)</label>
-        <button class="btn" id="bWord">ارسم الكلمة</button></div><div id="nwRes"></div>
+        <button class="btn" id="bWord">ارسم الكلمة</button></div>
+      <div class="row">نص كلمة الشعار نفسها: <input type="text" id="nwLogoText" value="${w.logo_text || ((S.state.letters || {}).names || []).join('')}" style="width:140px">
+        <span class="muted">(يضبط حجم المرجع ونسبته على الشعار)</span></div>
+      <div class="row">نقاط الشعار: نقطتان = <select id="nwDot2">${['<option value="">—</option>'].concat((S.parts || []).map(p => `<option ${((w.dot_parts || {})['2'] === p.name) ? 'selected' : ''}>${p.name}</option>`)).join('')}</select>
+        ثلاث نقاط = <select id="nwDot3">${['<option value="">—</option>'].concat((S.parts || []).map(p => `<option ${((w.dot_parts || {})['3'] === p.name) ? 'selected' : ''}>${p.name}</option>`)).join('')}</select>
+        <span class="muted">(للشعارات المنحنية: النقاط ضربات من الشعار نفسه)</span></div><div id="nwRes"></div>
       <h2>قياس الكلمة الجديدة وتطبيق القياسات مرة أخرى</h2>
       <p>تُقاس الكلمة الجديدة بالقياسات الكاملة نفسها التي قيس بها الشعار، ويُقارن كل رقم برقم الشعار. ما يخالف يُعاد إلى رقم الشعار (اتجاه، عرض، زاوية، مستوى ارتفاع، فراغ داخلي، فراغ النقاط)، ثم تُقاس مرة أخرى حتى لا يبقى ما يخالف.</p>
       <div class="row"><button class="btn" id="bRecheck">قِس وطبّق</button></div><div id="rcRes"></div>`);
@@ -289,7 +301,8 @@ const STEPS = {
       <p class="muted">نسبة العرض من الشعار: ${S.state.word.widen}. ما ليس له عائلة في الشعار: ${Object.values(S.state.word.odd || {}).reduce((a, b) => a + b, 0)}.</p>`; };
     const WHAT = t => t.replace('edge direction', 'اتجاه حافة').replace('stroke width', 'عرض ضربة').replace('height level', 'مستوى ارتفاع').replace('counter height', 'ارتفاع فراغ داخلي')
       .replace('dot gap above', 'فراغ النقاط فوق').replace('dot gap below', 'فراغ النقاط تحت').replace('corner outer', 'زاوية خارجية').replace('corner inner', 'زاوية داخلية').replace(': turn', ': انعطاف').replace(': radius', ': نصف قطر')
-      .replace(' (same place in the logo)', ' (مكانها نفسه في الشعار)').replace('join detail (under a counter)', 'تفصيل الاتصال (تحت فراغ داخلي)').replace('join detail (between letters)', 'تفصيل الاتصال (بين حرفين)');
+      .replace(' (same place in the logo)', ' (مكانها نفسه في الشعار)').replace(/thickness at (\d+)-(\d+) deg/, 'السُّمك في الاتجاه $1–$2°').replace('pen angle', 'زاوية القلم').replace('median thickness', 'السُّمك الوسيط')
+      .replace("contrast (pressure: the designer's)", 'التباين (ضغط الضربات: قرار المصمم، للعلم)').replace('join detail (under a counter)', 'تفصيل الاتصال (تحت فراغ داخلي)').replace('join detail (between letters)', 'تفصيل الاتصال (بين حرفين)');
     const showCheck = () => { const r = S.state.word_check; if (!r) return;
       const first = r.rounds[0], last = r.rounds[r.rounds.length - 1];
       let h = `<p>قبل: <b class="${first.off ? 'bad' : 'good'}">${first.off}</b> مخالفة من ${first.rows.length}. بعد التطبيق: <b class="${last.off ? 'bad' : 'good'}">${last.off}</b> مخالفة (${r.rounds.length - 1} جولة).</p>
@@ -300,9 +313,13 @@ const STEPS = {
         <p><img src="/api/projects/${S.id}/file/word_measures_after.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
         <p><a class="card" href="/api/projects/${S.id}/file/word_final.svg" download>الكلمة النهائية (SVG)</a> <a class="card" href="/api/projects/${S.id}/file/word_recheck_table.png" download>جدول المقارنة (PNG)</a></p>`;
       $('#rcRes').innerHTML = h; };
-    $('#bWord').onclick = async () => { try { S.state.word = await post(`/api/projects/${S.id}/word`, { text: $('#nwText').value, minor: $('#nwMain').checked ? [] : null }); S.state.word_check = null; $('#rcRes').innerHTML = ''; showWord(); } catch (e) { fail(e); } };
+    $('#bWord').onclick = async () => { try {
+      const dp = {}; if ($('#nwDot2').value) dp['2'] = $('#nwDot2').value; if ($('#nwDot3').value) dp['3'] = $('#nwDot3').value;
+      S.state.word = await post(`/api/projects/${S.id}/word`, { text: $('#nwText').value, minor: $('#nwMain').checked ? [] : null, logo_text: $('#nwLogoText').value || null, dot_parts: dp });
+      S.state.word_check = null; $('#rcRes').innerHTML = ''; showWord(); } catch (e) { fail(e); } };
     $('#bRecheck').onclick = async () => { try { hint('يقيس ويطبّق…'); S.state.word_check = await post(`/api/projects/${S.id}/recheck`, { rounds: 3 }); hint(''); showCheck(); } catch (e) { fail(e); } };
     showWord(); showCheck();
+    if (!S.parts) api(`/api/projects/${S.id}/parts`).then(p => { S.parts = p; setStep(8); });
   },
   9() {
     drawLogo(); if (S.state.result) drawResult(true);

@@ -135,7 +135,7 @@ def _sweep(P, W, U):
             parts.append(unary_union([parts[min(j, len(parts)-1)], Point(*P[j+1]).buffer(W[j+1]*U/2, quad_segs=8)]).convex_hull)
     return unary_union(parts)
 
-def redraw(m, U, level=1, table=None, pen=None, step=2):
+def redraw(m, U, level=1, table=None, pen=None, step=2, stretch=None):
     """the logo drawn again from its centre-lines (level 1, 2, 3 as LEVELS); table/pen: another logo's (to draw a new
     word with a logo's thickness), default m's own"""
     table = table or m['table']; pen = pen or m['pen']; out = []
@@ -157,6 +157,8 @@ def redraw(m, U, level=1, table=None, pen=None, step=2):
                 sl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; sl = sl/max(sl[-1], 1e-9)
                 c = (np.arange(10)+0.5)/10
                 W = W*np.interp(sl, np.r_[0, c, 1], np.r_[m['swell'][0], m['swell'], m['swell'][-1]])
+        if stretch is not None:                                                    # the logo's spread of thicknesses (its contrast)
+            med_, k_ = stretch; W = np.maximum(med_+(W-med_)*k_, 0.25*med_)
         # free ends: the measured thickness tapers there (a brush ending); levels 2 and 3 follow the measured taper
         if level > 1:
             ok = np.isfinite(Wm)
@@ -194,3 +196,132 @@ def check_sheet(polys, m, U, SC=4, pad=8):
         cv2.putText(t, '%d %s   IoU %.3f' % (lv, LEVELS[lv-1], iou), (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (0, 0, 160), 2, cv2.LINE_AA)
         tiles.append(np.pad(t, ((0, 10), (0, 0), (0, 0)), constant_values=255))
     return np.vstack(tiles)
+
+# ---------------------------------------------------------------- a new word in a curved logo's hand
+def _ref_parts(font_bytes, text, mark_frac=0.15):
+    from .reference import shape_word
+    gl, _ = shape_word(font_bytes, text); out = []
+    for g in gl:
+        q = g['poly']
+        if q.is_empty:
+            continue
+        ps = list(q.geoms) if q.geom_type == 'MultiPolygon' else [q]
+        out.append(dict(char=g['char'], name=g['name'], parts=ps))
+    big = max((p.area for o in out for p in o['parts']), default=1)
+    for o in out:
+        o['body'] = [p for p in o['parts'] if p.area >= mark_frac*big]; o['marks'] = [p for p in o['parts'] if p.area < mark_frac*big]
+    return out
+
+def placement(font_bytes, logo_text, logo_body, U, baseline):
+    """how the reference sits on the logo: the scale that makes the logo's word as tall above its baseline as the
+    reference's own, and the widening that makes it as wide (the logo's proportion)"""
+    from shapely.ops import unary_union as uu
+    R = _ref_parts(font_bytes, logo_text)
+    body = uu([p for o in R for p in o['body']])
+    top_ref = body.bounds[3]                                                    # y up: above the reference baseline (0)
+    top_logo = (baseline-logo_body.bounds[1])/U                                 # in U
+    s = top_logo*U/max(top_ref, 1e-9)
+    widen = (logo_body.bounds[2]-logo_body.bounds[0])/max((body.bounds[2]-body.bounds[0])*s, 1e-9)
+    return s, widen
+
+def draw_word(font_bytes, text, m, U, baseline, s, widen=1.0, x_right=0.0, dot_parts=None, smooth=0.06, spur=0.3):
+    """the reference's centre-lines (kept curved), drawn with the logo's thickness: the table by direction and the
+    swelling along each stroke; the dots are the logo's own dot strokes (3 dots, 2 dots; one dot: the 2-dot stroke
+    shortened), centred where the reference puts its dots"""
+    from shapely import affinity
+    from shapely.ops import unary_union as uu
+    R = _ref_parts(font_bytes, text)
+    T = lambda g: affinity.translate(affinity.scale(g, s*widen, -s, origin=(0, 0)), 0, baseline)
+    strokes, marks, letters = [], [], []
+    for o in R:
+        body = uu([T(p) for p in o['body']]) if o['body'] else None
+        lm = [T(p) for p in o['marks']]
+        letters.append(dict(char=o['char'], body=body, marks=lm)); marks.extend([(o['char'], q) for q in lm])
+    allb = uu([l['body'] for l in letters if l['body'] is not None])
+    dx = x_right-allb.bounds[2]
+    out = []
+    for l in letters:
+        if l['body'] is None:
+            continue
+        b = affinity.translate(l['body'], dx, 0)
+        for q in getattr(b, 'geoms', [b]):
+            E, _ = centrelines(q, U, recentred=False, prune=0.08)
+            for e in E:
+                P = _smooth_path(e['P'], U, smooth)
+                if len(P) < 3:
+                    continue
+                L = float(np.sum(np.linalg.norm(np.diff(P, axis=0), axis=1)))/U
+                # the reference's flared ends and serifs fork the centre-line: short branches with a free end go
+                if len(E) > 1 and e['ends'].count('end') == 1 and L < spur:
+                    continue
+                strokes.append(dict(P=P, ends=e['ends']))
+    for st in strokes:
+        P = st['P']; D = np.array([_dir(P, j) for j in range(len(P))])
+        W = np.array([table_width(m['table'], d) for d in D])
+        sl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; L = sl[-1]
+        if m.get('swell') and L > 0.6*U:
+            c = (np.arange(10)+0.5)/10; W = W*np.interp(sl/L, np.r_[0, c, 1], np.r_[m['swell'][0], m['swell'], m['swell'][-1]])
+        out.append(_sweep(P[::2], W[::2], U))
+    word = uu(out).buffer(0)
+    dots = []
+    if dot_parts:
+        two = dot_parts.get(2); three = dot_parts.get(3)
+        DOTS = {'ب': 1, 'ت': 2, 'ث': 3, 'ج': 1, 'خ': 1, 'ذ': 1, 'ز': 1, 'ش': 3, 'ض': 1, 'ظ': 1, 'غ': 1, 'ف': 1, 'ق': 2, 'ن': 1, 'ي': 2, 'ة': 2}
+        for l in letters:
+            n = DOTS.get(l['char'])
+            if not n or not l['marks']:
+                continue
+            mk = affinity.translate(uu(l['marks']), dx, 0); cx, cy = mk.centroid.x, mk.centroid.y
+            src = three if n == 3 and three is not None else two
+            if src is None:
+                continue
+            if n == 1:
+                src = affinity.scale(src, 0.45, 1.0, origin='centroid')
+            dots.append(affinity.translate(src, cx-src.centroid.x, cy-src.centroid.y))
+    return uu([word]+dots).buffer(0), strokes
+
+# ---------------------------------------------------------------- the new word measured again, against the logo
+def compare(logo_m, new_m, px=0.0):
+    """the new word's thickness rules against the logo's: thickness in each direction, the pen's angle, the contrast,
+    the median thickness, the swelling along the strokes"""
+    rows = []
+    tol = max(0.02, px)
+    step = logo_m['table'].get('step', 15)
+    for i, (a, b) in enumerate(zip(logo_m['table']['width'], new_m['table']['width'])):
+        if new_m['table']['n'][i] < 5:
+            continue                                                         # the new word has (almost) no stroke that way
+        rows.append(dict(what='thickness at %d-%d deg' % (i*step, (i+1)*step), logo=a, new=b, diff=round(abs(a-b), 3), n=new_m['table']['n'][i], ok=abs(a-b) <= tol))
+    if logo_m.get('pen') and new_m.get('pen'):
+        d = abs((logo_m['pen']['angle']-new_m['pen']['angle']+90) % 180-90)
+        rows.append(dict(what='pen angle', logo=logo_m['pen']['angle'], new=new_m['pen']['angle'], diff=round(d, 1), n=1, ok=d <= 12))
+    d = abs(logo_m['width']['median']-new_m['width']['median'])
+    rows.append(dict(what='median thickness', logo=logo_m['width']['median'], new=new_m['width']['median'], diff=round(d, 3), n=1, ok=d <= tol))
+    d = abs(logo_m['contrast']-new_m['contrast'])/max(logo_m['contrast'], 1e-9)
+    rows.append(dict(what='contrast (pressure: the designer\'s)', logo=logo_m['contrast'], new=new_m['contrast'], diff=round(d, 3), n=1, ok=True, info=True))
+    return rows
+
+def reapply(new_m, logo_m, U):
+    """the new word's own centre-lines drawn again with the logo's thickness (table by direction, swelling; no pressure
+    of their own)"""
+    m = dict(new_m, swell=logo_m.get('swell'))
+    for st in m['strokes']:
+        st['pressure'] = 1.0
+    # the thicknesses this would give, and the stretch around their median that gives them the logo's contrast
+    allw = []
+    for st in m['strokes']:
+        ok = np.array(st.get('ok', [True]*len(st['D'])))
+        D = np.asarray(st['D'])[ok]
+        allw.extend([table_width(logo_m['table'], d) for d in D])
+    allw = np.array(allw)
+    stretch = None
+    if len(allw) > 20:
+        med = float(np.median(allw)); target = logo_m['contrast']
+        lo, hi = 1.0, 6.0
+        for _ in range(30):
+            k = (lo+hi)/2; w = np.maximum(med+(allw-med)*k, 0.25*med)
+            c = np.percentile(w, 90)/max(np.percentile(w, 10), 1e-9)
+            lo, hi = (k, hi) if c < target else (lo, k)
+        stretch = (med, (lo+hi)/2)
+    # the logo's contrast comes from how hard each of its strokes was pressed, not from the directions: stretching the
+    # new word to it would break the direction rule, so it is shown, not applied (stretch is kept for a designer who wants it)
+    return redraw(m, U, level=5, table=logo_m['table'], pen=logo_m['pen'])

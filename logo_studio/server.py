@@ -50,9 +50,10 @@ async def vec(pid: str, body: dict):
         r = p.vectorize(box=body.get('box'))
     except ValueError as e:
         raise HTTPException(400, str(e))
+    p.state['row_baselines'] = p.suggest_row_baselines()                     # one baseline per row (rows can be in two scripts)
     p.state['step'] = max(p.state.get('step', 1), 2); p.save()
     return J(dict(report=r['report'], parts=[dict(name=q['name'], bbox=q['bbox'], row=q['row']) for q in r['parts']], crop=r['crop'], size=r['size'],
-                  U=p.state['U'], baseline=p.state['baseline']))
+                  U=p.state['U'], baseline=p.state['baseline'], row_baselines=p.state['row_baselines']))
 
 @app.get('/api/projects/{pid}/logo.svg')
 def logo_svg(pid: str):
@@ -70,12 +71,16 @@ def settings(pid: str, body: dict):
     for k in ('U', 'baseline'):
         if body.get(k) is not None:
             p.state[k] = float(body[k])
+    if body.get('baseline') is not None:                                       # the logo's baseline is its first row's
+        p.state.setdefault('row_baselines', {})['0'] = float(body['baseline'])
+    for r_, y in (body.get('row_baselines') or {}).items():
+        p.state.setdefault('row_baselines', {})[str(r_)] = float(y)
     if 'rename' in body:
         for q in p.state['parts']:
             if q['name'] in body['rename']:
                 q['name'] = body['rename'][q['name']]
     p.state['step'] = max(p.state.get('step', 1), 3); p.save()
-    return J(dict(U=p.state['U'], baseline=p.state['baseline']))
+    return J(dict(U=p.state['U'], baseline=p.state['baseline'], row_baselines=p.state.get('row_baselines')))
 
 @app.post('/api/projects/{pid}/measure')
 def measure(pid: str, body: dict):
@@ -108,7 +113,7 @@ def letters_png(pid: str):
 def new_word(pid: str, body: dict):
     p = P(pid)
     try:
-        return J(p.new_word(body['text'], body.get('minor')))
+        return J(p.new_word(body['text'], body.get('minor'), logo_text=body.get('logo_text'), dot_parts=body.get('dot_parts')))
     except ValueError as e:
         raise HTTPException(400, str(e))
 

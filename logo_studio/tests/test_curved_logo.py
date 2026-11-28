@@ -13,7 +13,8 @@ def run(verbose=True):
     pid = c.post('/api/projects', files={'file': ('yashm.jpg', open(IMG, 'rb'), 'image/jpeg')}).json()['id']
     v = c.post(f'/api/projects/{pid}/vectorize', json={}).json()
     assert v['report']['match_vs_picture'] > 0.98
-    c.post(f'/api/projects/{pid}/settings', json={'U': 80.125, 'baseline': 278.0})     # the Latin x-height; the Arabic row's baseline
+    say('row baselines suggested', v.get('row_baselines'))
+    c.post(f'/api/projects/{pid}/settings', json={'U': 80.125, 'row_baselines': {'1': 278.0}})     # the Latin x-height; the Arabic row's baseline
     arabic = [q['name'] for q in v['parts'] if q.get('row') == 1]
     fm = c.post(f'/api/projects/{pid}/full', json={'parts': arabic}).json()
     cv = fm['curves']; ck = {l['level']: l for l in fm['curves_check']}
@@ -26,6 +27,19 @@ def run(verbose=True):
     assert ck[1]['iou'] > 0.88                                                               # the measurement draws the word
     assert ck[5]['iou'] > 0.82 and ck[5]['iou'] > ck[2]['iou']                               # the rules (direction, pressure, swelling) draw most of it
     assert c.get(f'/api/projects/{pid}/file/curves_check.png').status_code == 200
+    # a new word in the logo's hand: Marhey's centre-lines (curved), the logo's thickness; the logo's dot strokes
+    font = os.path.join(os.path.dirname(IMG), 'Marhey.ttf')
+    c.post(f'/api/projects/{pid}/font', files={'file': ('Marhey.ttf', open(font, 'rb'), 'font/ttf')})
+    dots = {'3': 'part_07', '2': 'part_06'}
+    w = c.post(f'/api/projects/{pid}/word', json={'text': 'فاطمة', 'logo_text': 'يشم', 'dot_parts': dots}).json()
+    say('new word', w['text'], w['style'], 'scale', w['scale'], 'widen', w['widen'])
+    rc = c.post(f'/api/projects/{pid}/recheck', json={}).json()
+    say('recheck off per round', [r['off'] for r in rc['rounds']])
+    for r in rc['rounds'][-1]['rows']:
+        say('   ', r['what'], r['logo'], r['new'], 'ok' if r['ok'] else 'OFF')
+    assert w['style'] == 'curved' and rc['rounds'][-1]['off'] == 0
+    for f in ('word.png', 'word_final.svg', 'word_measures_after.png', 'word_recheck_table.png'):
+        assert c.get(f'/api/projects/{pid}/file/{f}').status_code == 200
     return pid
 
 def test_curved_logo():

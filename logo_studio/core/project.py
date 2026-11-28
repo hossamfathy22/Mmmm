@@ -94,6 +94,23 @@ class Project:
                 best = (n, float(h))
         return float(np.median(hs[np.abs(hs-best[1]) <= 0.06*best[1]]))
 
+    def suggest_row_baselines(self):
+        """a first guess for every row (a logo can have rows in two scripts): the bottom line its big parts sit on"""
+        out = {}
+        for r in sorted(set(p.get('row', 0) for p in self.state['parts'])):
+            ps = [p for p in self.state['parts'] if p.get('row', 0) == r]
+            hmax = max(p['bbox'][3] for p in ps); big = [p for p in ps if p['bbox'][3] > 0.5*hmax]
+            out[str(r)] = float(np.median([p['bbox'][1]+p['bbox'][3] for p in big]))*0.98 if r == 0 else float(np.median([p['bbox'][1]+0.85*p['bbox'][3] for p in big]))
+        return out
+
+    def baseline_for(self, names):
+        """the baseline of the row these parts are in (the designer's per-row value, else the logo's one baseline)"""
+        rb = self.state.get('row_baselines') or {}
+        rows = {str(p.get('row', 0)) for p in self.state['parts'] if p['name'] in set(names)}
+        if len(rows) == 1 and list(rows)[0] in rb:
+            return float(rb[list(rows)[0]])
+        return self.state['baseline']
+
     def suggest_baseline(self):
         """first guess: the bottom line most big parts of the first row sit on"""
         ps = [p for p in self.state['parts'] if p.get('row', 0) == 0]
@@ -134,9 +151,11 @@ class Project:
     def full(self, parts=None):
         names = parts or [p['name'] for p in self.state['parts']]
         polys = {k: self.polys[k] for k in names}
-        r = full_measure(polys, [q for q in self.state['parts'] if q['name'] in names], self.state['U'], self.state['baseline'],
+        base = self.baseline_for(names)
+        r = full_measure(polys, [q for q in self.state['parts'] if q['name'] in names], self.state['U'], base,
                          cls={k: self.cls(k) for k in names})
-        cv2.imwrite(self.f('full_measures.png'), full_sheet(polys, r, self.state['U'], self.state['baseline']))
+        r['baseline'] = base
+        cv2.imwrite(self.f('full_measures.png'), full_sheet(polys, r, self.state['U'], base))
         # the check: draw the parts back from these numbers, level by level, and compare
         r['redraw'] = OL.check(polys, r['outline'], self.state['U'])
         cv2.imwrite(self.f('redraw_check.png'), OL.check_sheet(polys, r['outline'], self.state['U']))
@@ -165,8 +184,9 @@ class Project:
         body = {k: v for k, v in body.items() if any(v.distance(LineString(q['points'])) < 0.2*self.state['U'] for q in P)}
         polys = dict(body, **{d: self.polys[d] for d in dots})
         fam = ((self.state.get('full') or {}).get('unified') or {}).get('edge_angles')
-        L, J = LT.letter_map(polys, P, self.state['U'], self.state['baseline'], fam, names=names, dots=dots)
-        cv2.imwrite(self.f('letters.png'), LT.sheet(polys, L, J, self.state['U'], self.state['baseline']))
+        base = self.baseline_for(list(polys.keys()))
+        L, J = LT.letter_map(polys, P, self.state['U'], base, fam, names=names, dots=dots)
+        cv2.imwrite(self.f('letters.png'), LT.sheet(polys, L, J, self.state['U'], base))
         out = dict(paths=[q['points'] for q in P], names=names, dots=dots,
                    letters=[{k: v for k, v in l.items() if k != 'ink'} for l in L], joins=J)
         self.state['letters'] = out; self.save()
@@ -178,11 +198,14 @@ class Project:
         names = (self.state.get('full') or {}).get('parts') or [q['name'] for q in self.state['parts']]
         return {k: self.polys[k] for k in names if k not in dots}, [self.polys[d] for d in dots]
 
-    def new_word(self, text, minor=None):
+    def new_word(self, text, minor=None, logo_text=None, dot_parts=None):
         from shapely import wkt
         if not self.state.get('font'):
             raise ValueError('load the reference font first (step 7)')
-        U, base = self.state['U'], self.state['baseline']
+        full = self.state.get('full') or {}
+        if full.get('style') == 'curved':
+            return self._new_word_curved(text, logo_text, dot_parts)
+        U, base = self.state['U'], self.baseline_for(full.get('parts') or [])
         body, dot_parts = self.logo_body()
         lm = self.state.get('letters') or {}
         logo_text = ''.join(n for n in (lm.get('names') or []) if n) or None
@@ -201,6 +224,25 @@ class Project:
                                   odd={k: len(v) for k, v in r['odd'].items()}); self.save()
         return self.state['word']
 
+    def _new_word_curved(self, text, logo_text=None, dot_parts=None):
+        """a curved logo: the reference's centre-lines kept curved, drawn with the logo's thickness (by direction,
+        swelling); the logo's own dot strokes by their count"""
+        full = self.state['full']; U = self.state['U']; base = self.baseline_for(full['parts'])
+        lm = self.state.get('letters') or {}
+        logo_text = logo_text or ''.join(n for n in (lm.get('names') or []) if n)
+        if not logo_text:
+            raise ValueError("write the logo's own word (its text), to set the reference's size and proportion on it")
+        dot_names = set((dot_parts or {}).values()) | set((lm.get('dots') or {}).keys())
+        body = unary_union([self.polys[k] for k in full['parts'] if k not in dot_names])
+        font = open(self.f(self.state['font']), 'rb').read()
+        s, widen = CRV.placement(font, logo_text, body, U, base)
+        dots = {int(n): self.polys[k] for n, k in (dot_parts or {}).items() if k in self.polys}
+        g, _ = CRV.draw_word(font, text, full['curves'], U, base, s, widen, x_right=body.bounds[2], dot_parts=dots)
+        open(self.f('word.wkt'), 'w').write(g.wkt); self._word_files(g, 'word')
+        self.state['word'] = dict(text=text, style='curved', logo_text=logo_text, dot_parts=dot_parts, scale=round(s, 5), widen=round(widen, 3),
+                                  path=geom_path(g), odd={}); self.save()
+        return self.state['word']
+
     def _word_files(self, g, name):
         b = g.bounds; pad = 0.2*self.state['U']
         cv2.imwrite(self.f(name+'.png'), render_png([(g, (25, 25, 25))], (b[0]-pad, b[1]-pad, b[2]+pad, b[3]+pad), scale=4))
@@ -211,7 +253,9 @@ class Project:
     def recheck(self, rounds=3):
         from shapely import wkt
         from .fullmeasure import sheet as fsheet
-        U, base = self.state['U'], self.state['baseline']
+        if (self.state.get('word') or {}).get('style') == 'curved':
+            return self._recheck_curved()
+        U, base = self.state['U'], self.baseline_for((self.state.get('full') or {}).get('parts') or [])
         g = wkt.loads(open(self.f('word.wkt')).read())
         body, dot_parts = self.logo_body()
         logo = dict(body, **{'dot%d' % i: d for i, d in enumerate(dot_parts)})
@@ -231,6 +275,45 @@ class Project:
                    path=geom_path(last['geom']), moved_iou=round(last['geom'].intersection(first['geom']).area/last['geom'].union(first['geom']).area, 4))
         self.state['word_check'] = out; self.save()
         return out
+
+    def _recheck_curved(self):
+        """the curved word measured again (centre-lines and thickness), compared with the logo's rules, drawn again with
+        them, measured again"""
+        from shapely import wkt
+        U = self.state['U']; logo_m = self.state['full']['curves']
+        g = wkt.loads(open(self.f('word.wkt')).read())
+        body, dots = RCK.split_dots(g, U)
+        parts = {'w%d' % i: q for i, q in enumerate(getattr(body, 'geoms', [body]))}
+        m0 = CRV.measure(parts, U); rows0 = CRV.compare(logo_m, m0, px=1.0/U)
+        body2 = CRV.reapply(m0, logo_m, U)
+        parts2 = {'w%d' % i: q for i, q in enumerate(getattr(body2, 'geoms', [body2]))}
+        m1 = CRV.measure(parts2, U); rows1 = CRV.compare(logo_m, m1, px=1.0/U)
+        g2 = unary_union([body2]+dots).buffer(0)
+        open(self.f('word_final.wkt'), 'w').write(g2.wkt); self._word_files(g2, 'word_final')
+        cv2.imwrite(self.f('word_recheck_table.png'), RCK.table_image(rows0, rows1, 'new word', 'after applying'))
+        cv2.imwrite(self.f('word_measures_before.png'), CRV.check_sheet(parts, m0, U)[:0] if False else self._curve_sheet(parts, m0))
+        cv2.imwrite(self.f('word_measures_after.png'), self._curve_sheet(parts2, m1))
+        clean = lambda rows: [{k: v for k, v in r.items() if k != 'at'} for r in rows]
+        out = dict(rounds=[dict(off=sum(not r['ok'] for r in rows0), rows=clean(rows0)), dict(off=sum(not r['ok'] for r in rows1), rows=clean(rows1))],
+                   path=geom_path(g2), moved_iou=round(g2.intersection(g).area/max(g2.union(g).area, 1e-9), 4), style='curved')
+        self.state['word_check'] = out; self.save()
+        return out
+
+    def _curve_sheet(self, parts, m):
+        """the word with its centre-lines, coloured by thickness (thin blue to thick red)"""
+        g = unary_union(list(parts.values())); b = g.bounds; U = self.state['U']; SC = 4
+        im = render_png([(g, (225, 225, 225))], (b[0]-8, b[1]-8, b[2]+8, b[3]+8), scale=SC)
+        lo, hi = m['width']['p10'], m['width']['p90']
+        for st in m['strokes']:
+            P = np.asarray(st['P']); W = st['W']
+            for j in range(0, len(P)-1, 2):
+                w = W[j]
+                if w is None:
+                    continue
+                t = min(max((w-lo)/max(hi-lo, 1e-9), 0), 1); col = (int(255*(1-t)), 60, int(255*t))
+                a = ((P[j]-[b[0]-8, b[1]-8])*SC).astype(int); c = ((P[min(j+2, len(P)-1)]-[b[0]-8, b[1]-8])*SC).astype(int)
+                cv2.line(im, tuple(int(v) for v in a), tuple(int(v) for v in c), col, 3, cv2.LINE_AA)
+        return im
 
     # ---------- step 6: reference
     def set_font(self, data, filename):
