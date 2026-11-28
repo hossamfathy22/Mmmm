@@ -75,7 +75,10 @@ def measure(polys, U, end_skip=0.25, junction_skip=0.25):
                 prof[min(int(sl[j]*10), 9)].append(w[j]/tw[j]/st['pressure'])
     swell = [round(float(np.median(b)), 3) if len(b) >= 5 else 1.0 for b in prof]
     swell = [round(x+(1-x)*0, 3) for x in swell]
-    pen = fit_pen(D, W)
+    # the pen is fitted to the table (each direction's median once), not to the raw samples: long strokes in one
+    # direction must not outvote the others, and the pen must agree with the table it summarises
+    cdir = (np.arange(BINS)+0.5)*180/BINS; tw = np.asarray(table['width'])
+    pen = fit_pen(cdir, tw) if len(W) >= 10 else None
     body = W[np.isfinite(W)] if len(W) else np.array([0.0])
     return dict(strokes=strokes, samples=len(W), table=table, pen=pen, swell=swell,
                 width=dict(median=round(float(np.median(body)), 3), p10=round(float(np.percentile(body, 10)), 3), p90=round(float(np.percentile(body, 90)), 3)),
@@ -102,15 +105,15 @@ def table_width(table, d):
     return float(np.interp(d % 180, np.r_[c[-1]-180, c, c[0]+180], np.r_[w[-1], w, w[0]]))
 
 def fit_pen(D, W):
-    """a broad pen: thickness = thick*|cos(d-angle)| + thin*|sin(d-angle)|, fitted robustly"""
+    """the pen: thickness = sqrt((thick*cos(d-angle))^2 + (thin*sin(d-angle))^2), thickest along its angle"""
     from scipy.optimize import least_squares
-    if len(W) < 10:
+    if len(W) < 6:
         return None
-    def f(q, t):
-        r = np.radians(t-q[2]); return q[0]*np.abs(np.cos(r))+q[1]*np.abs(np.sin(r))
+    def f(q, t):                                                               # an elliptical nib: thickest along its angle, thinnest across
+        r = np.radians(t-q[2]); return np.sqrt((q[0]*np.cos(r))**2+(q[1]*np.sin(r))**2)
     best = None
     for a0 in range(0, 180, 15):
-        r = least_squares(lambda q: f(q, D)-W, [np.percentile(W, 90), np.percentile(W, 10), a0], loss='soft_l1', f_scale=0.02,
+        r = least_squares(lambda q: f(q, D)-W, [np.percentile(W, 90), np.percentile(W, 10), a0],
                           bounds=([0, 0, -360], [3, 3, 360]))
         if best is None or r.cost < best.cost:
             best = r
@@ -122,7 +125,7 @@ def fit_pen(D, W):
                 median_error=round(float(np.median(np.abs(res))), 4))
 
 def pen_width(pen, d):
-    r = np.radians(d-pen['angle']); return pen['thick']*abs(np.cos(r))+pen['thin']*abs(np.sin(r))
+    r = np.radians(d-pen['angle']); return float(np.sqrt((pen['thick']*np.cos(r))**2+(pen['thin']*np.sin(r))**2))
 
 def _sweep(P, W, U):
     """a stroke of varying thickness along a centre-line: discs along it, joined (round ends, like a brush)"""
@@ -293,7 +296,7 @@ def compare(logo_m, new_m, px=0.0):
         rows.append(dict(what='thickness at %d-%d deg' % (i*step, (i+1)*step), logo=a, new=b, diff=round(abs(a-b), 3), n=new_m['table']['n'][i], ok=abs(a-b) <= tol))
     if logo_m.get('pen') and new_m.get('pen'):
         d = abs((logo_m['pen']['angle']-new_m['pen']['angle']+90) % 180-90)
-        rows.append(dict(what='pen angle', logo=logo_m['pen']['angle'], new=new_m['pen']['angle'], diff=round(d, 1), n=1, ok=d <= 12))
+        rows.append(dict(what='pen angle', logo=logo_m['pen']['angle'], new=new_m['pen']['angle'], diff=round(d, 1), n=1, ok=d <= 5))
     d = abs(logo_m['width']['median']-new_m['width']['median'])
     rows.append(dict(what='median thickness', logo=logo_m['width']['median'], new=new_m['width']['median'], diff=round(d, 3), n=1, ok=d <= tol))
     d = abs(logo_m['contrast']-new_m['contrast'])/max(logo_m['contrast'], 1e-9)
@@ -325,3 +328,18 @@ def reapply(new_m, logo_m, U):
     # the logo's contrast comes from how hard each of its strokes was pressed, not from the directions: stretching the
     # new word to it would break the direction rule, so it is shown, not applied (stretch is kept for a designer who wants it)
     return redraw(m, U, level=5, table=logo_m['table'], pen=logo_m['pen'])
+
+
+def gate(font_bytes, logo_text, logo_body, m, U, baseline, s=None, widen=None):
+    """before a new word: the logo's own word rebuilt from the same reference with the logo's thickness, against the
+    logo (best horizontal position). Low means the reference has not the logo's structure: a new word drawn from it
+    will not look like the logo."""
+    from shapely import affinity
+    if s is None:
+        s, widen = placement(font_bytes, logo_text, logo_body, U, baseline)
+    g, _ = draw_word(font_bytes, logo_text, m, U, baseline, s, widen, x_right=logo_body.bounds[2])
+    best = (0.0, 0.0)
+    for dx in np.arange(-0.6*U, 0.6*U, 2.0):
+        h = affinity.translate(g, dx, 0); iou = h.intersection(logo_body).area/max(h.union(logo_body).area, 1e-9)
+        best = max(best, (iou, dx))
+    return round(float(best[0]), 3)

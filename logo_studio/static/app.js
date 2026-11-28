@@ -297,7 +297,10 @@ const STEPS = {
       <h2>قياس الكلمة الجديدة وتطبيق القياسات مرة أخرى</h2>
       <p>تُقاس الكلمة الجديدة بالقياسات الكاملة نفسها التي قيس بها الشعار، ويُقارن كل رقم برقم الشعار. ما يخالف يُعاد إلى رقم الشعار (اتجاه، عرض، زاوية، مستوى ارتفاع، فراغ داخلي، فراغ النقاط)، ثم تُقاس مرة أخرى حتى لا يبقى ما يخالف.</p>
       <div class="row"><button class="btn" id="bRecheck">قِس وطبّق</button></div><div id="rcRes"></div>`);
-    const showWord = () => { if (!S.state.word) return; $('#nwRes').innerHTML = `<p><img src="/api/projects/${S.id}/file/word.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
+    const showWord = () => { if (!S.state.word) return; const gt = S.state.word.gate;
+      const gateH = gt == null ? '' : `<p>الاختبار قبل الكلمة: كلمة الشعار نفسها مرسومة من المرجع نفسه بأرقام الشعار تطابق الشعار بنسبة <b class="${gt >= .6 ? 'good' : 'bad'}">${Math.round(100 * gt)}%</b>.
+        ${gt < .6 ? '<b class="bad">المرجع ليس فيه بنية الشعار: الكلمة الجديدة لن تشبه الشعار. اختر مرجعاً أقرب، أو ابنِ الحروف من قطع الشعار نفسه.</b>' : ''}</p>`;
+      $('#nwRes').innerHTML = gateH + `<p><img src="/api/projects/${S.id}/file/word.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
       <p class="muted">نسبة العرض من الشعار: ${S.state.word.widen}. ما ليس له عائلة في الشعار: ${Object.values(S.state.word.odd || {}).reduce((a, b) => a + b, 0)}.</p>`; };
     const WHAT = t => t.replace('edge direction', 'اتجاه حافة').replace('stroke width', 'عرض ضربة').replace('height level', 'مستوى ارتفاع').replace('counter height', 'ارتفاع فراغ داخلي')
       .replace('dot gap above', 'فراغ النقاط فوق').replace('dot gap below', 'فراغ النقاط تحت').replace('corner outer', 'زاوية خارجية').replace('corner inner', 'زاوية داخلية').replace(': turn', ': انعطاف').replace(': radius', ': نصف قطر')

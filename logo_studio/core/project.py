@@ -218,9 +218,16 @@ class Project:
         font = open(self.f(self.state['font']), 'rb').read()
         r = TRL.make_word(font, text, body, U, base, logo_text=logo_text, dot_parts=dot_parts, gap_above=ga, gap_below=gb,
                           join_levels=[float(np.mean(joins))] if joins else None, minor=minor)
+        gate = None
+        if logo_text:                                                           # the logo's own word, rebuilt the same way
+            from shapely import affinity
+            lb = unary_union(list(body.values()))
+            g0 = TRL.make_word(font, logo_text, body, U, base, logo_text=logo_text, join_levels=[float(np.mean(joins))] if joins else None, minor=minor)['geom']
+            gate = round(float(max(affinity.translate(g0, dx, 0).intersection(lb).area/max(affinity.translate(g0, dx, 0).union(lb).area, 1e-9)
+                                   for dx in np.arange(-0.6*U, 0.6*U, 2.0))), 3)
         open(self.f('word.wkt'), 'w').write(r['geom'].wkt)
         self._word_files(r['geom'], 'word')
-        self.state['word'] = dict(text=text, minor=minor, widen=round(r['widen'], 3), gap_above=ga, gap_below=gb, path=geom_path(r['geom']),
+        self.state['word'] = dict(text=text, minor=minor, widen=round(r['widen'], 3), gap_above=ga, gap_below=gb, path=geom_path(r['geom']), gate=gate,
                                   odd={k: len(v) for k, v in r['odd'].items()}); self.save()
         return self.state['word']
 
@@ -236,11 +243,12 @@ class Project:
         body = unary_union([self.polys[k] for k in full['parts'] if k not in dot_names])
         font = open(self.f(self.state['font']), 'rb').read()
         s, widen = CRV.placement(font, logo_text, body, U, base)
+        gate = CRV.gate(font, logo_text, body, full['curves'], U, base, s, widen)     # the logo's own word, rebuilt the same way
         dots = {int(n): self.polys[k] for n, k in (dot_parts or {}).items() if k in self.polys}
         g, _ = CRV.draw_word(font, text, full['curves'], U, base, s, widen, x_right=body.bounds[2], dot_parts=dots)
         open(self.f('word.wkt'), 'w').write(g.wkt); self._word_files(g, 'word')
         self.state['word'] = dict(text=text, style='curved', logo_text=logo_text, dot_parts=dot_parts, scale=round(s, 5), widen=round(widen, 3),
-                                  path=geom_path(g), odd={}); self.save()
+                                  gate=gate, path=geom_path(g), odd={}); self.save()
         return self.state['word']
 
     def _word_files(self, g, name):

@@ -45,7 +45,7 @@ def run(verbose=True):
     font = os.path.join(os.path.dirname(IMG), 'Kufam.ttf')
     c.post(f'/api/projects/{pid}/font', files={'file': ('Kufam.ttf', open(font, 'rb'), 'font/ttf')})
     w = c.post(f'/api/projects/{pid}/word', json={'text': 'فاطمة', 'minor': []}).json()
-    say('new word', w['text'], 'widen', w['widen'], 'no family in the logo', w['odd'])
+    say('new word', w['text'], 'widen', w['widen'], 'no family in the logo', w['odd'], 'gate', w.get('gate'))
     rc = c.post(f'/api/projects/{pid}/recheck', json={'rounds': 3}).json()
     say('recheck: off per round', [r['off'] for r in rc['rounds']], 'moved IoU', rc['moved_iou'])
     for r in rc['rounds'][0]['rows']:

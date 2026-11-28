@@ -23,7 +23,8 @@ def run(verbose=True):
     for l in fm['curves_check']:
         say(l['level'], l['name'], l['iou'], l['max_off'])
     assert fm['style'] == 'curved'
-    assert 50 <= cv['pen']['angle'] <= 90 and cv['pen']['thick'] > cv['pen']['thin']        # thick rising at ~70 deg, thin falling
+    assert 55 <= cv['pen']['angle'] <= 80 and cv['pen']['thick'] > cv['pen']['thin']        # thick rising at ~66 deg, thin falling
+    assert abs(cv['pen']['thick']-max(cv['table']['width'])) < 0.01 and abs(cv['pen']['thin']-min(cv['table']['width'])) < 0.01   # the pen agrees with the table
     assert ck[1]['iou'] > 0.88                                                               # the measurement draws the word
     assert ck[5]['iou'] > 0.82 and ck[5]['iou'] > ck[2]['iou']                               # the rules (direction, pressure, swelling) draw most of it
     assert c.get(f'/api/projects/{pid}/file/curves_check.png').status_code == 200
@@ -37,7 +38,9 @@ def run(verbose=True):
     say('recheck off per round', [r['off'] for r in rc['rounds']])
     for r in rc['rounds'][-1]['rows']:
         say('   ', r['what'], r['logo'], r['new'], 'ok' if r['ok'] else 'OFF')
+    say('gate: يشم rebuilt from Marhey with the logo numbers', w['gate'])
     assert w['style'] == 'curved' and rc['rounds'][-1]['off'] == 0
+    assert w['gate'] is not None and w['gate'] < 0.4                       # no font has this lettering's structure: the gate says so
     for f in ('word.png', 'word_final.svg', 'word_measures_after.png', 'word_recheck_table.png'):
         assert c.get(f'/api/projects/{pid}/file/{f}').status_code == 200
     return pid
