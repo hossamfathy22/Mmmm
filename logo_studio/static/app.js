@@ -60,8 +60,11 @@ function tempRect(a, b, color) { const g = clear('#L-temp'); el('rect', { x: Mat
 const TOOLS = {
   crop: { move: (a, b) => tempRect(a, b, '#1f6fe0'), up: (a, b) => { S.box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]; tempRect(a, b, '#1f6fe0'); hint('تم تحديد منطقة الشعار. اضغط «حوّل إلى منحنيات».'); } },
   unit: { move: (a, b) => tempLine(a, b, '#d62828', U() * 0.03), up: (a, b) => { const u = Math.abs(b[1] - a[1]); if (u > 1) { $('#inU').value = u.toFixed(2); hint('الوحدة = ' + u.toFixed(2) + ' بكسل. احفظ.'); } } },
-  baseline: { up: (a, b) => { if (S.rowPick != null && document.querySelector(`[data-rowbase="${S.rowPick}"]`)) { document.querySelector(`[data-rowbase="${S.rowPick}"]`).value = b[1].toFixed(2); S.rowPick = null; hint('احفظ.'); return; }
-      $('#inBase').value = b[1].toFixed(2); drawSettings(+$('#inU').value, b[1]); } },
+  baseline: { up: (a, b) => {
+      const ins = document.querySelectorAll('[data-rowbase]');
+      const r = S.rowPick != null ? S.rowPick : (ins.length === 1 ? ins[0].dataset.rowbase : null);
+      if (r == null) { hint('في الشعار أكثر من سطر: اضغط «انقر عليه في الشعار» بجانب السطر الذي تريده أولاً.'); return; }
+      document.querySelector(`[data-rowbase="${r}"]`).value = b[1].toFixed(2); S.rowPick = null; drawSettings(+$('#inU').value, rowBases()); hint('احفظ.'); } },
   mark: { move: (a, b) => tempLine(a, b, S.cats[S.cat].color, U() * 0.08), up: (a, b) => {
       clear('#L-temp'); if (Math.hypot(b[0] - a[0], b[1] - a[1]) < U() * 0.05) return;
       const id = String(1 + Math.max(0, ...S.marks.map(m => +m.id || 0)));
@@ -98,12 +101,20 @@ async function drawLogo(highlight) {
     el('title', {}, path).textContent = p.name;
   }
 }
-function drawSettings(u, base) {
+function drawSettings(u, bases) {
+  // bases: [[row, y], ...] - every row's baseline drawn and named, so the designer sees which field is which line
   const g = clear('#L-over'); if (!S.state.size) return; const [W] = S.state.size;
-  el('line', { x1: -5, y1: base, x2: W + 5, y2: base, stroke: '#1e8e3e', 'stroke-width': u * 0.02, 'stroke-dasharray': `${u * .1} ${u * .05}` }, g);
-  el('rect', { x: 2, y: base - u, width: u * 0.12, height: u, fill: '#d62828', opacity: .6 }, g);
-  const t = el('text', { x: 2 + u * .18, y: base - u / 2, 'font-size': u * 0.35, fill: '#d62828' }, g); t.textContent = '1 U';
+  if (!Array.isArray(bases)) bases = [['0', bases]];
+  bases.forEach(([r, base], i) => {
+    el('line', { x1: -5, y1: base, x2: W + 5, y2: base, stroke: '#1e8e3e', 'stroke-width': u * 0.02, 'stroke-dasharray': `${u * .1} ${u * .05}` }, g);
+    const l = el('text', { x: W - u * 1.6, y: base - u * .06, 'font-size': u * 0.25, fill: '#1e8e3e' }, g); l.textContent = 'السطر ' + (+r + 1);
+    if (i === 0) {
+      el('rect', { x: 2, y: base - u, width: u * 0.12, height: u, fill: '#d62828', opacity: .6 }, g);
+      const t = el('text', { x: 2 + u * .18, y: base - u / 2, 'font-size': u * 0.35, fill: '#d62828' }, g); t.textContent = '1 U';
+    }
+  });
 }
+function rowBases() { return [...document.querySelectorAll('[data-rowbase]')].map(i => [i.dataset.rowbase, +i.value]); }
 function drawMarks(results) {
   const g = clear('#L-over');
   for (const m of S.marks) {
@@ -175,20 +186,20 @@ const STEPS = {
     drawLogo(); const st = S.state;
     $('#panel').innerHTML = `<h2>٢. الوحدة وخط القاعدة</h2>
       <p>كل الأرقام تُكتب بوحدة واحدة. في Women Tech كانت الوحدة ارتفاع الحرف اللاتيني الصغير. اختر ما يناسب هذا الشعار: ارسم خطاً عمودياً بطول الوحدة، أو اكتب الرقم. ثم حدّد خط القاعدة الذي تجلس عليه الحروف العربية.</p>
-      <div class="row">الوحدة (بكسل): <input type="number" step="0.01" id="inU" value="${(st.U || 0).toFixed(2)}">
-      خط القاعدة (y): <input type="number" step="0.01" id="inBase" value="${(st.baseline || 0).toFixed(2)}"></div>
+      <div class="row">الوحدة (بكسل): <input type="number" step="0.01" id="inU" value="${(st.U || 0).toFixed(2)}"></div>
       <p class="muted">البكسل الواحد في الصورة = <b id="pxU">${(1 / (st.U || 1)).toFixed(3)}</b> من الوحدة. أي فرق أصغر من ذلك ليس حقيقياً.</p>
-      <h3>خط قاعدة لكل سطر</h3><p class="muted">إذا كان في الشعار أكثر من سطر (مثلاً سطر لاتيني وسطر عربي) فلكل سطر خط قاعدته، وتقيس كل خطوة بخط قاعدة السطر الذي تعمل عليه. خط قاعدة السطر الأول هو خط القاعدة أعلاه.</p>
-      <div id="rowBases">${Object.entries(st.row_baselines || {}).filter(([r]) => r !== '0').map(([r, y]) => `<div class="row">السطر ${+r + 1}: <input type="number" step="0.01" data-rowbase="${r}" value="${(+y).toFixed(2)}"> <button class="btn" data-rowpick="${r}">انقر عليه في الشعار</button></div>`).join('') || '<p class="muted">سطر واحد.</p>'}</div>`;
+      <h3>خط القاعدة لكل سطر</h3><p class="muted">لكل سطر في الشعار خط قاعدته (السطر ١ هو الأعلى)، وكل خطوة تقيس بخط قاعدة السطر الذي تعمل عليه. اقترحه البرنامج من أسفل الحبر في كل سطر؛ الخطوط مرسومة على الشعار بأسمائها. صحّح خط السطر الذي فيه الحروف العربية.</p>
+      <div id="rowBases">${(Object.keys(st.row_baselines || {}).length ? Object.entries(st.row_baselines) : [['0', st.baseline || 0]]).sort((a, b) => +a[0] - +b[0]).map(([r, y]) => `<div class="row">السطر ${+r + 1}: <input type="number" step="0.01" data-rowbase="${r}" value="${(+y).toFixed(2)}"> <button class="btn" data-rowpick="${r}">انقر عليه في الشعار</button></div>`).join('')}</div>`;
     tool('ارسم الوحدة', 'unit', 'اسحب من أعلى الحرف إلى أسفله.');
     tool('حدّد خط القاعدة', 'baseline', 'انقر على خط القاعدة.');
     document.querySelectorAll('[data-rowpick]').forEach(b => b.onclick = () => { S.rowPick = b.dataset.rowpick; setTool('baseline', 'انقر على خط قاعدة السطر ' + (+S.rowPick + 1) + '.'); });
     btn('احفظ', async () => { try {
       const rb = {}; document.querySelectorAll('[data-rowbase]').forEach(i => rb[i.dataset.rowbase] = +i.value);
-      const r = await post(`/api/projects/${S.id}/settings`, { U: +$('#inU').value, baseline: +$('#inBase').value, row_baselines: rb });
-      S.state.U = r.U; S.state.baseline = r.baseline; S.state.row_baselines = r.row_baselines; $('#pxU').textContent = (1 / r.U).toFixed(3); drawSettings(r.U, r.baseline); hint('حُفظت.'); } catch (e) { fail(e); } }, true);
-    $('#inU').oninput = $('#inBase').oninput = () => drawSettings(+$('#inU').value, +$('#inBase').value);
-    drawSettings(st.U, st.baseline);
+      const r = await post(`/api/projects/${S.id}/settings`, { U: +$('#inU').value, baseline: rb['0'] != null ? rb['0'] : st.baseline, row_baselines: rb });
+      S.state.U = r.U; S.state.baseline = r.baseline; S.state.row_baselines = r.row_baselines; $('#pxU').textContent = (1 / r.U).toFixed(3); drawSettings(r.U, rowBases()); hint('حُفظت.'); } catch (e) { fail(e); } }, true);
+    $('#inU').oninput = () => drawSettings(+$('#inU').value, rowBases());
+    document.querySelectorAll('[data-rowbase]').forEach(i => i.oninput = () => drawSettings(+$('#inU').value, rowBases()));
+    drawSettings(st.U, rowBases());
   },
   3() {
     drawLogo(); drawMarks();

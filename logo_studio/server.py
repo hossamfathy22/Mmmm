@@ -51,6 +51,8 @@ async def vec(pid: str, body: dict):
     except ValueError as e:
         raise HTTPException(400, str(e))
     p.state['row_baselines'] = p.suggest_row_baselines()                     # one baseline per row (rows can be in two scripts)
+    if '0' in (p.state['row_baselines'] or {}):
+        p.state['baseline'] = p.state['row_baselines']['0']                   # one suggestion for the first row, not two
     p.state['step'] = max(p.state.get('step', 1), 2); p.save()
     return J(dict(report=r['report'], parts=[dict(name=q['name'], bbox=q['bbox'], row=q['row']) for q in r['parts']], crop=r['crop'], size=r['size'],
                   U=p.state['U'], baseline=p.state['baseline'], row_baselines=p.state['row_baselines']))
