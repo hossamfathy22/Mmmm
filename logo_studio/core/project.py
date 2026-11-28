@@ -14,6 +14,7 @@ from . import translate as TRL
 from . import recheck as RCK
 from . import curves as CRV
 from . import pieces as PC
+from . import drawing as DRW
 
 ROOT = os.environ.get('LOGO_STUDIO_PROJECTS', os.path.join(os.path.dirname(os.path.dirname(__file__)), 'projects'))
 
@@ -284,7 +285,29 @@ class Project:
         self.state['pieces'] = dict(dot_parts=dot_parts, pieces=out); self.save()
         return self.state['pieces']
 
-    def compose_word(self, text, logo_text=None, dot_parts=None, choice=None, pressure=False):
+    def set_drawing(self, data, filename):
+        """the designer's drawing of the new word (SVG, AI or PDF), drawn over the pieces picture: its strokes are the
+        new word's centre-lines and their colours the kinds of piece"""
+        try:
+            svg = DRW.to_svg(data, filename)
+        except Exception:
+            raise ValueError('تعذّرت قراءة الملف: احفظه SVG أو PDF (أو AI متوافق مع PDF)')
+        strokes, guides, images = DRW.read(svg)
+        if not strokes:
+            raise ValueError('لا ضربات في الرسم: ارسم الكلمة بضربات (stroke) لا بأشكال مملوءة')
+        open(self.f('drawing.svg'), 'w').write(svg)
+        polys, U, base = self._pieces_setup((self.state.get('word') or {}).get('dot_parts'))
+        m = (self.state.get('full') or {}).get('curves') or {}
+        sl, T, how = DRW.place_on_logo(strokes, images, PC.sheet_box(polys), 5, U, (m.get('width') or {}).get('median', 0.17), base)
+        self.state['drawing'] = dict(file=filename, strokes=len(strokes), placed_by=how,
+                                     kinds=[DRW.kind_of(st['rgb']) for st in strokes],
+                                     guides=[round(float((base-T(np.array([[0.0, g]]))[0, 1])/U), 3) for g in guides])
+        self.save()
+        return self.state['drawing']
+
+    def compose_word(self, text, logo_text=None, dot_parts=None, choice=None, pressure=False, source='font'):
+        if source == 'drawing':
+            return self._compose_drawing(text, dot_parts, choice, pressure)
         """the new word from the logo's pieces: the reference's word cut and named the same way, the program's choice of
         a logo piece for each of its pieces (choice overrides it: {reference piece: logo piece, or 'skip', or '' for
         the pen}), each piece laid along the reference, bent to its ends, thickness by the logo's pen; the joins drawn
@@ -330,6 +353,42 @@ class Project:
         self.state['word'] = dict(text=text, style='pieces', logo_text=logo_text, dot_parts=dot_parts, scale=round(s, 5), widen=round(widen, 3),
                                   gate=round(float(gate), 3), recipe=recipe, pieces=[{k: v for k, v in q.items() if k not in ('P', 'W', 'ink')} for q in lib],
                                   choice=choice or {}, pressure=bool(pressure), path=geom_path(g), odd={})
+        self.save()
+        return self.state['word']
+
+    def _compose_drawing(self, text, dot_parts=None, choice=None, pressure=False):
+        """the new word from the logo's pieces along the designer's own strokes: each stroke built from the logo piece of
+        its colour (the program's choice within that kind, the designer can change it), following the stroke exactly,
+        thickness by the logo's pen; the logo's dots over the letters that have them"""
+        full = self.state.get('full') or {}
+        if not full.get('curves'):
+            raise ValueError('قِس الشعار أولاً (الخطوة ٥)')
+        if not os.path.exists(self.f('drawing.svg')):
+            raise ValueError('ارفع رسمك للكلمة أولاً')
+        polys, U, base = self._pieces_setup(dot_parts)
+        body = unary_union(list(polys.values())); m = full['curves']
+        lib = PC.library(polys, U, base)
+        cv2.imwrite(self.f('pieces.png'), PC.sheet(polys, lib, U, base))
+        strokes, guides, images = DRW.read(open(self.f('drawing.svg')).read())
+        sl, T, how = DRW.place_on_logo(strokes, images, PC.sheet_box(polys), 5, U, m['width']['median'], base)
+        rp, groups = PC.drawing_pieces(sl, U, base, text)
+        proposal = PC.propose(rp, lib, U)
+        ch = dict(proposal)
+        for k, v in (choice or {}).items():
+            if k in ch:
+                ch[k] = v or None
+        g, placed = PC.compose(rp, lib, m, U, ch, pressure=pressure)
+        dots = PC.drawing_dots(rp, groups, {int(n): self.polys[k] for n, k in (dot_parts or {}).items() if k in self.polys}, body, U)
+        g = unary_union([g]+dots).buffer(0)
+        cv2.imwrite(self.f('word_pieces.png'), PC.word_sheet(g, rp, placed, lib, U, base))
+        open(self.f('word.wkt'), 'w').write(g.wkt); self._word_files(g, 'word')
+        kinds = {q['id']: q['kind'] for q in lib}
+        recipe = [dict(ref=r['id'], letter=r['char'], kind=r['kind'], length=r['length'], height=r['height'], proposed=proposal[r['id']],
+                       piece=pl['piece'], piece_kind=kinds.get(pl['piece']), **{k: v for k, v in pl.items() if k not in ('ref', 'piece')})
+                  for r, pl in zip(rp, placed)]
+        self.state['word'] = dict(text=text, style='pieces', source='drawing', placed_by=how, dot_parts=dot_parts, gate=None, recipe=recipe,
+                                  pieces=[{k: v for k, v in q.items() if k not in ('P', 'W', 'ink')} for q in lib],
+                                  choice=choice or {}, pressure=bool(pressure), path=geom_path(g), odd={}, widen=None)
         self.save()
         return self.state['word']
 

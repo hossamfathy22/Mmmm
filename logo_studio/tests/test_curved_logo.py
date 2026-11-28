@@ -63,6 +63,20 @@ def run(verbose=True):
     assert [r for r in w2['recipe'] if r['ref'] == alef[0]['ref']][0]['piece'] is None
     for f in ('pieces.png', 'word_pieces.png'):
         assert c.get(f'/api/projects/{pid}/file/{f}').status_code == 200
+    # the designer's own drawing of the word (Illustrator, over the pieces picture; the colour of each stroke is the kind
+    # of piece): the structure from the drawing, the pieces and the thickness from the logo
+    drw = os.path.join(os.path.dirname(IMG), 'fatima_drawing.ai')
+    d = c.post(f'/api/projects/{pid}/drawing', files={'file': ('fatima.ai', open(drw, 'rb'), 'application/pdf')}).json()
+    say('drawing', d)
+    assert d['strokes'] == 6 and d['placed_by'] == 'picture' and set(d['kinds']) == {'arch', 'loop', 'tail'}
+    assert abs(d['guides'][0]-1.0) < 0.05                                   # the designer's top line is the logo's top
+    w3 = c.post(f'/api/projects/{pid}/compose', json={'text': 'فاطمة', 'dot_parts': dots, 'source': 'drawing'}).json()
+    say('drawing recipe', [(r['ref'], r['letter'], r['kind'], r['piece']) for r in w3['recipe']])
+    assert [r['letter'] for r in w3['recipe']] == ['ف', 'ا', 'ط', 'ط', 'م', 'ة']
+    assert all(kinds[r['piece']] == r['kind'] for r in w3['recipe'])        # every stroke from a piece of its colour
+    rc = c.post(f'/api/projects/{pid}/recheck', json={}).json()
+    say('drawing recheck off', [r['off'] for r in rc['rounds']])
+    assert rc['rounds'][0]['off'] == 0
     return pid
 
 def test_curved_logo():

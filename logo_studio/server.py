@@ -124,12 +124,22 @@ def pieces(pid: str, body: dict):
         raise HTTPException(400, 'قِس الشعار أولاً (الخطوة ٥)')
     return J(p.pieces(body.get('dot_parts')))
 
+@app.post('/api/projects/{pid}/drawing')
+async def drawing(pid: str, file: UploadFile = File(...)):
+    p = P(pid)
+    if not (p.state.get('full') or {}).get('curves'):
+        raise HTTPException(400, 'قِس الشعار أولاً (الخطوة ٥)')
+    try:
+        return J(p.set_drawing(await file.read(), file.filename or ''))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
 @app.post('/api/projects/{pid}/compose')
 def compose(pid: str, body: dict):
     p = P(pid)
     try:
         return J(p.compose_word(body['text'], logo_text=body.get('logo_text'), dot_parts=body.get('dot_parts'),
-                                choice=body.get('choice'), pressure=bool(body.get('pressure'))))
+                                choice=body.get('choice'), pressure=bool(body.get('pressure')), source=body.get('source', 'font')))
     except ValueError as e:
         raise HTTPException(400, str(e))
 

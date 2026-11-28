@@ -314,8 +314,13 @@ def compare(logo_m, new_m, px=0.0):
     if logo_m.get('pen') and new_m.get('pen'):
         d = abs((logo_m['pen']['angle']-new_m['pen']['angle']+90) % 180-90)
         rows.append(dict(what='pen angle', logo=logo_m['pen']['angle'], new=new_m['pen']['angle'], diff=round(d, 1), n=1, ok=d <= 5))
-    d = abs(logo_m['width']['median']-new_m['width']['median'])
-    rows.append(dict(what='median thickness', logo=logo_m['width']['median'], new=new_m['width']['median'], diff=round(d, 3), n=1, ok=d <= tol))
+    # the median the logo's pen gives for the new word's own directions (a word with more horizontals than the logo is
+    # thinner overall by the logo's own rule); the logo's own median is kept for information
+    D = [d for st in new_m['strokes'] for d, w in zip(st.get('D', []), st.get('W', [])) if w is not None]
+    want = float(np.median([table_width(logo_m['table'], d) for d in D])) if len(D) > 20 else logo_m['width']['median']
+    d = abs(want-new_m['width']['median'])
+    rows.append(dict(what='median thickness', logo=round(want, 4), new=new_m['width']['median'], diff=round(d, 3), n=1, ok=d <= tol,
+                     logo_own=logo_m['width']['median']))
     d = abs(logo_m['contrast']-new_m['contrast'])/max(logo_m['contrast'], 1e-9)
     rows.append(dict(what='contrast (pressure: the designer\'s)', logo=logo_m['contrast'], new=new_m['contrast'], diff=round(d, 3), n=1, ok=True, info=True))
     return rows
