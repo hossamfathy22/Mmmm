@@ -12,7 +12,7 @@ HERE = os.path.dirname(__file__)
 def P(pid):
     p = Project(pid)
     if not p.state:
-        raise HTTPException(404, 'no such project')
+        raise HTTPException(404, 'لا يوجد مشروع بهذا الرقم')
     return p
 
 def J(o):
@@ -87,7 +87,7 @@ def measure(pid: str, body: dict):
     p = P(pid)
     marks = body.get('marks', [])
     if not marks:
-        raise HTTPException(400, 'no marks yet')
+        raise HTTPException(400, 'لا توجد علامات بعد: ارسم علامات الضربات في الخطوة ٣ أولاً. (للشعارات الهندسية والمنحنية تكفي القياسات الكاملة في الخطوة ٥)')
     r = p.measure(marks, overrides=body.get('overrides'), hairline_one=body.get('hairline_one', True))
     p.state['step'] = max(p.state.get('step', 1), 5); p.save()
     return J(r)
@@ -102,7 +102,7 @@ def full(pid: str, body: dict):
 def letters(pid: str, body: dict):
     p = P(pid)
     if not body.get('paths'):
-        raise HTTPException(400, 'draw one path through each letter first')
+        raise HTTPException(400, 'ارسم مساراً واحداً داخل كل حرف أولاً')
     return J(p.letters(body['paths'], body.get('names'), body.get('dots'), body.get('parts')))
 
 @app.get('/api/projects/{pid}/letters.png')
@@ -121,14 +121,14 @@ def new_word(pid: str, body: dict):
 def recheck(pid: str, body: dict):
     p = P(pid)
     if not p.state.get('word'):
-        raise HTTPException(400, 'make the new word first')
+        raise HTTPException(400, 'ارسم الكلمة الجديدة أولاً')
     return J(p.recheck(int(body.get('rounds', 3))))
 
 @app.get('/api/projects/{pid}/file/{name}')
 def project_file(pid: str, name: str):
     allowed = {'curves_check.png', 'word.png', 'word.svg', 'word_final.png', 'word_final.svg', 'word_measures_before.png', 'word_measures_after.png', 'word_recheck_table.png'}
     if name not in allowed:
-        raise HTTPException(404, 'no such file')
+        raise HTTPException(404, 'لا يوجد ملف بهذا الاسم')
     return FileResponse(P(pid).f(name), filename=name)
 
 @app.get('/api/projects/{pid}/redraw_check.png')
@@ -147,7 +147,7 @@ async def font(pid: str, file: UploadFile = File(...)):
 def shape(pid: str, body: dict):
     p = P(pid)
     if not p.state.get('font'):
-        raise HTTPException(400, 'upload the reference font first')
+        raise HTTPException(400, 'حمّل الخط المرجعي أولاً (الخطوة ٧)')
     fb, gl = p.shape(body['text'])
     return J([dict(index=g['index'], name=g['name'], char=g['char'], height=float(g['poly'].bounds[3]) if not g['poly'].is_empty else 0.0) for g in gl])
 
@@ -162,9 +162,9 @@ def reference(pid: str, body: dict):
 def build(pid: str, body: dict):
     p = P(pid)
     if not p.state.get('measure'):
-        raise HTTPException(400, 'measure the logo first')
+        raise HTTPException(400, 'قِس الشعار أولاً')
     if not p.state.get('reference'):
-        raise HTTPException(400, 'place the reference letter first')
+        raise HTTPException(400, 'ضع الحرف المرجعي أولاً (الخطوة ٧)')
     r = p.build(body)
     p.state['step'] = max(p.state.get('step', 1), 9); p.save()
     return J(r)
@@ -185,7 +185,11 @@ def report(pid: str):
                reference={k: v for k, v in (s.get('reference') or {}).items() if k not in ('glyph_path', 'word_path', 'edges')},
                design=s.get('design'), checks=(s.get('result') or {}).get('checks'),
                complete_measurements=(s.get('full') or {}).get('unified'), levels=(s.get('full') or {}).get('levels'),
-               redraw_check=(s.get('full') or {}).get('redraw'),
+               redraw_check=(s.get('full') or {}).get('redraw'), style=(s.get('full') or {}).get('style'),
+               curve_measures={k: v for k, v in ((s.get('full') or {}).get('curves') or {}).items() if k != 'strokes'} or None,
+               curves_check=(s.get('full') or {}).get('curves_check'), row_baselines=s.get('row_baselines'),
+               new_word={k: v for k, v in (s.get('word') or {}).items() if k != 'path'} or None,
+               new_word_check=[dict(off=r_['off'], rows=r_['rows']) for r_ in (s.get('word_check') or {}).get('rounds', [])] or None,
                letter_map={k: v for k, v in (s.get('letters') or {}).items() if k != 'paths'})
     return Response(json.dumps(_np(out), ensure_ascii=False, indent=1), media_type='application/json',
                     headers={'Content-Disposition': 'attachment; filename="logo_report.json"'})

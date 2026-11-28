@@ -239,15 +239,23 @@ const STEPS = {
   },
   6() {
     drawLogo();
-    const g = S.measure && S.measure.gate;
-    $('#panel').innerHTML = `<h2>٦. الاختبار</h2><p>قبل رسم أي حرف جديد تُعاد كل ضربة قيست من الأرقام الموحّدة وحدها، على مسارها هي، ثم تُقارن بالأصل. إن لم تطابق، فالأرقام أو التعليم يحتاجان مراجعة.</p><div id="gres"></div>`;
-    if (!g) { $('#gres').innerHTML = '<p>نفّذ القياس أولاً.</p>'; return; }
-    const kind = { H: 'عرضي', V: 'عمودي' };
-    let h = `<p>متوسط التطابق: <b class="${g.mean_iou >= .85 ? 'good' : 'bad'}">${(100 * g.mean_iou).toFixed(1)}%</b> <span class="muted">(في Women Tech: 81% لكل ضربة وحدها، و87% للنون كاملة)</span></p>
+    const g = S.measure && S.measure.gate; const f = S.state.full; const w = S.state.word;
+    $('#panel').innerHTML = `<h2>٦. الاختبار</h2><p>قبل رسم أي حرف جديد يُرسم الشعار نفسه من أرقامه وحدها ويُقارن بالأصل. إن لم يطابق، فالأرقام أو التعليم يحتاجان مراجعة.</p><div id="gres"></div>`;
+    let h = '';
+    if (f && f.redraw && f.style !== 'curved') { const l = f.redraw[f.redraw.length - 1], l2 = f.redraw[1];
+      h += `<h3>الرسم من قياسات المحيط (الخطوة ٥)</h3><p>بأرقام كل عنصر: <b class="${l2.iou >= .97 ? 'good' : 'bad'}">${(100 * l2.iou).toFixed(1)}%</b>، بعد التوحيد: <b class="${l.iou >= .97 ? 'good' : 'bad'}">${(100 * l.iou).toFixed(1)}%</b> (أكبر انحراف ${(+l.max_off).toFixed(3)} وحدة).</p>`; }
+    if (f && f.curves_check && f.style === 'curved') { const l1 = f.curves_check[0], l5 = f.curves_check[f.curves_check.length - 1];
+      h += `<h3>الرسم من خطوط الوسط والسُّمك (الخطوة ٥)</h3><p>بالسُّمك المقيس: <b class="${l1.iou >= .88 ? 'good' : 'bad'}">${(100 * l1.iou).toFixed(1)}%</b>، بقواعد السُّمك: <b class="${l5.iou >= .8 ? 'good' : 'bad'}">${(100 * l5.iou).toFixed(1)}%</b>.</p>`; }
+    if (w && w.gate != null) h += `<h3>كلمة الشعار من الخط المرجعي بأرقام الشعار (الخطوة ٨)</h3><p><b class="${w.gate >= .6 ? 'good' : 'bad'}">${Math.round(100 * w.gate)}%</b> ${w.gate < .6 ? '— المرجع ليس فيه بنية الشعار.' : ''}</p>`;
+    if (g) {
+      const kind = { H: 'عرضي', V: 'عمودي' };
+      h += `<h3>الضربات المعلَّمة (الخطوتان ٣ و٤)</h3><p>متوسط التطابق: <b class="${g.mean_iou >= .85 ? 'good' : 'bad'}">${(100 * g.mean_iou).toFixed(1)}%</b> <span class="muted">(في Women Tech: 81% لكل ضربة وحدها، و87% للنون كاملة)</span></p>
       <table><tr><th>الضربة</th><th>النوع</th><th>التطابق</th><th>الأصل: بداية / أتخن / نهاية</th><th>المعاد: بداية / أتخن / نهاية</th></tr>`;
-    for (const s of g.strokes) h += `<tr><td>${s.start} → ${s.end}</td><td>${kind[s.kind]}</td><td class="${s.iou >= .85 ? 'good' : 'bad'}">${(100 * s.iou).toFixed(1)}%</td><td class="num">${s.real.map(fmt).join(' / ')}</td><td class="num">${s.rebuilt.map(fmt).join(' / ')}</td></tr>`;
-    $('#gres').innerHTML = h + '</table>';
-    const gg = clear('#L-over'); for (const s of S.measure.spans) polyline(s.P, { stroke: s.kind === 'H' ? '#1f6fe0' : s.kind === 'V' ? '#e09100' : '#a347c2', 'stroke-width': U() * .04 }, gg);
+      for (const s of g.strokes) h += `<tr><td>${s.start} → ${s.end}</td><td>${kind[s.kind]}</td><td class="${s.iou >= .85 ? 'good' : 'bad'}">${(100 * s.iou).toFixed(1)}%</td><td class="num">${s.real.map(fmt).join(' / ')}</td><td class="num">${s.rebuilt.map(fmt).join(' / ')}</td></tr>`;
+      h += '</table>';
+      const gg = clear('#L-over'); for (const s of S.measure.spans) polyline(s.P, { stroke: s.kind === 'H' ? '#1f6fe0' : s.kind === 'V' ? '#e09100' : '#a347c2', 'stroke-width': U() * .04 }, gg);
+    }
+    $('#gres').innerHTML = h || '<p>لا اختبار بعد: قِس الشعار في الخطوة ٥ (أو علّم الضربات وقِسها في الخطوتين ٣ و٤).</p>';
   },
   7() {
     drawLogo(); drawReference();
@@ -331,9 +339,15 @@ const STEPS = {
       <div class="cards">
         <a class="card" href="/api/projects/${S.id}/logo.svg" download>منحنيات الشعار (SVG)</a>
         ${S.state.result ? `<a class="card" href="/api/projects/${S.id}/result.svg" download>الشعار مع الحرف الجديد (SVG)</a>
-        <a class="card" href="/api/projects/${S.id}/result.png" download>صورة (PNG)</a>` : '<span class="card muted">ابنِ الحرف أولاً</span>'}
+        <a class="card" href="/api/projects/${S.id}/result.png" download>صورة (PNG)</a>` : (S.state.word ? '' : '<span class="card muted">ابنِ الحرف أو ارسم الكلمة أولاً (الخطوة ٨)</span>')}
         ${S.state.full ? `<a class="card" href="/api/projects/${S.id}/full_measures.png" download>صفحة القياسات الكاملة (PNG)</a>
-        <a class="card" href="/api/projects/${S.id}/redraw_check.png" download>اختبار الرسم من الأرقام (PNG)</a>` : ''}
+        ${S.state.full.style === 'curved' ? `<a class="card" href="/api/projects/${S.id}/file/curves_check.png" download>اختبار الرسم من خطوط الوسط والسُّمك (PNG)</a>`
+          : `<a class="card" href="/api/projects/${S.id}/redraw_check.png" download>اختبار الرسم من قياسات المحيط (PNG)</a>`}` : ''}
+        ${S.state.letters ? `<a class="card" href="/api/projects/${S.id}/letters.png" download>خريطة الحروف (PNG)</a>` : ''}
+        ${S.state.word ? `<a class="card" href="/api/projects/${S.id}/file/word.svg" download>الكلمة الجديدة (SVG)</a>` : ''}
+        ${S.state.word_check ? `<a class="card" href="/api/projects/${S.id}/file/word_final.svg" download>الكلمة بعد تطبيق القياسات (SVG)</a>
+        <a class="card" href="/api/projects/${S.id}/file/word_final.png" download>الكلمة بعد تطبيق القياسات (PNG)</a>
+        <a class="card" href="/api/projects/${S.id}/file/word_recheck_table.png" download>جدول المقارنة بالشعار (PNG)</a>` : ''}
         <a class="card" href="/api/projects/${S.id}/report.json" download>التقرير (JSON)</a>
       </div>`;
   },
@@ -416,19 +430,16 @@ function renderFull() {
   const r = S.state.full; if (!r) return; const u = r.unified;
   const style = r.style === 'curved' ? `<p><b>هذا شعار منحنٍ</b> (المحيط المستقيم ${Math.round(100 * r.outline.straight_share)}%): قياسات خطوط الوسط والسُّمك أولاً.</p>`
     : `<p><b>هذا شعار هندسي</b> (المحيط المستقيم ${Math.round(100 * (r.outline || {}).straight_share)}%): قياسات المحيط أولاً.</p>`;
-  let h = style + (r.style === 'curved' ? renderCurves(r) + renderOutline(r) : renderOutline(r) + renderCurves(r)) + `<h3>على خط الوسط (الضربات)</h3><table><tr><th>القياس</th><th>المتوسط (± الانحراف، من–إلى، العدد)</th></tr>`;
-  for (const k in FULL_NAMES) { const v = u[k]; if (v === undefined) continue;
-    const cell = Array.isArray(v) ? (v.length ? v.map((g, i) => `<div>عائلة ${i + 1}: ${fmtS(g)}${g.share !== undefined ? ` <b>— ${Math.round(100 * g.share)}%</b>` : ''}</div>`).join('') : '—') : (typeof v === 'number' ? v : fmtS(v));
-    h += `<tr><td>${FULL_NAMES[k]}</td><td class="num" style="text-align:right">${cell}</td></tr>`; }
-  const EK = { 'square cut': 'مقطوع قائماً', 'slanted cut': 'مقطوع بميل', 'pointed': 'مدبّب', 'round': 'مدوّر' };
-  h += `</table><h3>أطراف الضربات</h3><table><tr><th>النوع</th><th>العدد</th><th>ميل القطع عن القائم (°)</th><th>اتجاه القطع (°)</th><th>طول التدبيب</th><th>نصف قطر التدوير</th><th>عرض الضربة</th></tr>`;
-  for (const k in (u.end_kinds || {})) { const e = u.end_kinds[k]; h += `<tr><td>${EK[k] || k}</td><td>${e.n}</td><td class="num">${fmtS(e.cut_vs_square)}</td><td class="num">${fmtS(e.cut_direction)}</td><td class="num">${fmtS(e.taper_length)}</td><td class="num">${fmtS(e.radius)}</td><td class="num">${fmtS(e.width)}</td></tr>`; }
-  h += `</table><h3>مستويات الارتفاع فوق خط القاعدة (وحدة)</h3><p class="num">${r.levels.map(l => (+l.height).toFixed(3)).join(' ، ')}</p>
+  // (the old straight-run table and the end-cut table were left out: on Makita they read 81-degree strokes and bars
+  // as bends, and their end cuts scatter by 50 degrees; the outline and the centre-line paths above replace them)
+  let h = style + (r.style === 'curved' ? renderCurves(r) + renderOutline(r) : renderOutline(r) + renderCurves(r))
+    + `<h3>مستويات الارتفاع فوق خط القاعدة (وحدة)</h3><p class="num">${r.levels.map(l => (+l.height).toFixed(3)).join(' ، ')}</p>
+    <p class="muted">خط القاعدة لهذه الأجزاء: y = ${(+(r.baseline ?? S.state.baseline)).toFixed(2)}</p>
     <h3>الصفحة الكاملة</h3><p><a href="/api/projects/${S.id}/full_measures.png?${Date.now()}" target="_blank"><img src="/api/projects/${S.id}/full_measures.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></a></p>
-    <p class="muted">${r.strokes.length} ضربة مستقيمة، ${r.bends.length} انعطاف، ${r.corners.length} زاوية، ${r.terminals.length} طرفاً، ${r.counters.length} فراغ داخلي.</p>`;
+    <p class="muted">${(r.outline || {}).edges ? r.outline.edges.length : 0} حافة مستقيمة، ${r.corners.length} زاوية، ${r.counters.length} فراغ داخلي، ${(r.curves || {}).strokes ? r.curves.strokes.length : 0} ضربة على خطوط الوسط.</p>`;
   $('#fres').innerHTML = h;
-  const g = clear('#L-over'); const col = { H: '#1f6fe0', V: '#e09100', D: '#a347c2' };
-  for (const s of r.strokes) polyline(s.P, { stroke: col[s.kind], 'stroke-width': U() * .04 }, g);
+  const g = clear('#L-over');
+  for (const st of ((r.curves || {}).strokes || [])) polyline(st.P, { stroke: '#1f6fe0', 'stroke-width': U() * .02, opacity: .7 }, g);
   for (const c of r.corners) el('circle', { cx: c.at[0], cy: c.at[1], r: Math.max(c.radius * U(), U() * .03), fill: 'none', stroke: c.kind === 'outer' ? '#c62828' : '#a347c2', 'stroke-width': U() * .015 }, g);
 }
 function showReport() {

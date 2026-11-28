@@ -402,7 +402,22 @@ def sheet(polys, r, U, baseline, SC=5, pad=10):
         y = int(round((lv['y']-y0)*SC)); cv2.line(im, (0, y), (W, y), (120, 200, 120), 1, cv2.LINE_AA)
         cv2.putText(im, '%.2f' % lv['height'], (4, y-4), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (40, 140, 40), 1, cv2.LINE_AA)
     col = {'H': (220, 110, 30), 'V': (0, 170, 240), 'D': (170, 60, 170)}
-    for s in r['strokes']:                                                  # strokes: centre-line, angle and width
+    om = r.get('outline') or {}
+    if om.get('pairs'):                                                     # widths: across two opposite edges (the outline's measure)
+        E = om['edges']; seen = set()
+        for pr in om['pairs']:
+            k = tuple(sorted((pr['a'], pr['b'])))
+            if k in seen:
+                continue
+            seen.add(k); a, b = np.array(E[pr['a']]['c']), np.array(E[pr['b']]['c'])
+            ang = pr['angle'] % 180
+            ang = 0.0 if ang > 175 else ang
+            kind = 'H' if (ang < 35 or ang > 145) else ('V' if 55 < ang < 125 else 'D')
+            u = np.array(E[pr['a']]['u'], float); n = np.array([-u[1], u[0]]); mid = (a+b)/2
+            n = n if n@(b-a) >= 0 else -n; w = pr['width']*U                   # across the stroke, as long as its width
+            cv2.line(im, q(mid-n*w/2), q(mid+n*w/2), col[kind], 3, cv2.LINE_AA)
+            m = q(mid); cv2.putText(im, 'w%.2f %.0f°' % (pr['width'], ang), (m[0]+6, m[1]-6), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1, cv2.LINE_AA)
+    for s in ([] if om.get('pairs') else r['strokes']):                    # no outline widths: the centre-line strokes
         P = np.array(s['P'])
         cv2.polylines(im, [np.array([q(p) for p in P], np.int32)], False, col[s['kind']], 3, cv2.LINE_AA)
         m = q(P[len(P)//2]); cv2.putText(im, '%s %.0f° w%.2f' % (s['kind'], s['angle'] if s['kind'] != 'V' or s['angle'] > 0 else s['angle']+180, s['middle']),
@@ -411,7 +426,7 @@ def sheet(polys, r, U, baseline, SC=5, pad=10):
         p = q(c['at']); rr = max(int(c['radius']*U*SC), 3)
         cv2.circle(im, p, rr, (40, 40, 220) if c['kind'] == 'outer' else (200, 40, 160), 2, cv2.LINE_AA)
         cv2.putText(im, 'r%.2f' % c['radius'], (p[0]+4, p[1]+14), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (40, 40, 220) if c['kind'] == 'outer' else (200, 40, 160), 1, cv2.LINE_AA)
-    for t in r['terminals']:                                                # end cuts: angle against square
+    for t in []:                                                            # (end cuts: left out, they scatter by 50 deg; end cuts are outline edges above)
         p = q(t['at']); cv2.drawMarker(im, p, (0, 120, 0), cv2.MARKER_DIAMOND, 14, 2)
         lab = {'square cut': 'square', 'slanted cut': 'cut %.0f°' % t.get('cut_vs_square', 0), 'pointed': 'point %.2f' % t.get('taper_length', 0), 'round': 'round'}[t['shape']]
         cv2.putText(im, lab, (p[0]+8, p[1]+4), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 120, 0), 1, cv2.LINE_AA)

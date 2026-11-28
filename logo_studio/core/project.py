@@ -63,7 +63,7 @@ class Project:
         p = Project(pid); p.state = dict(id=pid, source='source'+ext, created=time.time(), step=1)
         img = p.image()
         if img is None:
-            raise ValueError('this file is not a picture')
+            raise ValueError('هذا الملف ليس صورة')
         p.state['picture'] = [int(img.shape[1]), int(img.shape[0])]; p.save()
         return p
 
@@ -95,12 +95,26 @@ class Project:
         return float(np.median(hs[np.abs(hs-best[1]) <= 0.06*best[1]]))
 
     def suggest_row_baselines(self):
-        """a first guess for every row (a logo can have rows in two scripts): the bottom line its big parts sit on"""
+        """a first guess for every row (a logo can have rows in two scripts): the height where most of the row's ink
+        columns end at the bottom, the line most letters sit on (descenders and tails are fewer)"""
+        from shapely.geometry import LineString
         out = {}
         for r in sorted(set(p.get('row', 0) for p in self.state['parts'])):
             ps = [p for p in self.state['parts'] if p.get('row', 0) == r]
-            hmax = max(p['bbox'][3] for p in ps); big = [p for p in ps if p['bbox'][3] > 0.5*hmax]
-            out[str(r)] = float(np.median([p['bbox'][1]+p['bbox'][3] for p in big]))*0.98 if r == 0 else float(np.median([p['bbox'][1]+0.85*p['bbox'][3] for p in big]))
+            big = max(self.polys[p['name']].area for p in ps)
+            geoms = [self.polys[p['name']] for p in ps if self.polys[p['name']].area >= 0.15*big]
+            bottoms = []
+            for g in geoms:
+                x0, y0, x1, y1 = g.bounds
+                for x in np.arange(x0+0.5, x1, 1.0):
+                    c = LineString([(x, y0-1), (x, y1+1)]).intersection(g)
+                    if not c.is_empty:
+                        bottoms.append(c.bounds[3])
+            if not bottoms:
+                continue
+            b = np.round(np.array(bottoms)).astype(int); lo = b.min()
+            h = np.bincount(b-lo); h = np.convolve(h, np.ones(3), 'same')         # the most common bottom, give or take a pixel
+            out[str(r)] = float(lo+int(np.argmax(h)))
         return out
 
     def baseline_for(self, names):
@@ -201,7 +215,7 @@ class Project:
     def new_word(self, text, minor=None, logo_text=None, dot_parts=None):
         from shapely import wkt
         if not self.state.get('font'):
-            raise ValueError('load the reference font first (step 7)')
+            raise ValueError('حمّل الخط المرجعي أولاً (الخطوة ٧)')
         full = self.state.get('full') or {}
         if full.get('style') == 'curved':
             return self._new_word_curved(text, logo_text, dot_parts)
@@ -238,7 +252,7 @@ class Project:
         lm = self.state.get('letters') or {}
         logo_text = logo_text or ''.join(n for n in (lm.get('names') or []) if n)
         if not logo_text:
-            raise ValueError("write the logo's own word (its text), to set the reference's size and proportion on it")
+            raise ValueError('اكتب نص كلمة الشعار نفسها، ليُضبط حجم المرجع ونسبته عليها')
         dot_names = set((dot_parts or {}).values()) | set((lm.get('dots') or {}).keys())
         body = unary_union([self.polys[k] for k in full['parts'] if k not in dot_names])
         font = open(self.f(self.state['font']), 'rb').read()

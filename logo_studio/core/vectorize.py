@@ -30,7 +30,7 @@ def vectorize(img, S=8, tol_px=0.15, min_area_px=3.0, margin=6, box=None):
         mm = np.zeros_like(m); mm[by0:by1, bx0:bx1] = m[by0:by1, bx0:bx1]; m = mm
     ys, xs = np.where(m > 0.5)
     if not len(ys):
-        raise ValueError('no ink found in the picture')
+        raise ValueError('لم يُعثر على حبر في الصورة')
     y0, y1 = max(ys.min()-margin, 0), min(ys.max()+margin+1, m.shape[0]); x0, x1 = max(xs.min()-margin, 0), min(xs.max()+margin+1, m.shape[1])
     g = m[y0:y1, x0:x1].astype(np.float32)
     up = cv2.GaussianBlur(cv2.resize(g, None, fx=S, fy=S, interpolation=cv2.INTER_CUBIC), (0, 0), 3*S/8)
