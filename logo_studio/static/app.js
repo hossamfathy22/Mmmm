@@ -296,7 +296,8 @@ const STEPS = {
       <p>الهيكل من الخط المرجعي (الخطوة ٧)، وكل رقم من الشعار: اتجاهات الحواف ومستويات الارتفاع والعرض وأطراف الضربات وأنصاف أقطار الزوايا. الاتصالات والنقاط من خريطة الحروف (الخطوة ٥).</p>
       <div class="row">الكلمة: <input type="text" id="nwText" value="${w.text || ''}" style="width:180px">
         <label><input type="checkbox" id="nwMain" ${(!S.state.word || (w.minor && !w.minor.length)) ? 'checked' : ''}> كل الضربات بالاتجاهات الرئيسة للشعار فقط (الأفقي والقائم)</label>
-        <button class="btn" id="bWord">ارسم الكلمة</button></div>
+        <button class="btn" id="bWord">ارسم الكلمة</button>
+        ${(S.state.full || {}).style === 'curved' ? '<button class="btn" id="bCompose">ابنِ من قطع الشعار نفسه</button> <label><input type="checkbox" id="nwPress"> أبقِ ضغط كل قطعة</label>' : ''}</div>
       <div class="row">نص كلمة الشعار نفسها: <input type="text" id="nwLogoText" value="${w.logo_text || ((S.state.letters || {}).names || []).join('')}" style="width:140px">
         <span class="muted">(يضبط حجم المرجع ونسبته على الشعار)</span></div>
       <div class="row">نقاط الشعار: نقطتان = <select id="nwDot2">${['<option value="">—</option>'].concat((S.parts || []).map(p => `<option ${((w.dot_parts || {})['2'] === p.name) ? 'selected' : ''}>${p.name}</option>`)).join('')}</select>
@@ -305,11 +306,31 @@ const STEPS = {
       <h2>قياس الكلمة الجديدة وتطبيق القياسات مرة أخرى</h2>
       <p>تُقاس الكلمة الجديدة بالقياسات الكاملة نفسها التي قيس بها الشعار، ويُقارن كل رقم برقم الشعار. ما يخالف يُعاد إلى رقم الشعار (اتجاه، عرض، زاوية، مستوى ارتفاع، فراغ داخلي، فراغ النقاط)، ثم تُقاس مرة أخرى حتى لا يبقى ما يخالف.</p>
       <div class="row"><button class="btn" id="bRecheck">قِس وطبّق</button></div><div id="rcRes"></div>`);
+    const KIND = { stem: 'قائم', loop: 'عُروة', tooth: 'سن', tail: 'ذيل', arch: 'قوس', join: 'وصلة' };
+    const showPieces = () => { const w = S.state.word; if (!w || w.style !== 'pieces') return '';
+      const opts = cur => ['<option value="">قلم الشعار</option>', `<option value="skip" ${cur === 'skip' ? 'selected' : ''}>احذفها</option>`]
+        .concat(w.pieces.map(q => `<option value="${q.id}" ${cur === q.id ? 'selected' : ''}>${q.id} ${KIND[q.kind]} (${(+q.length).toFixed(2)})</option>`)).join('');
+      let h = `<h3>قطع الشعار</h3><p class="muted">كل ضربة من الشعار مقطوعة حيث تلمس خط الاتصال، ولكل قطعة نوعها: قائم، عُروة، سن، ذيل، قوس، وصلة.</p>
+        <p><img src="/api/projects/${S.id}/file/pieces.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
+        <h3>الوصفة: قطعة من الشعار لكل قطعة من المرجع</h3><p class="muted">اقترح البرنامج لكل قطعة من المرجع قطعة من الشعار من النوع نفسه وأقربها طولاً وارتفاعاً. غيّر ما تراه ثم أعد البناء. «قلم الشعار» يرسم القطعة بقواعد سُمك الشعار، و«احذفها» يسقطها.</p>
+        <table><tr><th>المرجع</th><th>الحرف</th><th>نوعها</th><th>الطول</th><th>قطعة الشعار</th><th>انحناء القطعة الباقي</th></tr>`;
+      for (const r of w.recipe) h += `<tr><td>${r.ref}</td><td>${r.letter}</td><td>${KIND[r.kind] || r.kind}</td><td class="num">${(+r.length).toFixed(2)}</td>
+        <td><select data-rc="${r.ref}">${opts(r.piece == null ? '' : r.piece)}</select>${r.proposed && r.piece !== r.proposed ? ` <span class="muted">(المقترح ${r.proposed})</span>` : ''}</td><td class="num">${r.keep == null ? '—' : Math.round(100 * r.keep) + '%'}</td></tr>`;
+      h += `</table><div class="row"><button class="btn" id="bRecompose">أعد البناء بهذه الوصفة</button></div>
+        <p><img src="/api/projects/${S.id}/file/word_pieces.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>`;
+      return h; };
+    const compose = async (choice) => { try { hint('يبني من قطع الشعار…');
+      const dp = {}; if ($('#nwDot2').value) dp['2'] = $('#nwDot2').value; if ($('#nwDot3').value) dp['3'] = $('#nwDot3').value;
+      S.state.word = await post(`/api/projects/${S.id}/compose`, { text: $('#nwText').value, logo_text: $('#nwLogoText').value || null, dot_parts: dp, choice, pressure: $('#nwPress').checked });
+      hint(''); S.state.word_check = null; $('#rcRes').innerHTML = ''; showWord(); } catch (e) { fail(e); } };
     const showWord = () => { if (!S.state.word) return; const gt = S.state.word.gate;
       const gateH = gt == null ? '' : `<p>الاختبار قبل الكلمة: كلمة الشعار نفسها مرسومة من المرجع نفسه بأرقام الشعار تطابق الشعار بنسبة <b class="${gt >= .6 ? 'good' : 'bad'}">${Math.round(100 * gt)}%</b>.
-        ${gt < .6 ? '<b class="bad">المرجع ليس فيه بنية الشعار: الكلمة الجديدة لن تشبه الشعار. اختر مرجعاً أقرب، أو ابنِ الحروف من قطع الشعار نفسه.</b>' : ''}</p>`;
+        ${gt < .6 ? (S.state.word.style === 'pieces' ? '<b class="bad">القطع والسُّمك من الشعار، لكن مواضعها من المرجع، والمرجع ليس فيه بنية الشعار: راجع الوصفة وشكل الحروف بعينك.</b>'
+          : '<b class="bad">المرجع ليس فيه بنية الشعار: الكلمة الجديدة لن تشبه الشعار. اختر مرجعاً أقرب، أو ابنِ الحروف من قطع الشعار نفسه.</b>') : ''}</p>`;
       $('#nwRes').innerHTML = gateH + `<p><img src="/api/projects/${S.id}/file/word.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
-      <p class="muted">نسبة العرض من الشعار: ${S.state.word.widen}. ما ليس له عائلة في الشعار: ${Object.values(S.state.word.odd || {}).reduce((a, b) => a + b, 0)}.</p>`; };
+      <p class="muted">نسبة العرض من الشعار: ${S.state.word.widen}. ما ليس له عائلة في الشعار: ${Object.values(S.state.word.odd || {}).reduce((a, b) => a + b, 0)}.</p>` + showPieces();
+      const rb = $('#bRecompose'); if (rb) rb.onclick = () => { const ch = {}; document.querySelectorAll('[data-rc]').forEach(x => { const r = S.state.word.recipe.find(y => y.ref === x.dataset.rc);
+        if (x.value !== (r.proposed || '')) ch[x.dataset.rc] = x.value; }); compose(ch); }; };
     const WHAT = t => t.replace('edge direction', 'اتجاه حافة').replace('stroke width', 'عرض ضربة').replace('height level', 'مستوى ارتفاع').replace('counter height', 'ارتفاع فراغ داخلي')
       .replace('dot gap above', 'فراغ النقاط فوق').replace('dot gap below', 'فراغ النقاط تحت').replace('corner outer', 'زاوية خارجية').replace('corner inner', 'زاوية داخلية').replace(': turn', ': انعطاف').replace(': radius', ': نصف قطر')
       .replace(' (same place in the logo)', ' (مكانها نفسه في الشعار)').replace(/thickness at (\d+)-(\d+) deg/, 'السُّمك في الاتجاه $1–$2°').replace('pen angle', 'زاوية القلم').replace('median thickness', 'السُّمك الوسيط')
@@ -328,6 +349,7 @@ const STEPS = {
       const dp = {}; if ($('#nwDot2').value) dp['2'] = $('#nwDot2').value; if ($('#nwDot3').value) dp['3'] = $('#nwDot3').value;
       S.state.word = await post(`/api/projects/${S.id}/word`, { text: $('#nwText').value, minor: $('#nwMain').checked ? [] : null, logo_text: $('#nwLogoText').value || null, dot_parts: dp });
       S.state.word_check = null; $('#rcRes').innerHTML = ''; showWord(); } catch (e) { fail(e); } };
+    if ($('#bCompose')) $('#bCompose').onclick = () => compose({});
     $('#bRecheck').onclick = async () => { try { hint('يقيس ويطبّق…'); S.state.word_check = await post(`/api/projects/${S.id}/recheck`, { rounds: 3 }); hint(''); showCheck(); } catch (e) { fail(e); } };
     showWord(); showCheck();
     if (!S.parts) api(`/api/projects/${S.id}/parts`).then(p => { S.parts = p; setStep(8); });

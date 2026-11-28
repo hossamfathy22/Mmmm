@@ -13,6 +13,7 @@ from . import letters as LT
 from . import translate as TRL
 from . import recheck as RCK
 from . import curves as CRV
+from . import pieces as PC
 
 ROOT = os.environ.get('LOGO_STUDIO_PROJECTS', os.path.join(os.path.dirname(os.path.dirname(__file__)), 'projects'))
 
@@ -265,6 +266,73 @@ class Project:
                                   gate=gate, path=geom_path(g), odd={}); self.save()
         return self.state['word']
 
+    # ---------- a curved logo's new word built from the logo's own pieces (its strokes cut where they meet the bar)
+    def _pieces_setup(self, dot_parts=None):
+        full = self.state['full']; U = self.state['U']; base = self.baseline_for(full['parts'])
+        lm = self.state.get('letters') or {}
+        dot_names = set((dot_parts or {}).values()) | set((lm.get('dots') or {}).keys())
+        polys = {k: self.polys[k] for k in full['parts'] if k not in dot_names}
+        return polys, U, base
+
+    def pieces(self, dot_parts=None):
+        """the logo's pieces: every stroke cut where it touches the bar, each with its kind, size and thickness; the
+        picture pieces.png"""
+        polys, U, base = self._pieces_setup(dot_parts)
+        lib = PC.library(polys, U, base)
+        cv2.imwrite(self.f('pieces.png'), PC.sheet(polys, lib, U, base))
+        out = [{k: v for k, v in q.items() if k not in ('P', 'W', 'ink')} for q in lib]
+        self.state['pieces'] = dict(dot_parts=dot_parts, pieces=out); self.save()
+        return self.state['pieces']
+
+    def compose_word(self, text, logo_text=None, dot_parts=None, choice=None, pressure=False):
+        """the new word from the logo's pieces: the reference's word cut and named the same way, the program's choice of
+        a logo piece for each of its pieces (choice overrides it: {reference piece: logo piece, or 'skip', or '' for
+        the pen}), each piece laid along the reference, bent to its ends, thickness by the logo's pen; the joins drawn
+        with the logo's thickness; the logo's own dots"""
+        if not self.state.get('font'):
+            raise ValueError('حمّل الخط المرجعي أولاً (الخطوة ٧)')
+        full = self.state.get('full') or {}
+        if not full.get('curves'):
+            raise ValueError('قِس الشعار أولاً (الخطوة ٥)')
+        lm = self.state.get('letters') or {}
+        logo_text = logo_text or ''.join(n for n in (lm.get('names') or []) if n)
+        if not logo_text:
+            raise ValueError('اكتب نص كلمة الشعار نفسها، ليُضبط حجم المرجع ونسبته عليها')
+        polys, U, base = self._pieces_setup(dot_parts)
+        body = unary_union(list(polys.values()))
+        lib = PC.library(polys, U, base)
+        cv2.imwrite(self.f('pieces.png'), PC.sheet(polys, lib, U, base))
+        m = full['curves']
+        font = open(self.f(self.state['font']), 'rb').read()
+        s, widen = CRV.placement(font, logo_text, body, U, base)
+        L = CRV.ref_letters(font, text, U, base, s, widen, x_right=body.bounds[2])
+        rp = PC.ref_pieces(L, U, base)
+        proposal = PC.propose(rp, lib, U)
+        ch = dict(proposal)
+        for k, v in (choice or {}).items():
+            if k in ch:
+                ch[k] = v or None
+        g, placed = PC.compose(rp, lib, m, U, ch, pressure=pressure)
+        dots = CRV.place_dots(L, {int(n): self.polys[k] for n, k in (dot_parts or {}).items() if k in self.polys})
+        g = unary_union([g]+dots).buffer(0)
+        cv2.imwrite(self.f('word_pieces.png'), PC.word_sheet(g, rp, placed, lib, U, base))
+        # the gate: the logo's own word rebuilt from its own pieces the same way, laid on the logo
+        Ly = CRV.ref_letters(font, logo_text, U, base, s, widen, x_right=body.bounds[2]); rpy = PC.ref_pieces(Ly, U, base)
+        gy, _ = PC.compose(rpy, lib, m, U, PC.propose(rpy, lib, U))
+        from shapely import affinity
+        gate = max(affinity.translate(gy, dx, 0).intersection(body).area/max(affinity.translate(gy, dx, 0).union(body).area, 1e-9)
+                   for dx in np.arange(-0.6*U, 0.6*U, 2.0))
+        open(self.f('word.wkt'), 'w').write(g.wkt); self._word_files(g, 'word')
+        kinds = {q['id']: q['kind'] for q in lib}
+        recipe = [dict(ref=r['id'], letter=r['char'], kind=r['kind'], length=r['length'], height=r['height'], proposed=proposal[r['id']],
+                       piece=pl['piece'], piece_kind=kinds.get(pl['piece']), **{k: v for k, v in pl.items() if k not in ('ref', 'piece')})
+                  for r, pl in zip(rp, placed)]
+        self.state['word'] = dict(text=text, style='pieces', logo_text=logo_text, dot_parts=dot_parts, scale=round(s, 5), widen=round(widen, 3),
+                                  gate=round(float(gate), 3), recipe=recipe, pieces=[{k: v for k, v in q.items() if k not in ('P', 'W', 'ink')} for q in lib],
+                                  choice=choice or {}, pressure=bool(pressure), path=geom_path(g), odd={})
+        self.save()
+        return self.state['word']
+
     def _word_files(self, g, name):
         b = g.bounds; pad = 0.2*self.state['U']
         cv2.imwrite(self.f(name+'.png'), render_png([(g, (25, 25, 25))], (b[0]-pad, b[1]-pad, b[2]+pad, b[3]+pad), scale=4))
@@ -275,7 +343,7 @@ class Project:
     def recheck(self, rounds=3):
         from shapely import wkt
         from .fullmeasure import sheet as fsheet
-        if (self.state.get('word') or {}).get('style') == 'curved':
+        if (self.state.get('word') or {}).get('style') in ('curved', 'pieces'):
             return self._recheck_curved()
         U, base = self.state['U'], self.baseline_for((self.state.get('full') or {}).get('parts') or [])
         g = wkt.loads(open(self.f('word.wkt')).read())
@@ -307,7 +375,10 @@ class Project:
         body, dots = RCK.split_dots(g, U)
         parts = {'w%d' % i: q for i, q in enumerate(getattr(body, 'geoms', [body]))}
         m0 = CRV.measure(parts, U); rows0 = CRV.compare(logo_m, m0, px=1.0/U)
-        body2 = CRV.reapply(m0, logo_m, U)
+        # a word from the logo's own pieces that already keeps every rule stays as it is (drawing it again with the
+        # rules alone would lose the pieces' ends)
+        keep = (self.state.get('word') or {}).get('style') == 'pieces' and not any(not r['ok'] for r in rows0)
+        body2 = body if keep else CRV.reapply(m0, logo_m, U)
         parts2 = {'w%d' % i: q for i, q in enumerate(getattr(body2, 'geoms', [body2]))}
         m1 = CRV.measure(parts2, U); rows1 = CRV.compare(logo_m, m1, px=1.0/U)
         g2 = unary_union([body2]+dots).buffer(0)

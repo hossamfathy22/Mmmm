@@ -227,27 +227,25 @@ def placement(font_bytes, logo_text, logo_body, U, baseline):
     widen = (logo_body.bounds[2]-logo_body.bounds[0])/max((body.bounds[2]-body.bounds[0])*s, 1e-9)
     return s, widen
 
-def draw_word(font_bytes, text, m, U, baseline, s, widen=1.0, x_right=0.0, dot_parts=None, smooth=0.06, spur=0.3):
-    """the reference's centre-lines (kept curved), drawn with the logo's thickness: the table by direction and the
-    swelling along each stroke; the dots are the logo's own dot strokes (3 dots, 2 dots; one dot: the 2-dot stroke
-    shortened), centred where the reference puts its dots"""
+def ref_letters(font_bytes, text, U, baseline, s, widen=1.0, x_right=0.0, smooth=0.06, spur=0.3):
+    """the reference word laid on the logo (scale, widening, its right edge at x_right): per letter its body, its marks
+    and its centre-lines (kept curved; the flared ends' short forks pruned)"""
     from shapely import affinity
     from shapely.ops import unary_union as uu
     R = _ref_parts(font_bytes, text)
     T = lambda g: affinity.translate(affinity.scale(g, s*widen, -s, origin=(0, 0)), 0, baseline)
-    strokes, marks, letters = [], [], []
+    letters = []
     for o in R:
         body = uu([T(p) for p in o['body']]) if o['body'] else None
-        lm = [T(p) for p in o['marks']]
-        letters.append(dict(char=o['char'], body=body, marks=lm)); marks.extend([(o['char'], q) for q in lm])
+        letters.append(dict(char=o['char'], body=body, marks=[T(p) for p in o['marks']]))
     allb = uu([l['body'] for l in letters if l['body'] is not None])
     dx = x_right-allb.bounds[2]
-    out = []
     for l in letters:
+        l['strokes'] = []
         if l['body'] is None:
             continue
-        b = affinity.translate(l['body'], dx, 0)
-        for q in getattr(b, 'geoms', [b]):
+        l['body'] = affinity.translate(l['body'], dx, 0); l['marks'] = [affinity.translate(q, dx, 0) for q in l['marks']]
+        for q in getattr(l['body'], 'geoms', [l['body']]):
             E, _ = centrelines(q, U, recentred=False, prune=0.08)
             for e in E:
                 P = _smooth_path(e['P'], U, smooth)
@@ -257,31 +255,50 @@ def draw_word(font_bytes, text, m, U, baseline, s, widen=1.0, x_right=0.0, dot_p
                 # the reference's flared ends and serifs fork the centre-line: short branches with a free end go
                 if len(E) > 1 and e['ends'].count('end') == 1 and L < spur:
                     continue
-                strokes.append(dict(P=P, ends=e['ends']))
-    for st in strokes:
-        P = st['P']; D = np.array([_dir(P, j) for j in range(len(P))])
-        W = np.array([table_width(m['table'], d) for d in D])
-        sl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; L = sl[-1]
-        if m.get('swell') and L > 0.6*U:
-            c = (np.arange(10)+0.5)/10; W = W*np.interp(sl/L, np.r_[0, c, 1], np.r_[m['swell'][0], m['swell'], m['swell'][-1]])
-        out.append(_sweep(P[::2], W[::2], U))
-    word = uu(out).buffer(0)
+                l['strokes'].append(dict(P=P, ends=e['ends']))
+    return letters
+
+def stroke_ink(P, m, U, swell=True):
+    """one centre-line drawn with the logo's thickness: the table by direction and the swelling along the stroke"""
+    D = np.array([_dir(P, j) for j in range(len(P))])
+    W = np.array([table_width(m['table'], d) for d in D])
+    sl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; L = sl[-1]
+    if swell and m.get('swell') and L > 0.6*U:
+        c = (np.arange(10)+0.5)/10; W = W*np.interp(sl/L, np.r_[0, c, 1], np.r_[m['swell'][0], m['swell'], m['swell'][-1]])
+    return _sweep(P[::2], W[::2], U)
+
+DOTS = {'ب': 1, 'ت': 2, 'ث': 3, 'ج': 1, 'خ': 1, 'ذ': 1, 'ز': 1, 'ش': 3, 'ض': 1, 'ظ': 1, 'غ': 1, 'ف': 1, 'ق': 2, 'ن': 1, 'ي': 2, 'ة': 2}
+
+def place_dots(letters, dot_parts):
+    """the logo's own dot strokes (3 dots, 2 dots; one dot: the 2-dot stroke shortened), centred where the reference
+    puts each letter's dots"""
+    from shapely import affinity
+    from shapely.ops import unary_union as uu
     dots = []
-    if dot_parts:
-        two = dot_parts.get(2); three = dot_parts.get(3)
-        DOTS = {'ب': 1, 'ت': 2, 'ث': 3, 'ج': 1, 'خ': 1, 'ذ': 1, 'ز': 1, 'ش': 3, 'ض': 1, 'ظ': 1, 'غ': 1, 'ف': 1, 'ق': 2, 'ن': 1, 'ي': 2, 'ة': 2}
-        for l in letters:
-            n = DOTS.get(l['char'])
-            if not n or not l['marks']:
-                continue
-            mk = affinity.translate(uu(l['marks']), dx, 0); cx, cy = mk.centroid.x, mk.centroid.y
-            src = three if n == 3 and three is not None else two
-            if src is None:
-                continue
-            if n == 1:
-                src = affinity.scale(src, 0.45, 1.0, origin='centroid')
-            dots.append(affinity.translate(src, cx-src.centroid.x, cy-src.centroid.y))
-    return uu([word]+dots).buffer(0), strokes
+    if not dot_parts:
+        return dots
+    two = dot_parts.get(2); three = dot_parts.get(3)
+    for l in letters:
+        n = DOTS.get(l['char'])
+        if not n or not l['marks']:
+            continue
+        mk = uu(l['marks']); cx, cy = mk.centroid.x, mk.centroid.y
+        src = three if n == 3 and three is not None else two
+        if src is None:
+            continue
+        if n == 1:
+            src = affinity.scale(src, 0.45, 1.0, origin='centroid')
+        dots.append(affinity.translate(src, cx-src.centroid.x, cy-src.centroid.y))
+    return dots
+
+def draw_word(font_bytes, text, m, U, baseline, s, widen=1.0, x_right=0.0, dot_parts=None, smooth=0.06, spur=0.3):
+    """the reference's centre-lines (kept curved), drawn with the logo's thickness: the table by direction and the
+    swelling along each stroke; the dots are the logo's own dot strokes"""
+    from shapely.ops import unary_union as uu
+    letters = ref_letters(font_bytes, text, U, baseline, s, widen, x_right, smooth, spur)
+    strokes = [st for l in letters for st in l['strokes']]
+    word = uu([stroke_ink(st['P'], m, U) for st in strokes]).buffer(0)
+    return uu([word]+place_dots(letters, dot_parts)).buffer(0), strokes
 
 # ---------------------------------------------------------------- the new word measured again, against the logo
 def compare(logo_m, new_m, px=0.0):

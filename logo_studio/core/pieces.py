@@ -1,0 +1,331 @@
+"""A logo's own strokes as building pieces: every centre-line is cut where it touches the bar the word sits on (Arabic
+letters join there), and each part is a piece with its own ink, its centre-line, its thickness along it, and a kind:
+  stem   - a long, nearly straight upright
+  loop   - a stroke that turns round on itself (more than 250 degrees)
+  tooth  - a short upright between two contacts with the bar
+  tail   - a long curve with a free end (a swash)
+  arch   - a curve that rises and comes back to the bar
+  join   - a stroke lying along the bar (it carries the word from letter to letter)
+New letters are built from these pieces at their own size, so they keep the logo's hand: its curves, its pressure,
+its ends."""
+import numpy as np
+from shapely.geometry import Polygon, Point, LineString
+from shapely.ops import unary_union
+import cv2
+from .geom import centrelines
+from . import curves as CV
+
+def _turn(P):
+    d = np.diff(P, axis=0); a = np.unwrap(np.arctan2(d[:, 1], d[:, 0]))
+    return float(np.degrees(np.abs(a[-1]-a[0]))) if len(a) > 1 else 0.0
+
+def _kind(P, U, baseline, free_end):
+    h = (baseline-P[:, 1])/U; L = float(np.sum(np.linalg.norm(np.diff(P, axis=0), axis=1)))/U
+    turn = _turn(P); chord = np.linalg.norm(P[-1]-P[0])/U
+    dx, dy = np.ptp(P[:, 0])/U, np.ptp(P[:, 1])/U
+    if turn > 240 or (L > 0.8 and chord < 0.25*L):
+        return 'loop'
+    if h.max() < 0.4 and dx > 1.5*dy:
+        return 'join'
+    # a stem: long and upright for most of its length (its foot may curve into a join)
+    up = np.abs(np.diff(P[:, 1]))/np.maximum(np.linalg.norm(np.diff(P, axis=0), axis=1), 1e-9) > 0.8
+    if turn < 130 and L > 0.6 and (dy > 1.3*dx or up.mean() > 0.65):
+        return 'stem'
+    if free_end and L > 0.6 and turn >= 60:
+        return 'tail'
+    # a tooth: a short rise off the bar (and back down to it, or ending in the air), never higher than ~0.6 U
+    if h.max() < 0.6 and ((dy > dx and L <= 0.9) or (min(h[0], h[-1]) < 0.4 and h.max()-max(h[0], h[-1]) > 0.1 and L <= 1.2)):
+        return 'tooth'
+    return 'arch'
+
+def cut_at_bar(P, U, baseline, bar=0.32, min_len=0.15):
+    """cut a centre-line where it comes down onto the bar (local lows within the bar's height)"""
+    h = (baseline-P[:, 1])/U; idx = [0]
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]/U
+    w = max(int(len(P)*0.02), 3)
+    for j in range(w, len(P)-w):
+        if h[j] < bar and h[j] <= h[j-w:j+w+1].min()+1e-9 and s[j]-s[idx[-1]] > min_len and s[-1]-s[j] > min_len:
+            idx.append(j)
+    idx.append(len(P)-1)
+    return [(a, b) for a, b in zip(idx[:-1], idx[1:]) if b > a+2]
+
+def library(polys, U, baseline, m=None):
+    """the logo's pieces: [{'id', 'kind', 'P' (centre-line), 'W' (thickness along it, U), 'ink' (polygon), 'length',
+    'height' (top above the baseline), 'part'}]"""
+    m = m or CV.measure(polys, U)
+    raw = []
+    for st in m['strokes']:
+        P = np.asarray(st['P'], float); W = np.array([np.nan if w is None else w for w in st['W']], float)
+        # a stroke that turns round on itself is a loop: one piece, not cut where its bottom touches the bar
+        cuts = [(0, len(P)-1)] if _turn(P) > 240 else cut_at_bar(P, U, baseline)
+        for a, b in cuts:
+            free = (a == 0 and st['ends'][0] == 'end') or (b == len(P)-1 and st['ends'][1] == 'end')
+            Q = P[a:b+1]; Wq = W[a:b+1]
+            if np.sum(np.linalg.norm(np.diff(Q, axis=0), axis=1))/U < 0.12:
+                continue
+            raw.append(dict(part=st['part'], P=Q, W=Wq, free=free, stroke=id(st), a=a, b=b))
+    # two neighbouring pieces of one stroke that together turn round on themselves are one loop (the bar cut it)
+    i = 0
+    while i < len(raw)-1:
+        r, q = raw[i], raw[i+1]
+        if r['stroke'] == q['stroke'] and r['b'] == q['a'] and _turn(np.vstack([r["P"], q["P"][1:]])) > 240:
+            raw[i] = dict(part=r['part'], P=np.vstack([r['P'], q['P'][1:]]), W=np.r_[r['W'], q['W'][1:]], free=r['free'] or q['free'],
+                          stroke=r['stroke'], a=r['a'], b=q['b'])
+            del raw[i+1]
+        else:
+            i += 1
+    # the ink of each piece: the part's ink nearest to that piece's centre-line
+    out = []
+    for part, poly in polys.items():
+        mine = [r for r in raw if r['part'] == part]
+        if not mine:
+            continue
+        x0, y0, x1, y1 = poly.bounds; step = 0.5
+        Wd, Hd = int((x1-x0)/step)+3, int((y1-y0)/step)+3
+        to_px = lambda P: np.round((np.asarray(P)-[x0, y0])/step).astype(np.int32)
+        mask = np.zeros((Hd, Wd), np.uint8)
+        for q in ([poly] if poly.geom_type == 'Polygon' else list(poly.geoms)):
+            cv2.fillPoly(mask, [to_px(q.exterior.coords)], 1)
+            for hh in q.interiors:
+                cv2.fillPoly(mask, [to_px(hh.coords)], 0)
+        dist = []
+        for r in mine:
+            mm = np.ones((Hd, Wd), np.uint8); cv2.polylines(mm, [to_px(r['P'])], False, 0, 1)
+            dist.append(cv2.distanceTransform(mm, cv2.DIST_L2, 5))
+        owner = np.argmin(np.stack(dist), 0); owner[mask == 0] = -1
+        for i, r in enumerate(mine):
+            lm = (owner == i).astype(np.uint8)
+            cs, _ = cv2.findContours(lm, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
+            ink = unary_union([Polygon(c[:, 0, :]*step+[x0, y0]).buffer(0) for c in cs if len(c) >= 3])
+            P = r['P']; ok = np.isfinite(r['W'])
+            out.append(dict(id='p%02d' % len(out), part=part, kind=_kind(P, U, baseline, r['free']), P=P, W=r['W'], ink=ink,
+                            length=round(float(np.sum(np.linalg.norm(np.diff(P, axis=0), axis=1))/U), 3),
+                            height=round(float((baseline-P[:, 1].min())/U), 3), bottom=round(float((baseline-P[:, 1].max())/U), 3),
+                            width=round(float(np.nanmedian(r['W'][ok])), 3) if ok.any() else None, turn=round(_turn(P), 1), free=bool(r['free'])))
+    return out
+
+def sheet(polys, lib, U, baseline, SC=5, pad=10):
+    """the library as a picture: every piece's ink in a colour for its kind, its centre-line and its id"""
+    from .build import render_png
+    col = dict(stem=(60, 140, 230), loop=(80, 190, 90), tooth=(230, 160, 40), tail=(200, 80, 200), arch=(80, 200, 220), join=(150, 150, 150))
+    g = unary_union(list(polys.values())); x0, y0, x1, y1 = g.bounds; box = (x0-pad, y0-pad, x1+pad, y1+pad)
+    im = render_png([(g, (235, 235, 235))]+[(p['ink'], col[p['kind']]) for p in lib if not p['ink'].is_empty], box, scale=SC)
+    q = lambda P: ((np.asarray(P)-[box[0], box[1]])*SC).astype(np.int32)
+    for p in lib:
+        cv2.polylines(im, [q(p['P'])], False, (30, 30, 30), 2, cv2.LINE_AA)
+        c = q(p['P'][len(p['P'])//2]); cv2.putText(im, '%s %s' % (p['id'], p['kind']), (int(c[0])+4, int(c[1])-4), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 2, cv2.LINE_AA)
+    by = int((baseline-box[1])*SC); cv2.line(im, (0, by), (im.shape[1], by), (120, 200, 120), 1)
+    return im
+
+# ---------------------------------------------------------------- a new word from the logo's own pieces
+# which logo piece may stand in for a reference piece, best first
+STAND_IN = dict(stem=['stem', 'tooth', 'tail'], loop=['loop', 'arch', 'tail'], tooth=['tooth', 'stem', 'arch'],
+                tail=['tail', 'arch', 'loop'], arch=['arch', 'tail', 'tooth'], join=[])
+
+def chain(strokes, U, tol=0.06, straight=150.0):
+    """centre-lines that run on through a junction (the stroke goes straight on, another one branches off) made one:
+    the pair at each junction that continues best, if it bends less than 180-straight degrees"""
+    S = [dict(P=np.asarray(st['P'], float), ends=list(st['ends'])) for st in strokes]
+    def out_dir(P, at_end):
+        Q = P[::-1] if at_end else P; k = min(len(Q)-1, max(3, len(Q)//6)); v = Q[k]-Q[0]
+        return v/max(np.linalg.norm(v), 1e-9)
+    while True:
+        best = None
+        for i in range(len(S)):
+            for j in range(i+1, len(S)):
+                for ei in (0, 1):
+                    for ej in (0, 1):
+                        if S[i]['ends'][ei] != 'junction' or S[j]['ends'][ej] != 'junction':
+                            continue
+                        a, b = S[i]['P'][-1 if ei else 0], S[j]['P'][-1 if ej else 0]
+                        if np.linalg.norm(a-b) > tol*U:
+                            continue
+                        ang = np.degrees(np.arccos(np.clip(np.dot(out_dir(S[i]['P'], ei), out_dir(S[j]['P'], ej)), -1, 1)))
+                        if ang >= straight and (best is None or ang > best[0]):
+                            best = (ang, i, j, ei, ej)
+        if best is None:
+            return S
+        _, i, j, ei, ej = best
+        A = S[i]['P'] if ei else S[i]['P'][::-1]; B = S[j]['P'][::-1] if ej else S[j]['P']
+        ea = S[i]['ends'][1-ei]; eb = S[j]['ends'][1-ej]
+        S[i] = dict(P=np.vstack([A, B[1:]]), ends=[ea, eb]); del S[j]
+
+def ref_pieces(letters, U, baseline):
+    """the reference word's centre-lines cut and named the same way as the logo's: [{'id', 'char', 'letter', 'kind',
+    'P', 'ends' (what each end of the piece meets: 'end' free, 'joint' another piece)}]"""
+    out = []
+    for li, l in enumerate(letters):
+        for st in chain(l['strokes'], U):
+            P = st['P']
+            cuts = [(0, len(P)-1)] if _turn(P) > 240 else cut_at_bar(P, U, baseline)
+            for a, b in cuts:
+                Q = P[a:b+1]
+                if np.sum(np.linalg.norm(np.diff(Q, axis=0), axis=1))/U < 0.15:
+                    continue                                                      # forks at the reference's junctions
+                ends = ['end' if (a == 0 and st['ends'][0] == 'end') else 'joint', 'end' if (b == len(P)-1 and st['ends'][1] == 'end') else 'joint']
+                out.append(dict(id='r%02d' % len(out), char=l['char'], letter=li, P=Q, ends=ends,
+                                kind=_kind(Q, U, baseline, 'end' in ends), length=round(float(np.sum(np.linalg.norm(np.diff(Q, axis=0), axis=1))/U), 3),
+                                height=round(float((baseline-Q[:, 1].min())/U), 3)))
+    # letters that the reference joins (their bodies touch): the nearest free ends of the two tied by a join, drawn
+    # with the logo's thickness (each letter's centre-line stops short of the edge where its glyph meets the next)
+    for li in range(len(letters)-1):
+        A, B = letters[li]['body'], letters[li+1]['body']
+        if A is None or B is None or A.distance(B) > 0.05*U:
+            continue
+        best = None
+        for ra in [r for r in out if r['letter'] == li]:
+            for ea in (0, 1):
+                for rb in [r for r in out if r['letter'] == li+1]:
+                    for eb in (0, 1):
+                        if ra['kind'] == 'join' and rb['kind'] == 'join':
+                            continue
+                        d = np.linalg.norm(ra['P'][-1 if ea else 0]-rb['P'][-1 if eb else 0])
+                        # a free end is where a letter is left open for the next; an end at the letter's own junction
+                        # (ط's foot) serves when there is none
+                        pen = d+0.25*U*((ra['ends'][ea] != 'end')+(rb['ends'][eb] != 'end'))
+                        if d < 0.6*U and (best is None or pen < best[0]):
+                            best = (pen, ra, ea, rb, eb)
+        if best is None:
+            continue
+        _, ra, ea, rb, eb = best
+        a, b = ra['P'][-1 if ea else 0], rb['P'][-1 if eb else 0]
+        ra['ends'][ea] = rb['ends'][eb] = 'joint'
+        out.append(dict(id='r%02d' % len(out), char=ra['char']+rb['char'], letter=li, P=np.linspace(a, b, 12), ends=['joint', 'joint'],
+                        kind='join', length=round(float(np.linalg.norm(b-a)/U), 3), height=round(float((baseline-min(a[1], b[1]))/U), 3)))
+    return out
+
+def _resample(P, n=40):
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+    t = np.linspace(0, s[-1], n)
+    return np.c_[np.interp(t, s, P[:, 0]), np.interp(t, s, P[:, 1])]
+
+def fit(src, dst, scale=(0.8, 1.25), rot=25.0):
+    """the move (turn, scale within limits, shift) that lays centre-line src on dst, either way round; returns
+    (a, b, d, e, xoff, yoff) for shapely's affine_transform, the mean distance left, and whether src was reversed"""
+    best = None
+    D = _resample(dst)
+    for rev in (False, True):
+        S = _resample(src[::-1] if rev else src)
+        cs, cd = S.mean(0), D.mean(0); A, B = S-cs, D-cd
+        H = A.T @ B; Uu, sv, Vt = np.linalg.svd(H); R = (Uu @ Vt).T
+        if np.linalg.det(R) < 0:
+            Vt[-1] *= -1; R = (Uu @ Vt).T
+        ang = np.degrees(np.arctan2(R[1, 0], R[0, 0]))
+        ang = float(np.clip(ang, -rot, rot)); c, si = np.cos(np.radians(ang)), np.sin(np.radians(ang)); R = np.array([[c, -si], [si, c]])
+        k = float(np.sum(sv)/max(np.sum(A**2), 1e-9)); k = float(np.clip(k, *scale))
+        M = k*R; t = cd-M @ cs
+        res = float(np.mean(np.linalg.norm(S @ M.T+t-D, axis=1)))
+        if best is None or res < best[1]:
+            best = ((M[0, 0], M[0, 1], M[1, 0], M[1, 1], t[0], t[1]), res, rev, k)
+    return best
+
+def propose(rp, lib, U):
+    """for every reference piece the logo piece that stands in for it: the same kind first, then the nearest in length
+    and height and the best fit of the centre-lines; joins are drawn with the logo's thickness rules"""
+    out = {}
+    for r in rp:
+        cands = []
+        for rank_, kind in enumerate(STAND_IN[r['kind']]):
+            for q in lib:
+                if q['kind'] != kind:
+                    continue
+                _, res, _, _ = fit(np.asarray(q['P']), r['P'])
+                cands.append((rank_+abs(np.log(max(r['length'], 0.05)/max(q['length'], 0.05)))+abs(r['height']-q['height'])+res/U, q['id']))
+        out[r['id']] = min(cands)[1] if cands else None
+    return out
+
+def _frame(P):
+    t = np.gradient(P, axis=0); t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
+    return t, np.c_[-t[:, 1], t[:, 0]]
+
+def warp(ink, P, P2, across=None):
+    """the ink carried from centre-line P to centre-line P2 (same number of points, matched along their length): every
+    point of the outline keeps its distance across the stroke and its place along it, so the thickness and the ends
+    keep their shape while the stroke follows the new path"""
+    from scipy.spatial import cKDTree
+    from shapely.geometry import Polygon as Pg
+    tree = cKDTree(P); t1, n1 = _frame(P); t2, n2 = _frame(P2)
+    def mv(cs):
+        C = np.asarray(cs)[:, :2]; _, i = tree.query(C); v = C-P[i]
+        a, b = np.sum(v*t1[i], 1), np.sum(v*n1[i], 1)
+        if across is not None:
+            b = b*across[i]                                                       # thickness brought to the new direction's
+        return P2[i]+a[:, None]*t2[i]+b[:, None]*n2[i]
+    out = []
+    for q in getattr(ink, 'geoms', [ink]):
+        if q.geom_type != 'Polygon' or q.is_empty:
+            continue
+        q = q.segmentize(1.0)
+        out.append(Pg(mv(q.exterior.coords), [mv(h.coords) for h in q.interiors]).buffer(0))
+    return unary_union(out)
+
+def _fill(W):
+    W = np.asarray(W, float); ok = np.isfinite(W)
+    if not ok.any():
+        return None
+    x = np.arange(len(W)); return np.interp(x, x[ok], W[ok])
+
+def place(q, r, U, keep=0.5, n=200, m=None, pressure=False):
+    """a logo piece laid on a reference piece: it follows the reference's path end to end (the structure), keeps its own
+    thickness and ends (the hand), and keeps part of its own curve (keep: 0 the reference's path, 1 the piece's own
+    curve bent to the reference's ends; less where the piece fits the reference badly)"""
+    T, res, rev, k = fit(np.asarray(q['P']), r['P'])
+    P = np.asarray(q['P'], float)
+    if rev:
+        P = P[::-1]
+    P = _resample(P, n); R = _resample(r['P'], n)
+    L = P @ np.array([[T[0], T[2]], [T[1], T[3]]])+[T[4], T[5]]                 # the piece's own curve laid along the reference
+    t = np.linspace(0, 1, n)[:, None]; d = L-R; d = d-((1-t)*d[0]+t*d[-1])
+    kp = keep*float(np.clip(1-res/(0.3*U), 0, 1))
+    P2 = R+kp*d
+    # the logo's thickness rule: the piece is as thick as the logo's pen makes a stroke going its new way (a piece turned
+    # from its own direction would carry the wrong thickness); pressure=True keeps the piece's own pressure on top
+    across = None
+    W = _fill(q['W'])
+    if m is not None and W is not None:
+        Wr = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(W)), W[::-1] if rev else W)
+        D2 = np.array([CV._dir(P2, j) for j in range(n)]); D1 = np.array([CV._dir(P, j) for j in range(n)])
+        tgt = np.array([CV.table_width(m['table'], dd) for dd in D2])
+        if pressure:
+            tgt = tgt*Wr/np.array([CV.table_width(m['table'], dd) for dd in D1])
+        across = np.clip(tgt/np.maximum(Wr, 1e-6), 0.5, 1.8)
+    return warp(q['ink'], P, P2, across), P2, dict(fit=round(res/U, 3), keep=round(kp, 2), stretch=round(float(np.sum(np.linalg.norm(np.diff(R, axis=0), axis=1))/max(np.sum(np.linalg.norm(np.diff(P, axis=0), axis=1)), 1e-9)), 2))
+
+def compose(rp, lib, m, U, choice, seam=0.15, pressure=False):
+    """the word: every reference piece replaced by its logo piece (its own ink and curve, laid along the reference's
+    piece and bent to meet its ends), the pieces with no stand-in (joins) drawn with the logo's thickness rules"""
+    by = {q['id']: q for q in lib}
+    ink, placed = [], []
+    for r in rp:
+        c = choice.get(r['id'])
+        if c == 'skip':
+            placed.append(dict(ref=r['id'], piece='skip')); continue               # the designer dropped this piece
+        q = by.get(c)
+        if q is None:
+            ink.append(CV.stroke_ink(r['P'], m, U)); placed.append(dict(ref=r['id'], piece=None)); continue
+        g, P2, info = place(q, r, U, m=m, pressure=pressure)
+        ink.append(g); placed.append(dict(ref=r['id'], piece=q['id'], **info))
+        # where the piece meets another: the last stretch of the reference's path drawn with the logo's thickness, so
+        # the pieces' cut ends close on each other
+        sl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(r['P'], axis=0), axis=1))]/U
+        for e, sel in ((0, sl <= seam), (1, sl >= sl[-1]-seam)):
+            if r['ends'][e] == 'joint' and sel.sum() >= 3:
+                ink.append(CV.stroke_ink(r['P'][sel], m, U, swell=False))
+    return unary_union(ink).buffer(0), placed
+
+def word_sheet(geom, rp, placed, lib, U, baseline, SC=4, pad=10):
+    """the composed word, each reference piece in the colour of the kind of logo piece standing in for it, with the
+    reference's centre-lines and the pieces' ids"""
+    from .build import render_png
+    col = dict(stem=(60, 140, 230), loop=(80, 190, 90), tooth=(230, 160, 40), tail=(200, 80, 200), arch=(80, 200, 220), join=(150, 150, 150))
+    x0, y0, x1, y1 = geom.bounds; box = (x0-pad, y0-pad, x1+pad, y1+pad)
+    im = render_png([(geom, (40, 40, 40))], box, scale=SC)
+    q = lambda P: ((np.asarray(P)-[box[0], box[1]])*SC).astype(np.int32)
+    by = {p['id']: p for p in lib}
+    for r, pl in zip(rp, placed):
+        c = col[by[pl['piece']]['kind']] if pl['piece'] in by else (150, 150, 150)
+        cv2.polylines(im, [q(r['P'])], False, c, 3, cv2.LINE_AA)
+        mid = q(r['P'][len(r['P'])//2])
+        cv2.putText(im, '%s>%s' % (r['id'], pl['piece'] or 'pen'), (int(mid[0])+4, int(mid[1])-4), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 200), 2, cv2.LINE_AA)
+    yb = int((baseline-box[1])*SC); cv2.line(im, (0, yb), (im.shape[1], yb), (120, 200, 120), 1)
+    return im

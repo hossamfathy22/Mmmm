@@ -43,6 +43,26 @@ def run(verbose=True):
     assert w['gate'] is not None and w['gate'] < 0.4                       # no font has this lettering's structure: the gate says so
     for f in ('word.png', 'word_final.svg', 'word_measures_after.png', 'word_recheck_table.png'):
         assert c.get(f'/api/projects/{pid}/file/{f}').status_code == 200
+    # the same word from the logo's own pieces: its strokes cut where they meet the bar, laid on the reference's pieces,
+    # thickness by the logo's pen; the program proposes the recipe and the designer overrides it
+    pc = c.post(f'/api/projects/{pid}/pieces', json={'dot_parts': dots}).json()['pieces']
+    kinds = {q['id']: q['kind'] for q in pc}
+    say('pieces', [(q['id'], q['kind'], q['length']) for q in pc])
+    assert 'loop' in kinds.values() and 'stem' in kinds.values() and 'tooth' in kinds.values()   # the م head, the ي stroke, the ش teeth
+    w = c.post(f'/api/projects/{pid}/compose', json={'text': 'فاطمة', 'logo_text': 'يشم', 'dot_parts': dots}).json()
+    say('recipe', [(r['ref'], r['letter'], r['kind'], r['piece']) for r in w['recipe']])
+    assert w['style'] == 'pieces'
+    alef = [r for r in w['recipe'] if r['letter'] == 'ا']
+    assert alef and kinds.get(alef[0]['piece']) == 'stem'                  # the alef is the logo's upright
+    assert sum(r['letter'] in ('مط', 'اف', 'ةم') for r in w['recipe']) >= 2   # the joined letters are tied
+    rc = c.post(f'/api/projects/{pid}/recheck', json={}).json()
+    say('pieces recheck off', [r['off'] for r in rc['rounds']])
+    assert rc['rounds'][0]['off'] == 0                                      # the pieces already keep every thickness rule
+    # the designer overrides one piece: the alef drawn with the logo's pen instead
+    w2 = c.post(f'/api/projects/{pid}/compose', json={'text': 'فاطمة', 'logo_text': 'يشم', 'dot_parts': dots, 'choice': {alef[0]['ref']: ''}}).json()
+    assert [r for r in w2['recipe'] if r['ref'] == alef[0]['ref']][0]['piece'] is None
+    for f in ('pieces.png', 'word_pieces.png'):
+        assert c.get(f'/api/projects/{pid}/file/{f}').status_code == 200
     return pid
 
 def test_curved_logo():

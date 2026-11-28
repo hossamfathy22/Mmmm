@@ -117,6 +117,22 @@ def new_word(pid: str, body: dict):
     except ValueError as e:
         raise HTTPException(400, str(e))
 
+@app.post('/api/projects/{pid}/pieces')
+def pieces(pid: str, body: dict):
+    p = P(pid)
+    if not (p.state.get('full') or {}).get('curves'):
+        raise HTTPException(400, 'قِس الشعار أولاً (الخطوة ٥)')
+    return J(p.pieces(body.get('dot_parts')))
+
+@app.post('/api/projects/{pid}/compose')
+def compose(pid: str, body: dict):
+    p = P(pid)
+    try:
+        return J(p.compose_word(body['text'], logo_text=body.get('logo_text'), dot_parts=body.get('dot_parts'),
+                                choice=body.get('choice'), pressure=bool(body.get('pressure'))))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
 @app.post('/api/projects/{pid}/recheck')
 def recheck(pid: str, body: dict):
     p = P(pid)
@@ -126,7 +142,7 @@ def recheck(pid: str, body: dict):
 
 @app.get('/api/projects/{pid}/file/{name}')
 def project_file(pid: str, name: str):
-    allowed = {'curves_check.png', 'word.png', 'word.svg', 'word_final.png', 'word_final.svg', 'word_measures_before.png', 'word_measures_after.png', 'word_recheck_table.png'}
+    allowed = {'curves_check.png', 'pieces.png', 'word_pieces.png', 'word.png', 'word.svg', 'word_final.png', 'word_final.svg', 'word_measures_before.png', 'word_measures_after.png', 'word_recheck_table.png'}
     if name not in allowed:
         raise HTTPException(404, 'لا يوجد ملف بهذا الاسم')
     return FileResponse(P(pid).f(name), filename=name)
