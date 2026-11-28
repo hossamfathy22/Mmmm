@@ -186,13 +186,21 @@ def check(polys, m, U, levels=(1, 2, 3, 4, 5), samples=2000):
         out.append(dict(level=lv, name=LEVELS[lv-1], iou=round(float(iou), 4), max_off=round(worst/U, 3)))
     return out
 
-def check_sheet(polys, m, U, SC=4, pad=8):
+def check_sheet(polys, m, U, SC=4, pad=8, left_out=None):
+    """left_out: parts not measured (dots and marks: they do not follow the pen's thickness rule), shown pale"""
     import cv2
     from .build import render_png
-    orig = unary_union(list(polys.values())); x0, y0, x1, y1 = orig.bounds; box = (x0-pad, y0-pad, x1+pad, y1+pad); tiles = []
+    orig = unary_union(list(polys.values()))
+    extra = unary_union(list((left_out or {}).values())) if left_out else None
+    allg = orig if extra is None else orig.union(extra)
+    x0, y0, x1, y1 = allg.bounds; box = (x0-pad, y0-pad, x1+pad, y1+pad); tiles = []
     for lv in (1, 2, 3, 4, 5):
         g = redraw(m, U, lv)
-        t = render_png([(orig.intersection(g), (205, 205, 205)), (orig.difference(g), (40, 40, 220)), (g.difference(orig), (220, 120, 30))], box, scale=SC)
+        t = render_png(([(extra, (150, 215, 235))] if extra is not None else [])+[(orig.intersection(g), (205, 205, 205)), (orig.difference(g), (40, 40, 220)), (g.difference(orig), (220, 120, 30))], box, scale=SC)
+        if extra is not None and lv == 1:
+            for q in getattr(extra, 'geoms', [extra]):
+                c = ((np.array([q.bounds[0], q.bounds[1]])-[box[0], box[1]])*SC).astype(int)
+                cv2.putText(t, 'not measured (dot)', (int(c[0]), max(int(c[1])-4, 12)), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (40, 110, 140), 1, cv2.LINE_AA)
         for st in m['strokes']:
             cv2.polylines(t, [((np.asarray(st['P'])-[box[0], box[1]])*SC).astype(np.int32)], False, (60, 60, 60), 1, cv2.LINE_AA)
         iou = g.intersection(orig).area/max(g.union(orig).area, 1e-9)
@@ -241,10 +249,17 @@ def ref_letters(font_bytes, text, U, baseline, s, widen=1.0, x_right=0.0, smooth
     allb = uu([l['body'] for l in letters if l['body'] is not None])
     dx = x_right-allb.bounds[2]
     for l in letters:
+        if l['body'] is not None:
+            l['body'] = affinity.translate(l['body'], dx, 0); l['marks'] = [affinity.translate(q, dx, 0) for q in l['marks']]
+    from shapely.geometry import Point as _Pt
+    for li, l in enumerate(letters):
         l['strokes'] = []
         if l['body'] is None:
             continue
-        l['body'] = affinity.translate(l['body'], dx, 0); l['marks'] = [affinity.translate(q, dx, 0) for q in l['marks']]
+        # the neighbouring letters: the nearest with a body on each side (a font may give the dots a glyph of their own)
+        withb = [k for k in range(len(letters)) if letters[k]['body'] is not None]
+        j = withb.index(li) if li in withb else -1
+        others = [letters[withb[k]]['body'] for k in (j-1, j+1) if j >= 0 and 0 <= k < len(withb)]
         for q in getattr(l['body'], 'geoms', [l['body']]):
             E, _ = centrelines(q, U, recentred=False, prune=0.08)
             for e in E:
@@ -252,11 +267,37 @@ def ref_letters(font_bytes, text, U, baseline, s, widen=1.0, x_right=0.0, smooth
                 if len(P) < 3:
                     continue
                 L = float(np.sum(np.linalg.norm(np.diff(P, axis=0), axis=1)))/U
-                # the reference's flared ends and serifs fork the centre-line: short branches with a free end go
+                # the reference's flared ends and serifs fork the centre-line: short branches with a free end go,
+                # unless the free end reaches the next letter (that branch is the join)
                 if len(E) > 1 and e['ends'].count('end') == 1 and L < spur:
-                    continue
+                    tip = P[-1] if e['ends'][1] == 'end' else P[0]
+                    if not any(o.distance(_Pt(tip)) < 0.15*U for o in others):
+                        continue
                 l['strokes'].append(dict(P=P, ends=e['ends']))
     return letters
+
+def letter_joins(letters, U, reach=0.6):
+    """the joins the reference makes between letters whose glyphs touch: the nearest ends of their centre-lines
+    (free ends first), which stop short of the glyphs' edges"""
+    out = []
+    withb = [k for k in range(len(letters)) if letters[k]['body'] is not None]     # dots-only glyphs are not letters
+    for ka, kb in zip(withb[:-1], withb[1:]):
+        A, B = letters[ka], letters[kb]
+        if A['body'].distance(B['body']) > 0.05*U:
+            continue
+        best = None
+        for sa in A['strokes']:
+            for ea in (0, -1):
+                for sb in B['strokes']:
+                    for eb in (0, -1):
+                        a, b = np.asarray(sa['P'])[ea], np.asarray(sb['P'])[eb]
+                        d = float(np.linalg.norm(a-b))
+                        pen = d+0.25*U*((sa['ends'][ea] != 'end')+(sb['ends'][eb] != 'end'))
+                        if d < reach*U and (best is None or pen < best[0]):
+                            best = (pen, a, b)
+        if best is not None and np.linalg.norm(best[1]-best[2]) > 0.01*U:
+            out.append(np.linspace(best[1], best[2], 12))
+    return out
 
 def stroke_ink(P, m, U, swell=True):
     """one centre-line drawn with the logo's thickness: the table by direction and the swelling along the stroke"""
@@ -297,7 +338,8 @@ def draw_word(font_bytes, text, m, U, baseline, s, widen=1.0, x_right=0.0, dot_p
     from shapely.ops import unary_union as uu
     letters = ref_letters(font_bytes, text, U, baseline, s, widen, x_right, smooth, spur)
     strokes = [st for l in letters for st in l['strokes']]
-    word = uu([stroke_ink(st['P'], m, U) for st in strokes]).buffer(0)
+    joins = [stroke_ink(P, m, U, swell=False) for P in letter_joins(letters, U)]       # letters the reference joins, joined
+    word = uu([stroke_ink(st['P'], m, U) for st in strokes]+joins).buffer(0)
     return uu([word]+place_dots(letters, dot_parts)).buffer(0), strokes
 
 # ---------------------------------------------------------------- the new word measured again, against the logo
@@ -400,10 +442,28 @@ def slant(m, lo=60.0, hi=120.0):
     D = [d for st in m['strokes'] for d, ok in zip(st['D'], st.get('ok', [True]*len(st['D']))) if ok and lo <= d <= hi]
     return (round(float(np.median(D)), 1), len(D)) if len(D) >= 20 else (None, len(D))
 
-def full(m, U, baseline, table=None):
-    """the curved measurement and, on top of it, the levels, the lean"""
+def ink_extremes(ext, geom, U, baseline, half=0.08, reach=0.3):
+    """each top and bottom read from the ink itself around it: the centre-line stops short of a round end by about
+    half a stroke, so its highest point and half the thickness read a free end too low"""
+    from shapely.geometry import box, Point
+    out = []
+    for e in ext:
+        win = geom.intersection(box(e['x']-half*U, e['y']-reach*U, e['x']+half*U, e['y']+reach*U))
+        parts = [q for q in getattr(win, 'geoms', [win]) if not q.is_empty and q.area > 0]
+        if not parts:
+            out.append(e); continue
+        q = min(parts, key=lambda q: q.distance(Point(e['x'], e['y'])))
+        y = q.bounds[1] if e['kind'] == 'top' else q.bounds[3]
+        out.append(dict(e, h=round(float((baseline-y)/U), 3)))
+    return out
+
+def full(m, U, baseline, table=None, geom=None):
+    """the curved measurement and, on top of it, the levels (read from the ink when it is given), the lean"""
     table = table or m['table']
-    return dict(m, extremes=extremes(m, table, U, baseline), slant=slant(m)[0])
+    ext = extremes(m, table, U, baseline)
+    if geom is not None:
+        ext = ink_extremes(ext, geom, U, baseline)
+    return dict(m, extremes=ext, slant=slant(m)[0])
 
 def level_of(h, kind, logo_ext, capture=0.15):
     """the logo's nearest top (or bottom) to a height, within capture"""
@@ -413,7 +473,7 @@ def level_of(h, kind, logo_ext, capture=0.15):
     v = min(c, key=lambda v: abs(v-h))
     return v if abs(v-h) <= capture else None
 
-def full_compare(logo, new, px=0.0, tol_level=0.025, tol_slant=1.5, tol_swell=0.08):
+def full_compare(logo, new, px=0.0, tol_level=0.025, tol_slant=1.5, tol_swell=0.08, level_fn=None):
     """every measure of the new word against the logo's: thickness by direction, pen, median; the swelling along the
     strokes; each top and bottom against the logo's nearest; the lean of the uprights"""
     rows = compare(logo, new, px)
@@ -424,12 +484,14 @@ def full_compare(logo, new, px=0.0, tol_level=0.025, tol_slant=1.5, tol_swell=0.
         a, b = ratio(logo['swell']), ratio(new['swell'])
         rows.append(dict(what='swelling along the stroke (ends / middle)', logo=round(a, 3), new=round(b, 3), diff=round(abs(a-b), 3), n=1, ok=abs(a-b) <= tol_swell))
     for e in sorted(new.get('extremes', []), key=lambda e: e['x']):
-        v = level_of(e['h'], e['kind'], logo.get('extremes', []))
+        v, src = (level_fn(e) if level_fn else (None, None)) or (None, None)
+        if v is None:
+            v, src = level_of(e['h'], e['kind'], logo.get('extremes', [])), ''
         if v is None:
             rows.append(dict(what='%s level (none in the logo near it)' % e['kind'], logo=None, new=e['h'], diff=None, n=1, ok=True, info=True, at=(e['x'], e['y'])))
             continue
         d = abs(v-e['h'])
-        rows.append(dict(what='%s level' % e['kind'], logo=v, new=e['h'], diff=round(d, 3), n=1, ok=d <= max(tol_level, px), at=(e['x'], e['y'])))
+        rows.append(dict(what='%s level%s' % (e['kind'], src), logo=v, new=e['h'], diff=round(d, 3), n=1, ok=d <= max(tol_level, px), at=(e['x'], e['y'])))
     if logo.get('slant') is not None and new.get('slant') is not None:
         d = abs(logo['slant']-new['slant'])
         rows.append(dict(what='lean of the uprights', logo=logo['slant'], new=new['slant'], diff=round(d, 1), n=1, ok=d <= tol_slant))

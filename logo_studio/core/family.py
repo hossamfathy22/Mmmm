@@ -70,3 +70,68 @@ def rank(logo_body, text, fonts, U):
         _, d, (sx, sy, tx, ty) = align(A, B)
         out.append(dict(font=name, distance=round(d/U, 3), aspect=round(float(sx/sy), 3), scale=round(float(s*sy), 5)))
     return sorted([o for o in out if 'distance' in o], key=lambda o: o['distance'])+[o for o in out if 'error' in o]
+
+
+# ---------------------------------------------------------------- the reference judged letter by letter
+def letter_fit(font_bytes, text, logo_body, U, baseline, stroke=None):
+    """how well the reference predicts each of the logo's letters it has not been shown: the logo's word set in the
+    reference and laid on the logo (scaled and moved as a whole), then for each letter in turn the logo's height map
+    (a height in the reference -> the logo's) learned from the other letters and applied to it; its distance is the
+    mean distance between its predicted centre-line and the logo's, both ways, in U. stroke: the logo's stroke width,
+    for the verdict (a letter within half a stroke of the logo is close)"""
+    from .curves import ref_letters, placement
+    LB = skeleton_points(logo_body, U)
+    s, widen = placement(font_bytes, text, logo_body, U, baseline)
+    L = ref_letters(font_bytes, text, U, baseline, s, widen, x_right=logo_body.bounds[2])
+    pts, lab = [], []
+    for i, l in enumerate(L):
+        for st in l['strokes']:
+            P = np.asarray(st['P'], float)[::2]; pts.append(P); lab += [i]*len(P)
+    if not pts or len(LB) < 10:
+        return None
+    A = np.vstack(pts); lab = np.array(lab)
+    M, _, _ = align(A, LB)
+    own = lab[cKDTree(M).query(LB)[1]]                                  # each logo point: the letter of its nearest reference point
+    def dist(P, i):
+        Q = LB[own == i]
+        if len(Q) < 5 or len(P) < 5:
+            return None
+        return float((cKDTree(Q).query(P)[0].mean()+cKDTree(P).query(Q)[0].mean())/2/U)
+    out = []
+    for i in sorted(set(lab)):
+        tr = lab != i; Mt = M[tr]; tgt = LB[cKDTree(LB).query(Mt)[1]]
+        h, ht = (baseline-Mt[:, 1])/U, (baseline-tgt[:, 1])/U
+        bins = np.linspace(h.min(), h.max(), 9); c, v = [], []
+        for a, b in zip(bins[:-1], bins[1:]):
+            k = (h >= a) & (h <= b)
+            if k.sum() >= 8:
+                c.append(float(np.median(h[k]))); v.append(float(np.median(ht[k])))
+        P = M[lab == i].copy()
+        if len(c) >= 2:
+            P[:, 1] = baseline-np.interp((baseline-P[:, 1])/U, c, v)*U
+        d = dist(P, i)
+        if d is None:
+            continue
+        out.append(dict(char=L[i]['char'], distance=round(d, 3), close=(d <= 0.5*stroke) if stroke else None))
+    ds = [o['distance'] for o in out]
+    return dict(letters=out, mean=round(float(np.mean(ds)), 3) if ds else None, stroke=stroke)
+
+def rank_letters(logo_body, text, fonts, U, baseline, stroke=None):
+    """fonts: {name: bytes}; each font judged letter by letter (letter_fit), nearest first; and for each letter the
+    font that predicts it best"""
+    res = []
+    for name, fb in fonts.items():
+        try:
+            f = letter_fit(fb, text, logo_body, U, baseline, stroke)
+        except Exception as e:
+            res.append(dict(font=name, error=str(e))); continue
+        if f:
+            res.append(dict(font=name, **f))
+    ok = sorted([r for r in res if r.get('mean') is not None], key=lambda r: r['mean'])
+    best = []
+    if ok:
+        for j, l in enumerate(ok[0]['letters']):
+            c = [(r['letters'][j]['distance'], r['font']) for r in ok if j < len(r['letters']) and r['letters'][j]['char'] == l['char']]
+            if c:
+                best.append(dict(char=l['char'], font=min(c)[1], distance=min(c)[0]))
+    return dict(fonts=ok+[r for r in res if r.get('mean') is None], best_per_letter=best)

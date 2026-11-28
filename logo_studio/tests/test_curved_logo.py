@@ -34,6 +34,12 @@ def run(verbose=True):
     dots = {'3': 'part_07', '2': 'part_06'}
     w = c.post(f'/api/projects/{pid}/word', json={'text': 'فاطمة', 'logo_text': 'يشم', 'dot_parts': dots}).json()
     say('new word', w['text'], w['style'], 'scale', w['scale'], 'widen', w['widen'])
+    say('letter by letter', w['letter_fit'])
+    assert [l['char'] for l in w['letter_fit']['letters']] == ['م', 'ش', 'ي']          # every letter of the logo hidden in turn and predicted
+    from shapely import wkt
+    from logo_studio.core.project import Project
+    g = wkt.loads(open(Project(pid).f('word.wkt')).read())
+    assert sum(q.area > 0.45*80.125**2 for q in getattr(g, 'geoms', [g])) == 2    # فا and طمة: the letters the reference joins, joined
     rc = c.post(f'/api/projects/{pid}/recheck', json={}).json()
     say('recheck off per round', [r['off'] for r in rc['rounds']])
     for r in rc['rounds'][-1]['rows']:
@@ -78,7 +84,13 @@ def run(verbose=True):
     assert all(kinds[r['piece']] == r['kind'] for r in w3['recipe'])        # every stroke from a piece of its colour
     rc = c.post(f'/api/projects/{pid}/recheck', json={}).json()
     say('drawing recheck off', [r['off'] for r in rc['rounds']])
-    assert rc['rounds'][0]['off'] > 0 and rc['rounds'][-1]['off'] == 0     # the drawing's lean and levels brought to the logo's
+    assert rc['rounds'][0]['off'] > 0 and rc['rounds'][-1]['off'] == 0     # the drawing's levels brought to the logo's
+    last = {r['what']: r for r in rc['rounds'][-1]['rows']}
+    assert last['lean kept as drawn']['ok'] and last['lean of the uprights'].get('info')   # the lean is the designer's: kept, not applied
+    assert any('(your guide)' in r['what'] for r in rc['rounds'][-1]['rows'])           # the designer's guide lines hold its levels together
+    svg = c.get(f'/api/projects/{pid}/file/word_final.svg').text
+    g = wkt.loads(open(Project(pid).f('word_final.wkt')).read())
+    assert svg.count('C')/(g.length/80.125) < 8                                      # about as few curves as the logo's own outline
     return pid
 
 def test_curved_logo():

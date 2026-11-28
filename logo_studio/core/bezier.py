@@ -104,3 +104,37 @@ def svg_d(subpaths, scale=1.0, fmt='%.3f'):
             continue
         out.append(' '.join(['M'+f(segs[0][0])]+['C%s %s %s' % (f(c[1]), f(c[2]), f(c[3])) for c in segs])+'Z')
     return ' '.join(out)
+
+def smooth_geom(geom, U, sigma=0.015, corner_deg=50.0, corner_span=0.05, step=0.25):
+    """a built outline made smooth where it is rough (the raster edges of pieces cut and moved, the seams where
+    strokes meet), its corners kept: each ring resampled, smoothed along itself (sigma U), except near a corner
+    (a turn of more than corner_deg over corner_span U), where the smoothing fades out"""
+    from scipy.ndimage import gaussian_filter1d
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+    sp = max(sigma*U/step, 1.0); kc = max(int(corner_span*U/step), 2)
+    def ring(coords):
+        P = np.asarray(coords)[:-1, :2]
+        if len(P) < 8:
+            return P
+        Q = resample_closed(P, step, 0)
+        if len(Q) < 4*kc:
+            return Q
+        a, b = np.roll(Q, kc, 0)-Q, np.roll(Q, -kc, 0)-Q
+        cosang = np.sum(a*b, 1)/np.maximum(np.linalg.norm(a, axis=1)*np.linalg.norm(b, axis=1), 1e-9)
+        turn = 180-np.degrees(np.arccos(np.clip(cosang, -1, 1)))
+        corner = turn > corner_deg
+        S = np.stack([gaussian_filter1d(Q[:, 0], sp, mode='wrap'), gaussian_filter1d(Q[:, 1], sp, mode='wrap')], 1)
+        if corner.any():
+            idx = np.where(corner)[0]; n = len(Q); i = np.arange(n)
+            d = np.min(np.minimum(np.abs(i[:, None]-idx[None]), n-np.abs(i[:, None]-idx[None])), 1)
+            w = 1-np.exp(-(d/(2*sp))**2)
+        else:
+            w = np.ones(len(Q))
+        return Q+w[:, None]*(S-Q)
+    out = []
+    for q in getattr(geom, 'geoms', [geom]):
+        if q.geom_type != 'Polygon' or q.is_empty:
+            continue
+        out.append(Polygon(ring(q.exterior.coords), [ring(h.coords) for h in q.interiors]).buffer(0))
+    return unary_union(out)

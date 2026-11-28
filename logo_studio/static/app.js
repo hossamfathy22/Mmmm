@@ -262,6 +262,10 @@ const STEPS = {
     const r = S.ref || {};
     $('#panel').innerHTML = `<h2>٧. الخط المرجعي</h2>
       <p>الخط المرجعي من عائلة الشعار نفسها (نسخ، رقعة…)، ويعطي <b>الشكل والحجم والمكان فقط</b>. اكتب كلمة فيها الحرف الجديد، واختر الحرف الجديد، واختر حرفاً موجوداً في الشعار نضبط عليه الحجم.</p>
+      <h3>اختيار الخط المرجعي: كل حرف على حدة</h3>
+      <p class="muted">ارفع عدة خطوط مرشّحة. تُكتب كلمة الشعار بكل خط، ثم يُخفى كل حرف من حروف الشعار ويُتوقَّع من الحروف الأخرى، ويُقاس بُعده عن حرف الشعار الحقيقي. الحرف القريب: بُعده أقل من نصف عرض ضربة الشعار. لكل حرف خطه الأفضل؛ وما لا يقرب في أي خط هو توقيع الشعار.</p>
+      <div class="row">نص كلمة الشعار: <input type="text" id="rkText" value="${((S.state.letters || {}).names || []).join('') || ((S.state.word || {}).logo_text || '')}" style="width:140px">
+        الخطوط: <input type="file" id="rkFonts" accept=".ttf,.otf" multiple> <button class="btn" id="bRank">قارن</button></div><div id="rkRes"></div>
       <div class="row">ملف الخط: <input type="file" id="font" accept=".ttf,.otf"> ${S.state.font ? '<span class="good">✓ محمّل</span>' : ''}</div>
       <div class="row">الكلمة: <input type="text" id="word" value="${r.text || ''}" style="width:200px"> <button class="btn" id="bShape">شكّل</button></div>
       <div id="glyphs"></div>
@@ -269,6 +273,18 @@ const STEPS = {
         الطرف الأيمن للحرف الجديد (x): <input type="number" step="0.1" id="inRX" value="${r.right_x || ''}"></div>
       <div id="edges"></div>`;
     $('#font').onchange = async ev => { const f = ev.target.files[0]; if (!f) return; const fd = new FormData(); fd.append('file', f); try { await api(`/api/projects/${S.id}/font`, { method: 'POST', body: fd }); S.state.font = f.name; hint('حُمّل الخط.'); } catch (e) { fail(e); } };
+    $('#bRank').onclick = async () => { try {
+      const fs = $('#rkFonts').files; if (!fs.length) { hint('اختر خطاً أو أكثر'); return; }
+      const fd = new FormData(); fd.append('logo_text', $('#rkText').value); for (const f of fs) fd.append('files', f);
+      hint('يقارن الخطوط حرفاً حرفاً…'); const r = await api(`/api/projects/${S.id}/rank_fonts`, { method: 'POST', body: fd }); hint('');
+      const ok = r.fonts.filter(f => f.mean != null); if (!ok.length) { $('#rkRes').innerHTML = '<p class="bad">لم يُقرأ أي خط.</p>'; return; }
+      const chars = ok[0].letters.map(l => l.char), best = r.best_per_letter.map(b => b.font);
+      let h = `<table><tr><th>الخط</th>${chars.map(c => `<th>${c}</th>`).join('')}<th>المتوسط</th></tr>`;
+      for (const f of ok) h += `<tr><td style="direction:ltr">${f.font}</td>${f.letters.map((l, j) => `<td class="num ${l.close ? 'good' : 'bad'}" style="${best[j] === f.font ? 'font-weight:bold;text-decoration:underline' : ''}">${(+l.distance).toFixed(3)}</td>`).join('')}<td class="num">${(+f.mean).toFixed(3)}</td></tr>`;
+      h += `</table><p class="muted">البُعد بوحدة الشعار (عرض ضربته ${(+ok[0].stroke).toFixed(3)}). الأخضر قريب، والمسطّر أفضل خط لذلك الحرف.</p>`;
+      const sig = r.best_per_letter.filter(b => !(b.distance <= 0.5 * ok[0].stroke)).map(b => b.char);
+      if (sig.length) h += `<p><b>لا يقرب أي خط من:</b> ${sig.join('، ')} — هذه حروف توقيع الشعار.</p>`;
+      $('#rkRes').innerHTML = h; } catch (e) { fail(e); } };
     $('#bShape').onclick = async () => { try { S.glyphs = await post(`/api/projects/${S.id}/shape`, { text: $('#word').value }); renderGlyphs(); } catch (e) { fail(e); } };
     tool('اقرأ ارتفاعاً من الشعار', 'height', 'انقر على قمة الحرف المطابق في الشعار.');
     tool('حدّد الطرف الأيمن', 'rightx', 'انقر حيث يجب أن يقع الطرف الأيمن للحرف الجديد.');
@@ -309,7 +325,8 @@ const STEPS = {
       <h2>قياس الكلمة الجديدة وتطبيق القياسات مرة أخرى</h2>
       <p>تُقاس الكلمة الجديدة بالقياسات الكاملة نفسها التي قيس بها الشعار، ويُقارن كل رقم برقم الشعار. ما يخالف يُعاد إلى رقم الشعار (اتجاه، عرض، زاوية، مستوى ارتفاع، فراغ داخلي، فراغ النقاط)، ثم تُقاس مرة أخرى حتى لا يبقى ما يخالف.
         وفي الشعار المنحني: السُّمك في كل اتجاه، وزاوية القلم، والانتفاخ على طول الضربة، وكل قمة وقاع على أقرب مستوى في الشعار، وميل القوائم، وفراغ النقاط.</p>
-      <div class="row"><button class="btn" id="bRecheck">قِس وطبّق</button></div><div id="rcRes"></div>`);
+      <div class="row"><button class="btn" id="bRecheck">قِس وطبّق</button>
+        ${(S.state.full || {}).style === 'curved' ? '<label><input type="checkbox" id="rcLean"> طبّق ميل قوائم الشعار أيضاً <span class="muted">(يُعرض دائماً؛ يُطبَّق فقط إن اخترته، لأنه وسيط لضربات قد تميل في اتجاهين)</span></label>' : ''}</div><div id="rcRes"></div>`);
     const KIND = { stem: 'قائم', loop: 'عُروة', tooth: 'سن', tail: 'ذيل', arch: 'قوس', join: 'وصلة' };
     const showPieces = () => { const w = S.state.word; if (!w || w.style !== 'pieces') return '';
       const opts = cur => ['<option value="">قلم الشعار</option>', `<option value="skip" ${cur === 'skip' ? 'selected' : ''}>احذفها</option>`]
@@ -327,11 +344,14 @@ const STEPS = {
       const dp = {}; if ($('#nwDot2').value) dp['2'] = $('#nwDot2').value; if ($('#nwDot3').value) dp['3'] = $('#nwDot3').value;
       S.state.word = await post(`/api/projects/${S.id}/compose`, { text: $('#nwText').value, logo_text: $('#nwLogoText').value || null, dot_parts: dp, choice, pressure: $('#nwPress').checked, source: source || 'font' });
       hint(''); S.state.word_check = null; $('#rcRes').innerHTML = ''; showWord(); } catch (e) { fail(e); } };
+    const fitH = lf => !lf ? '' : `<p>اختبار المرجع حرفاً حرفاً (كل حرف من حروف الشعار أُخفي ثم توقَّعه المرجع): ${lf.letters.map(l => `<span class="${l.close ? 'good' : 'bad'}">${l.char} ${(+l.distance).toFixed(3)}</span>`).join(' · ')}
+      <span class="muted">(البُعد بوحدة الشعار؛ القريب أقل من نصف عرض ضربة: ${(0.5 * lf.stroke).toFixed(3)})</span>
+      ${lf.letters.some(l => !l.close) ? `<br><b class="bad">المرجع لا يقرب من: ${lf.letters.filter(l => !l.close).map(l => l.char).join('، ')}</b> — الحروف الجديدة التي تشبهها ستحتاج نظرك.` : ''}</p>`;
     const showWord = () => { if (!S.state.word) return; const gt = S.state.word.gate;
-      const gateH = gt == null ? '' : `<p>الاختبار قبل الكلمة: كلمة الشعار نفسها مرسومة من المرجع نفسه بأرقام الشعار تطابق الشعار بنسبة <b class="${gt >= .6 ? 'good' : 'bad'}">${Math.round(100 * gt)}%</b>.
-        ${gt < .6 ? (S.state.word.style === 'pieces' ? '<b class="bad">القطع والسُّمك من الشعار، لكن مواضعها من المرجع، والمرجع ليس فيه بنية الشعار: راجع الوصفة وشكل الحروف بعينك.</b>'
-          : '<b class="bad">المرجع ليس فيه بنية الشعار: الكلمة الجديدة لن تشبه الشعار. اختر مرجعاً أقرب، أو ابنِ الحروف من قطع الشعار نفسه.</b>') : ''}</p>`;
-      $('#nwRes').innerHTML = gateH + `<p><img src="/api/projects/${S.id}/file/word.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
+      // the whole word's ink overlap is kept for information: it is harsh on thin strokes (half a stroke off halves it),
+      // the letter-by-letter test above is the verdict
+      const gateH = gt == null ? '' : `<p class="muted">تطابق حبر كلمة الشعار كلها حين تُرسم بالمرجع: ${Math.round(100 * gt)}% (للعلم: هذا المقياس يقسو على الضربات الرفيعة، فانحراف نصف ضربة يُنقصه كثيراً؛ الحكم بالاختبار حرفاً حرفاً).</p>`;
+      $('#nwRes').innerHTML = fitH(S.state.word.letter_fit) + gateH + `<p><img src="/api/projects/${S.id}/file/word.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
       ${S.state.word.widen == null ? '' : `<p class="muted">نسبة العرض من الشعار: ${S.state.word.widen}. ما ليس له عائلة في الشعار: ${Object.values(S.state.word.odd || {}).reduce((a, b) => a + b, 0)}.</p>`}` + showPieces();
       const rb = $('#bRecompose'); if (rb) rb.onclick = () => { const ch = {}; document.querySelectorAll('[data-rc]').forEach(x => { const r = S.state.word.recipe.find(y => y.ref === x.dataset.rc);
         if (x.value !== (r.proposed || '')) ch[x.dataset.rc] = x.value; }); compose(ch, S.state.word.source); }; };
@@ -339,14 +359,14 @@ const STEPS = {
       .replace('dot gap above', 'فراغ النقاط فوق').replace('dot gap below', 'فراغ النقاط تحت').replace('corner outer', 'زاوية خارجية').replace('corner inner', 'زاوية داخلية').replace(': turn', ': انعطاف').replace(': radius', ': نصف قطر')
       .replace(' (same place in the logo)', ' (مكانها نفسه في الشعار)').replace(/thickness at (\d+)-(\d+) deg/, 'السُّمك في الاتجاه $1–$2°').replace('pen angle', 'زاوية القلم').replace('median thickness', 'السُّمك الوسيط')
       .replace("contrast (pressure: the designer's)", 'التباين (ضغط الضربات: قرار المصمم، للعلم)')
-      .replace('swelling along the stroke (ends / middle)', 'الانتفاخ على طول الضربة (الطرفان / الوسط)').replace('top level (none in the logo near it)', 'قمة (لا مستوى قريباً في الشعار، للعلم)')
+      .replace('swelling along the stroke (ends / middle)', 'الانتفاخ على طول الضربة (الطرفان / الوسط)').replace('top level (your guide)', 'قمة: خطك الإرشادي').replace('bottom level (your guide)', 'قاع: خطك الإرشادي').replace('top level (none in the logo near it)', 'قمة (لا مستوى قريباً في الشعار، للعلم)')
       .replace('bottom level (none in the logo near it)', 'قاع (لا مستوى قريباً في الشعار، للعلم)').replace('top level', 'قمة: مستوى الشعار الأقرب').replace('bottom level', 'قاع: مستوى الشعار الأقرب')
-      .replace('lean of the uprights', 'ميل القوائم (درجة)').replace('join detail (under a counter)', 'تفصيل الاتصال (تحت فراغ داخلي)').replace('join detail (between letters)', 'تفصيل الاتصال (بين حرفين)');
+      .replace('lean kept as drawn', 'ميل القوائم كما رُسم (يُحفظ)').replace('lean of the uprights', 'ميل قوائم الشعار (درجة)').replace('join detail (under a counter)', 'تفصيل الاتصال (تحت فراغ داخلي)').replace('join detail (between letters)', 'تفصيل الاتصال (بين حرفين)');
     const showCheck = () => { const r = S.state.word_check; if (!r) return;
       const first = r.rounds[0], last = r.rounds[r.rounds.length - 1];
       let h = `<p>قبل: <b class="${first.off ? 'bad' : 'good'}">${first.off}</b> مخالفة من ${first.rows.length}. بعد التطبيق: <b class="${last.off ? 'bad' : 'good'}">${last.off}</b> مخالفة (${r.rounds.length - 1} جولة).</p>
         <table><tr><th>القياس</th><th>الشعار</th><th>الكلمة قبل</th><th></th></tr>`;
-      for (const x of first.rows) h += `<tr><td>${WHAT(x.what)}</td><td class="num">${x.logo == null ? '—' : (+x.logo).toFixed(3)}</td><td class="num">${x.new == null ? '—' : (+x.new).toFixed(3)}</td><td class="${x.ok ? 'good' : 'bad'}">${x.ok ? '✓' : 'يخالف'}</td></tr>`;
+      for (const x of first.rows) h += `<tr><td>${WHAT(x.what)}</td><td class="num">${x.logo == null ? '—' : (+x.logo).toFixed(3)}</td><td class="num">${x.new == null ? '—' : (+x.new).toFixed(3)}</td><td class="${x.info ? 'muted' : (x.ok ? 'good' : 'bad')}">${x.info ? 'للعلم' : (x.ok ? '✓' : 'يخالف')}</td></tr>`;
       h += `</table><h3>الكلمة بعد تطبيق القياسات</h3><p><img src="/api/projects/${S.id}/file/word_final.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
         <h3>صفحة القياسات: قبل / بعد</h3><p><img src="/api/projects/${S.id}/file/word_measures_before.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
         <p><img src="/api/projects/${S.id}/file/word_measures_after.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
@@ -363,7 +383,7 @@ const STEPS = {
         $('#drawInfo').innerHTML = `<p class="muted">الرسم: ${S.state.drawing.strokes} ضربات، وُضع ${S.state.drawing.placed_by === 'picture' ? 'على الشعار بدقة عبر صورة القطع' : 'بمقياس سُمك الشعار (لا صورة قطع في الملف)'}.</p>`; }
       else if (!S.state.drawing) { hint('اختر ملف رسمك أولاً'); return; }
       compose({}, 'drawing'); } catch (e) { fail(e); } };
-    $('#bRecheck').onclick = async () => { try { hint('يقيس ويطبّق…'); S.state.word_check = await post(`/api/projects/${S.id}/recheck`, { rounds: 3 }); hint(''); showCheck(); } catch (e) { fail(e); } };
+    $('#bRecheck').onclick = async () => { try { hint('يقيس ويطبّق…'); S.state.word_check = await post(`/api/projects/${S.id}/recheck`, { rounds: 3, apply_lean: !!($('#rcLean') && $('#rcLean').checked) }); hint(''); showCheck(); } catch (e) { fail(e); } };
     showWord(); showCheck();
     if (!S.parts) api(`/api/projects/${S.id}/parts`).then(p => { S.parts = p; setStep(8); });
   },
@@ -467,7 +487,7 @@ function renderFull() {
     : `<p><b>هذا شعار هندسي</b> (المحيط المستقيم ${Math.round(100 * (r.outline || {}).straight_share)}%): قياسات المحيط أولاً.</p>`;
   // (the old straight-run table and the end-cut table were left out: on Makita they read 81-degree strokes and bars
   // as bends, and their end cuts scatter by 50 degrees; the outline and the centre-line paths above replace them)
-  let h = style + (r.style === 'curved' ? renderCurves(r) + renderOutline(r) : renderOutline(r) + renderCurves(r))
+  let h = style + (r.style === 'curved' ? renderCurves(r) + `<details class="unused"><summary><b>قياس المحيط (حواف مستقيمة وزوايا): غير مستعمل لهذا الشعار</b> — الشعار منحنٍ، ورسمه من الحواف يعطي ${r.redraw ? Math.round(100 * r.redraw[0].iou) + '%' : '—'} فقط. افتح للعلم.</summary>` + renderOutline(r) + '</details>' : renderOutline(r) + renderCurves(r))
     + `<h3>مستويات الارتفاع فوق خط القاعدة (وحدة)</h3><p class="num">${r.levels.map(l => (+l.height).toFixed(3)).join(' ، ')}</p>
     <p class="muted">خط القاعدة لهذه الأجزاء: y = ${(+(r.baseline ?? S.state.baseline)).toFixed(2)}</p>
     <h3>الصفحة الكاملة</h3><p><a href="/api/projects/${S.id}/full_measures.png?${Date.now()}" target="_blank"><img src="/api/projects/${S.id}/full_measures.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></a></p>

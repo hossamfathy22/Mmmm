@@ -134,6 +134,14 @@ async def drawing(pid: str, file: UploadFile = File(...)):
     except ValueError as e:
         raise HTTPException(400, str(e))
 
+@app.post('/api/projects/{pid}/rank_fonts')
+async def rank_fonts(pid: str, logo_text: str = Form(...), files: list[UploadFile] = File(...)):
+    p = P(pid)
+    try:
+        return J(p.rank_fonts({f.filename: await f.read() for f in files}, logo_text))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
 @app.post('/api/projects/{pid}/compose')
 def compose(pid: str, body: dict):
     p = P(pid)
@@ -148,7 +156,7 @@ def recheck(pid: str, body: dict):
     p = P(pid)
     if not p.state.get('word'):
         raise HTTPException(400, 'ارسم الكلمة الجديدة أولاً')
-    return J(p.recheck(int(body.get('rounds', 3))))
+    return J(p.recheck(int(body.get('rounds', 3)), apply_lean=bool(body.get('apply_lean'))))
 
 @app.get('/api/projects/{pid}/file/{name}')
 def project_file(pid: str, name: str):

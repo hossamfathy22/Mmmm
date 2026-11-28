@@ -14,6 +14,8 @@ from . import translate as TRL
 from . import recheck as RCK
 from . import curves as CRV
 from . import pieces as PC
+from . import family as FAM
+from .bezier import smooth_geom
 from . import drawing as DRW
 
 ROOT = os.environ.get('LOGO_STUDIO_PROJECTS', os.path.join(os.path.dirname(os.path.dirname(__file__)), 'projects'))
@@ -179,7 +181,7 @@ class Project:
         body = {k: v for k, v in polys.items() if v.area > 0.25*self.state['U']**2} or polys
         r['curves'] = CRV.measure(body, self.state['U'])
         r['curves_check'] = CRV.check(body, r['curves'], self.state['U'])
-        cv2.imwrite(self.f('curves_check.png'), CRV.check_sheet(body, r['curves'], self.state['U']))
+        cv2.imwrite(self.f('curves_check.png'), CRV.check_sheet(body, r['curves'], self.state['U'], left_out={k: v for k, v in polys.items() if k not in body}))
         r['style'] = 'geometric' if r['outline']['straight_share'] >= 0.6 else 'curved'
         r['parts'] = names
         self.state['full'] = r; self.save()
@@ -244,6 +246,7 @@ class Project:
         open(self.f('word.wkt'), 'w').write(r['geom'].wkt)
         self._word_files(r['geom'], 'word')
         self.state['word'] = dict(text=text, minor=minor, widen=round(r['widen'], 3), gap_above=ga, gap_below=gb, path=geom_path(r['geom']), gate=gate,
+                                  letter_fit=self.letter_fit(font, logo_text, unary_union(list(body.values()))),
                                   odd={k: len(v) for k, v in r['odd'].items()}); self.save()
         return self.state['word']
 
@@ -262,12 +265,43 @@ class Project:
         gate = CRV.gate(font, logo_text, body, full['curves'], U, base, s, widen)     # the logo's own word, rebuilt the same way
         dots = {int(n): self.polys[k] for n, k in (dot_parts or {}).items() if k in self.polys}
         g, _ = CRV.draw_word(font, text, full['curves'], U, base, s, widen, x_right=body.bounds[2], dot_parts=dots)
+        g = smooth_geom(g, U)
         open(self.f('word.wkt'), 'w').write(g.wkt); self._word_files(g, 'word')
         self.state['word'] = dict(text=text, style='curved', logo_text=logo_text, dot_parts=dot_parts, scale=round(s, 5), widen=round(widen, 3),
+                                  letter_fit=self.letter_fit(font, logo_text, body),
                                   gate=gate, path=geom_path(g), odd={}); self.save()
         return self.state['word']
 
     # ---------- a curved logo's new word built from the logo's own pieces (its strokes cut where they meet the bar)
+    def letter_body(self):
+        """the logo's letters without their dots and marks (parts smaller than 15% of the biggest)"""
+        names = (self.state.get('full') or {}).get('parts') or [q['name'] for q in self.state['parts']]
+        ps = [self.polys[k] for k in names]
+        big = max(q.area for q in ps)
+        return unary_union([q for q in ps if q.area >= 0.15*big])
+
+    def letter_fit(self, font_bytes, logo_text, body=None):
+        """the reference judged letter by letter on the logo (each letter hidden in turn and predicted)"""
+        if not logo_text:
+            return None
+        full = self.state.get('full') or {}
+        stroke = ((full.get('curves') or {}).get('width') or {}).get('median')
+        base = self.baseline_for(full.get('parts') or [])
+        try:
+            return FAM.letter_fit(font_bytes, logo_text, body if body is not None else self.letter_body(), self.state['U'], base, stroke)
+        except Exception:
+            return None
+
+    def rank_fonts(self, fonts, logo_text):
+        """several reference fonts judged letter by letter on the logo; the best font for each letter"""
+        if not (self.state.get('full') or {}).get('curves'):
+            raise ValueError('قِس الشعار أولاً (الخطوة ٥)')
+        if not logo_text:
+            raise ValueError('اكتب نص كلمة الشعار نفسها')
+        full = self.state['full']
+        stroke = full['curves']['width']['median']
+        return FAM.rank_letters(self.letter_body(), logo_text, fonts, self.state['U'], self.baseline_for(full.get('parts') or []), stroke)
+
     def _pieces_setup(self, dot_parts=None):
         full = self.state['full']; U = self.state['U']; base = self.baseline_for(full['parts'])
         lm = self.state.get('letters') or {}
@@ -325,7 +359,7 @@ class Project:
             strokes, guides, images = DRW.read(open(self.f('drawing.svg')).read())
             sl, T, how = DRW.place_on_logo(strokes, images, PC.sheet_box(polys), 5, U, m['width']['median'], base)
             rp, groups = PC.drawing_pieces(sl, U, base, text)
-            out.update(rp=rp, placed_by=how, dots=lambda rp_: PC.drawing_dots(rp_, groups, dps, body, U), gate=None, scale=None, widen=None, logo_text=None)
+            out.update(rp=rp, placed_by=how, strokes_on_logo=sl, dots=lambda rp_: PC.drawing_dots(rp_, groups, dps, body, U), gate=None, scale=None, widen=None, logo_text=None)
         else:
             lm = self.state.get('letters') or {}
             logo_text = logo_text or ''.join(n for n in (lm.get('names') or []) if n)
@@ -341,7 +375,8 @@ class Project:
             from shapely import affinity
             gate = max(affinity.translate(gy, dx, 0).intersection(body).area/max(affinity.translate(gy, dx, 0).union(body).area, 1e-9)
                        for dx in np.arange(-0.6*U, 0.6*U, 2.0))
-            out.update(rp=rp, placed_by=None, dots=lambda rp_: CRV.place_dots(L, dps), gate=round(float(gate), 3), scale=round(s, 5), widen=round(widen, 3), logo_text=logo_text)
+            out.update(rp=rp, placed_by=None, dots=lambda rp_: CRV.place_dots(L, dps), gate=round(float(gate), 3), scale=round(s, 5), widen=round(widen, 3), logo_text=logo_text,
+                       letter_fit=self.letter_fit(font, logo_text, body))
         return out
 
     def _pieces_build(self, B, choice=None, pressure=False):
@@ -354,8 +389,10 @@ class Project:
                 ch[k] = v or None
         g, placed = PC.compose(B['rp'], B['lib'], B['m'], B['U'], ch, pressure=pressure, gain=gain)
         g = unary_union([g]+B['dots'](B['rp'])).buffer(0)
-        # specks left where pieces meet are not ink
+        # specks left where pieces meet are not ink; the rough edges of pieces cut, moved and joined made smooth (the
+        # logo's own edges, not the raster's), its corners kept
         g = unary_union([q for q in getattr(g, 'geoms', [g]) if q.area >= 0.004*B['U']**2]).buffer(0)
+        g = smooth_geom(g, B['U'])
         return g, placed, proposal
 
     def compose_word(self, text, logo_text=None, dot_parts=None, choice=None, pressure=False, source='font'):
@@ -374,14 +411,14 @@ class Project:
                        piece=pl['piece'], piece_kind=kinds.get(pl['piece']), **{k: v for k, v in pl.items() if k not in ('ref', 'piece')})
                   for r, pl in zip(rp, placed)]
         self.state['word'] = dict(text=text, style='pieces', source=source, placed_by=B['placed_by'], logo_text=B['logo_text'], dot_parts=dot_parts,
-                                  scale=B['scale'], widen=B['widen'], gate=B['gate'], recipe=recipe,
+                                  scale=B['scale'], widen=B['widen'], gate=B['gate'], letter_fit=B.get('letter_fit'), recipe=recipe,
                                   pieces=[{k: v for k, v in q.items() if k not in ('P', 'W', 'ink')} for q in lib],
                                   choice=choice or {}, pressure=bool(pressure), path=geom_path(g), odd={})
         self.state['word_check'] = None
         self.save()
         return self.state['word']
 
-    def _recheck_pieces(self, rounds=6):
+    def _recheck_pieces(self, rounds=6, apply_lean=False):
         """the whole measurement of the word from the logo's pieces against the logo's: thickness by direction, pen,
         median, swelling along the strokes, every top and bottom against the logo's nearest level, the lean of the
         uprights, the dots' gap. What is off is applied to the word's paths (tops and bottoms moved to the logo's
@@ -390,17 +427,34 @@ class Project:
         w = self.state['word']
         B = self._pieces_parts(w['text'], w.get('source', 'font'), w.get('logo_text'), w.get('dot_parts'))
         U, base, m = B['U'], B['base'], B['m']
-        logo_full = CRV.full(CRV.measure(B['polys'], U), U, base, m['table'])
+        logo_full = CRV.full(CRV.measure(B['polys'], U), U, base, m['table'], geom=B['body'])
         logo_full = dict(m, extremes=logo_full['extremes'], slant=logo_full['slant'])
+        # the designer's guide lines: the points of the drawing that sit on one line stay together, at the logo's level
+        # nearest to that line (the lines are the designer's reading of the logo's levels)
+        level_fn = None
+        guides = (self.state.get('drawing') or {}).get('guides') if w.get('source') == 'drawing' else None
+        if guides and B.get('strokes_on_logo'):
+            level_fn = PC.guide_levels(PC.drawing_extremes(B['strokes_on_logo'], U, base), guides, logo_full['extremes'], U)
         dps = [self.polys[k] for k in (w.get('dot_parts') or {}).values() if k in self.polys]
         gap_a, gap_b = PC.logo_dot_gaps({i: d for i, d in enumerate(dps)}, B['body'], U)
         gap_a, gap_b = (gap_a if gap_a is not None else gap_b), (gap_b if gap_b is not None else gap_a)
 
+        keep_lean = [None]
+
         def measure(g):
             body, dots = RCK.split_dots(g, U)
             parts = {'w%d' % i: q for i, q in enumerate(getattr(body, 'geoms', [body]))}
-            nm = CRV.full(CRV.measure(parts, U), U, base, m['table'])
-            rows = CRV.full_compare(logo_full, nm, px=1.0/U)
+            nm = CRV.full(CRV.measure(parts, U), U, base, m['table'], geom=body)
+            rows = CRV.full_compare(logo_full, nm, px=1.0/U, level_fn=level_fn)
+            for r in rows:
+                if r['what'] == 'lean of the uprights' and not apply_lean:
+                    # the logo's lean is a median over strokes that may lean both ways: shown, applied only if asked;
+                    # the word keeps the lean it was drawn with (the other changes must not move it)
+                    r['info'] = True; r['ok'] = True
+                    if keep_lean[0] is None:
+                        keep_lean[0] = r['new']
+                    d = abs(r['new']-keep_lean[0])
+                    rows.append(dict(what='lean kept as drawn', logo=keep_lean[0], new=r['new'], diff=round(d, 1), n=1, ok=d <= 1.5))
             for d in RCK.dot_gaps(body, dots, U):
                 want = (gap_a if d['where'] == 'above' else gap_b)
                 if want is not None:
@@ -426,7 +480,7 @@ class Project:
                 break
             # 1. the lean, on its own (it moves every top sideways): the logo's lean found step by step, since the
             #    measured lean does not follow the shear in proportion
-            sl = next((r for r in rows if r['what'] == 'lean of the uprights' and not r['ok']), None)
+            sl = next((r for r in rows if r['what'] in ('lean of the uprights', 'lean kept as drawn') and not r['ok']), None)
             if sl:
                 want = sl['logo']; base_rp = rp0
                 def lean_of(k):
@@ -451,7 +505,7 @@ class Project:
                 rp0 = PC.lean_paths(base_rp, k, base); B['rp'] = rp0
                 g, m_ = build_measure(); body, dots, parts, nm, rows = m_
             # 2. the tops and bottoms to the logo's levels (from the word as it is now)
-            moves = [(r['at'][0], r['at'][1], (r['new']-r['logo'])*U, r['what'].split()[0]) for r in rows if r['what'] in ('top level', 'bottom level') and not r['ok']]
+            moves = [(r['at'][0], r['at'][1], (r['new']-r['logo'])*U, r['what'].split()[0]) for r in rows if r['what'].split(' (')[0] in ('top level', 'bottom level') and not r['ok']]
             rp0 = PC.move_paths(rp0, moves, U); B['rp'] = rp0
             # 3. thickness: each direction brought towards the logo's (the logo's table over the word's, half a step
             #    at a time, carried from round to round: the measure answers unevenly)
@@ -481,14 +535,16 @@ class Project:
         b = g.bounds; pad = 0.2*self.state['U']
         cv2.imwrite(self.f(name+'.png'), render_png([(g, (25, 25, 25))], (b[0]-pad, b[1]-pad, b[2]+pad, b[3]+pad), scale=4))
         from shapely import affinity
-        open(self.f(name+'.svg'), 'w').write(polygon_svg(affinity.translate(g, -b[0]+5, -b[1]+5), (b[2]-b[0]+10, b[3]-b[1]+10), title=name))
+        # fitted within 0.004 U (under a pixel at the logo's size): as few curves as the logo's own outline has
+        open(self.f(name+'.svg'), 'w').write(polygon_svg(affinity.translate(g, -b[0]+5, -b[1]+5), (b[2]-b[0]+10, b[3]-b[1]+10), title=name,
+                                                         tol_px=0.004*self.state['U']))
 
     # ---------- the new stage: the new word measured again, compared with the logo, the logo's numbers applied again
-    def recheck(self, rounds=3):
+    def recheck(self, rounds=3, apply_lean=False):
         from shapely import wkt
         from .fullmeasure import sheet as fsheet
         if (self.state.get('word') or {}).get('style') == 'pieces':
-            return self._recheck_pieces(max(rounds, 6))
+            return self._recheck_pieces(max(rounds, 6), apply_lean=apply_lean)
         if (self.state.get('word') or {}).get('style') == 'curved':
             return self._recheck_curved()
         U, base = self.state['U'], self.baseline_for((self.state.get('full') or {}).get('parts') or [])
@@ -527,12 +583,16 @@ class Project:
         parts2 = {'w%d' % i: q for i, q in enumerate(getattr(body2, 'geoms', [body2]))}
         m1 = CRV.measure(parts2, U); rows1 = CRV.compare(logo_m, m1, px=1.0/U)
         g2 = unary_union([body2]+dots).buffer(0)
+        # drawing again with the rules can be worse than the word was: then the word stays as it was
+        if sum(not r['ok'] for r in rows1) > sum(not r['ok'] for r in rows0):
+            body2, parts2, m1, rows1, g2 = body, parts, m0, rows0, g
         open(self.f('word_final.wkt'), 'w').write(g2.wkt); self._word_files(g2, 'word_final')
         cv2.imwrite(self.f('word_recheck_table.png'), RCK.table_image(rows0, rows1, 'new word', 'after applying'))
         cv2.imwrite(self.f('word_measures_before.png'), CRV.check_sheet(parts, m0, U)[:0] if False else self._curve_sheet(parts, m0))
         cv2.imwrite(self.f('word_measures_after.png'), self._curve_sheet(parts2, m1))
         clean = lambda rows: [{k: v for k, v in r.items() if k != 'at'} for r in rows]
-        out = dict(rounds=[dict(off=sum(not r['ok'] for r in rows0), rows=clean(rows0)), dict(off=sum(not r['ok'] for r in rows1), rows=clean(rows1))],
+        rounds = [rows0] if rows1 is rows0 else [rows0, rows1]
+        out = dict(rounds=[dict(off=sum(not r['ok'] for r in rr), rows=clean(rr)) for rr in rounds],
                    path=geom_path(g2), moved_iou=round(g2.intersection(g).area/max(g2.union(g).area, 1e-9), 4), style='curved')
         self.state['word_check'] = out; self.save()
         return out

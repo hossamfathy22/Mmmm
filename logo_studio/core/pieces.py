@@ -14,6 +14,7 @@ from shapely.ops import unary_union
 import cv2
 from .geom import centrelines
 from . import curves as CV
+from .curves import level_of
 
 # the colours of the kinds in the pieces picture (BGR), also the colours a designer draws a new word with
 COL = dict(stem=(60, 140, 230), loop=(80, 190, 90), tooth=(230, 160, 40), tail=(200, 80, 200), arch=(80, 200, 220), join=(150, 150, 150))
@@ -177,17 +178,18 @@ def ref_pieces(letters, U, baseline):
                                 height=round(float((baseline-Q[:, 1].min())/U), 3)))
     # letters that the reference joins (their bodies touch): the nearest free ends of the two tied by a join, drawn
     # with the logo's thickness (each letter's centre-line stops short of the edge where its glyph meets the next)
-    for li in range(len(letters)-1):
-        A, B = letters[li]['body'], letters[li+1]['body']
-        if A is None or B is None or A.distance(B) > 0.05*U:
+    withb = [k for k in range(len(letters)) if letters[k]['body'] is not None]     # dots-only glyphs are not letters
+    for li, lj in zip(withb[:-1], withb[1:]):
+        A, B = letters[li]['body'], letters[lj]['body']
+        if A.distance(B) > 0.05*U:
             continue
         best = None
         for ra in [r for r in out if r['letter'] == li]:
             for ea in (0, 1):
-                for rb in [r for r in out if r['letter'] == li+1]:
+                for rb in [r for r in out if r['letter'] == lj]:
                     for eb in (0, 1):
-                        if ra['kind'] == 'join' and rb['kind'] == 'join':
-                            continue
+                        if len(ra['char']) > 1 or len(rb['char']) > 1:
+                            continue                                              # a bridge already made is not tied again
                         d = np.linalg.norm(ra['P'][-1 if ea else 0]-rb['P'][-1 if eb else 0])
                         # a free end is where a letter is left open for the next; an end at the letter's own junction
                         # (ط's foot) serves when there is none
@@ -467,3 +469,35 @@ def drawing_dots(rp, groups, dot_parts, logo_body, U):
         b = src.bounds
         out.append(affinity.translate(src, cx-(b[0]+b[2])/2, top-gap-b[3]))
     return out
+
+
+def drawing_extremes(strokes, U, baseline):
+    """the tops and bottoms of the designer's own strokes (each drawn as wide as it was drawn)"""
+    m = dict(strokes=[])
+    for st in strokes:
+        P = np.asarray(st['P'], float); n = len(P)
+        D = [CV._dir(P, j) for j in range(n)]
+        m['strokes'].append(dict(P=P.tolist(), W=[st.get('width_U', 0.18)]*n, D=D, ends=['end', 'end']))
+    ext = CV.extremes(m, dict(width=[0.18]*12), U, baseline)
+    ink = unary_union([LineString(np.asarray(st['P'])).buffer(st.get('width_U', 0.18)*U/2) for st in strokes])
+    return CV.ink_extremes(ext, ink, U, baseline)
+
+def guide_levels(draw_ext, guides, logo_ext, U, on=0.09, near=0.35, capture=0.15):
+    """a level function for the new word: a top or bottom whose stroke in the designer's drawing sat on one of the
+    designer's guide lines goes, with every other point on that line, to the logo's level nearest to the line"""
+    on_line = []
+    for d in draw_ext:
+        g = min(guides, key=lambda g: abs(g-d['h'])) if guides else None
+        if g is not None and abs(g-d['h']) <= on:
+            on_line.append((d, g))
+    # "on the line": within half a drawn stroke of it (a round end crosses the line it was drawn to)
+    def fn(e):
+        c = [(np.hypot(d['x']-e['x'], d['y']-e['y']), g) for d, g in on_line
+             if d['kind'] == e['kind'] and abs(d['h']-e['h']) <= capture]
+        c = [t for t in c if t[0] <= near*U]
+        if not c:
+            return None
+        g = min(c)[1]
+        v = level_of(g, e['kind'], logo_ext, capture)
+        return (v, ' (your guide)') if v is not None else None              # no level of that kind in the logo there
+    return fn
