@@ -104,6 +104,28 @@ def letters(pid: str, body: dict):
 def letters_png(pid: str):
     return FileResponse(P(pid).f('letters.png'), media_type='image/png', filename='letters.png')
 
+@app.post('/api/projects/{pid}/word')
+def new_word(pid: str, body: dict):
+    p = P(pid)
+    try:
+        return J(p.new_word(body['text'], body.get('minor')))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+@app.post('/api/projects/{pid}/recheck')
+def recheck(pid: str, body: dict):
+    p = P(pid)
+    if not p.state.get('word'):
+        raise HTTPException(400, 'make the new word first')
+    return J(p.recheck(int(body.get('rounds', 3))))
+
+@app.get('/api/projects/{pid}/file/{name}')
+def project_file(pid: str, name: str):
+    allowed = {'word.png', 'word.svg', 'word_final.png', 'word_final.svg', 'word_measures_before.png', 'word_measures_after.png', 'word_recheck_table.png'}
+    if name not in allowed:
+        raise HTTPException(404, 'no such file')
+    return FileResponse(P(pid).f(name), filename=name)
+
 @app.get('/api/projects/{pid}/redraw_check.png')
 def redraw_png(pid: str):
     return FileResponse(P(pid).f('redraw_check.png'), media_type='image/png', filename='redraw_check.png')

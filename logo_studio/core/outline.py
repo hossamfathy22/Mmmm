@@ -228,9 +228,22 @@ def _snap_radius(c, fams, turn_tol=12.0):
     g = min(gs, key=lambda g: abs(g['turn']['mean']-c['turn']) + (0 if (g.get('sharp') == (c['radius'] == 0)) else 1000))
     return min((r['mean'] for r in g['radii']), key=lambda m: abs(m-c['radius']))
 
-def redraw(polys, m, U, level=5, families=None):
+def hpairs(m, U, baseline):
+    """the logo's horizontal strokes as pairs of levels (bottom, top), and whether each side borders a counter"""
+    out = []
+    for p in m['pairs']:
+        if abs(p['angle']) > 3:
+            continue
+        a, b = m['edges'][p['a']], m['edges'][p['b']]
+        ha, hb = (baseline-a['c'][1])/U, (baseline-b['c'][1])/U
+        lo, hi = (a, b) if ha < hb else (b, a)
+        out.append(dict(b=round(min(ha, hb), 3), t=round(max(ha, hb), 3), hole_low=m['rings'][lo['ring']]['hole'], hole_high=m['rings'][hi['ring']]['hole']))
+    return out
+
+def redraw(polys, m, U, level=5, families=None, levels=None, baseline=None, level_tol=0.06, pairs_of_levels=None, pair_tol=0.16):
     """draw the parts back from the measurements m; level 1..5 as in LEVELS; families: use another logo's families
-    (to draw a new letter with the logo's numbers), default the parts' own"""
+    (to draw a new letter with the logo's numbers), default the parts' own; levels (U above baseline): the heights
+    where the logo's horizontal edges lie: a horizontal edge near one goes onto it (a pair moves together)"""
     fam = families or m['families']; E = m['edges']; C = m['corners']
     L = [dict(c=np.array(e['c'], float), u=np.array(e['u'], float)) for e in E]
     if level >= 3:
@@ -246,6 +259,39 @@ def redraw(polys, m, U, level=5, families=None):
             W = _snap_width(p['width'], fam['widths'])*U
             n_ = _nrm(L[i]['u']); d = (L[j]['c']-L[i]['c'])@n_; sh = d/2-np.sign(d)*W/2
             L[i]['c'] = L[i]['c']+n_*sh; L[j]['c'] = L[j]['c']-n_*sh; done |= {i, j}
+    if level >= 4 and levels and baseline is not None:
+        hz = lambda l: abs(l['u'][1]) < 0.02                                  # horizontal after the angles were unified
+        hgt = lambda l: (baseline-l['c'][1])/U
+        moved = set()
+        def near(h):
+            t = min(levels, key=lambda x: abs(x-h)); return t-h
+        hole = lambda k: m['rings'][E[k]['ring']]['hole']
+        for p in sorted(m['pairs'], key=lambda p: -p['length']):
+            i, j = p['a'], p['b']
+            if i in moved or j in moved or not (hz(L[i]) and hz(L[j])):
+                continue
+            lo, hi = (i, j) if hgt(L[i]) < hgt(L[j]) else (j, i)
+            # a horizontal stroke goes onto the logo's stroke of the same role (a box top over a counter onto the
+            # logo's box top over a counter), both its sides at once
+            cand = [q for q in (pairs_of_levels or []) if q['hole_low'] == hole(lo) and q['hole_high'] == hole(hi)]
+            if cand:
+                q = min(cand, key=lambda q: abs(q['b']-hgt(L[lo]))+abs(q['t']-hgt(L[hi])))
+                tol_ = pair_tol*2 if (q['hole_low'] or q['hole_high']) else pair_tol     # a box over a counter takes the logo's box
+                if abs(q['b']-hgt(L[lo]))+abs(q['t']-hgt(L[hi])) <= tol_:
+                    for k, h in ((lo, q['b']), (hi, q['t'])):
+                        L[k]['c'] = L[k]['c']-np.array([0, (h-hgt(L[k]))*U])
+                    moved |= {i, j}; continue
+            di, dj = near(hgt(L[i])), near(hgt(L[j])); d = di if abs(di) <= abs(dj) else dj
+            if abs(d) <= level_tol:
+                for k in (i, j):
+                    L[k]['c'] = L[k]['c']-np.array([0, d*U])
+                moved |= {i, j}
+        for k, l in enumerate(L):
+            if k in moved or not hz(l) or E[k]['length'] < 0.1:
+                continue
+            d = near(hgt(l))
+            if abs(d) <= level_tol:
+                l['c'] = l['c']-np.array([0, d*U]); moved.add(k)
     shapes = {}
     for part, poly in polys.items():
         geoms = [poly] if poly.geom_type == 'Polygon' else list(poly.geoms)
@@ -306,13 +352,13 @@ def check_sheet(polys, m, U, SC=4, pad=8):
         tiles.append(np.pad(t, ((0, 10), (0, 0), (0, 0)), constant_values=255))
     return np.vstack(tiles)
 
-def apply(polys, logo_m, U, tol_angle=4.0, tol_width=0.03, turn_tol=12.0):
+def apply(polys, logo_m, U, tol_angle=4.0, tol_width=0.03, turn_tol=12.0, levels=None, baseline=None, pairs_of_levels=None):
     """draw new parts (a drafted letter or word) with the logo's numbers: measured on their own outline, then drawn
     back with the logo's families. Returns the new shapes and what in the draft has no family in the logo
     (edges at an angle the logo never uses, widths it never uses, corners of a kind/turn it never has): those are the
     designer's to decide."""
     m = measure(polys, U); F = logo_m['families']
-    shapes = redraw(polys, m, U, 5, families=F)
+    shapes = redraw(polys, m, U, 5, families=F, levels=levels, baseline=baseline, pairs_of_levels=pairs_of_levels)
     angs = [f['mean'] for f in F['edge_angles']]                        # anything the logo has, even once, is the logo's
     wids = [f['mean'] for f in F['widths']]
     odd = dict(edges=[], widths=[], corners=[])

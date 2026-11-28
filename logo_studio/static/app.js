@@ -275,6 +275,33 @@ const STEPS = {
     btn('ابنِ الحرف', () => runBuild(), true);
     btn('أظهر / أخفِ النتيجة', () => { S.showResult = !S.showResult; drawResult(S.showResult); });
     renderStrokes(); renderConnections(); renderErase(); renderHide(); renderCopies(); if (S.state.result) { renderChecks(); drawResult(true); S.showResult = true; }
+    // a whole new word: the reference's structure, the logo's numbers; then the new stage (measure again, apply again)
+    const w = S.state.word || {};
+    $('#panel').insertAdjacentHTML('beforeend', `<h2>كلمة جديدة كاملة</h2>
+      <p>الهيكل من الخط المرجعي (الخطوة ٧)، وكل رقم من الشعار: اتجاهات الحواف ومستويات الارتفاع والعرض وأطراف الضربات وأنصاف أقطار الزوايا. الاتصالات والنقاط من خريطة الحروف (الخطوة ٥).</p>
+      <div class="row">الكلمة: <input type="text" id="nwText" value="${w.text || ''}" style="width:180px">
+        <label><input type="checkbox" id="nwMain" ${(!S.state.word || (w.minor && !w.minor.length)) ? 'checked' : ''}> كل الضربات بالاتجاهات الرئيسة للشعار فقط (الأفقي والقائم)</label>
+        <button class="btn" id="bWord">ارسم الكلمة</button></div><div id="nwRes"></div>
+      <h2>قياس الكلمة الجديدة وتطبيق القياسات مرة أخرى</h2>
+      <p>تُقاس الكلمة الجديدة بالقياسات الكاملة نفسها التي قيس بها الشعار، ويُقارن كل رقم برقم الشعار. ما يخالف يُعاد إلى رقم الشعار (اتجاه، عرض، زاوية، مستوى ارتفاع، فراغ داخلي، فراغ النقاط)، ثم تُقاس مرة أخرى حتى لا يبقى ما يخالف.</p>
+      <div class="row"><button class="btn" id="bRecheck">قِس وطبّق</button></div><div id="rcRes"></div>`);
+    const showWord = () => { if (!S.state.word) return; $('#nwRes').innerHTML = `<p><img src="/api/projects/${S.id}/file/word.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
+      <p class="muted">نسبة العرض من الشعار: ${S.state.word.widen}. ما ليس له عائلة في الشعار: ${Object.values(S.state.word.odd || {}).reduce((a, b) => a + b, 0)}.</p>`; };
+    const WHAT = t => t.replace('edge direction', 'اتجاه حافة').replace('stroke width', 'عرض ضربة').replace('height level', 'مستوى ارتفاع').replace('counter height', 'ارتفاع فراغ داخلي')
+      .replace('dot gap above', 'فراغ النقاط فوق').replace('dot gap below', 'فراغ النقاط تحت').replace('corner outer', 'زاوية خارجية').replace('corner inner', 'زاوية داخلية').replace(': turn', ': انعطاف').replace(': radius', ': نصف قطر');
+    const showCheck = () => { const r = S.state.word_check; if (!r) return;
+      const first = r.rounds[0], last = r.rounds[r.rounds.length - 1];
+      let h = `<p>قبل: <b class="${first.off ? 'bad' : 'good'}">${first.off}</b> مخالفة من ${first.rows.length}. بعد التطبيق: <b class="${last.off ? 'bad' : 'good'}">${last.off}</b> مخالفة (${r.rounds.length - 1} جولة).</p>
+        <table><tr><th>القياس</th><th>الشعار</th><th>الكلمة قبل</th><th></th></tr>`;
+      for (const x of first.rows) h += `<tr><td>${WHAT(x.what)}</td><td class="num">${x.logo == null ? '—' : (+x.logo).toFixed(3)}</td><td class="num">${x.new == null ? '—' : (+x.new).toFixed(3)}</td><td class="${x.ok ? 'good' : 'bad'}">${x.ok ? '✓' : 'يخالف'}</td></tr>`;
+      h += `</table><h3>الكلمة بعد تطبيق القياسات</h3><p><img src="/api/projects/${S.id}/file/word_final.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
+        <h3>صفحة القياسات: قبل / بعد</h3><p><img src="/api/projects/${S.id}/file/word_measures_before.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
+        <p><img src="/api/projects/${S.id}/file/word_measures_after.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
+        <p><a class="card" href="/api/projects/${S.id}/file/word_final.svg" download>الكلمة النهائية (SVG)</a> <a class="card" href="/api/projects/${S.id}/file/word_recheck_table.png" download>جدول المقارنة (PNG)</a></p>`;
+      $('#rcRes').innerHTML = h; };
+    $('#bWord').onclick = async () => { try { S.state.word = await post(`/api/projects/${S.id}/word`, { text: $('#nwText').value, minor: $('#nwMain').checked ? [] : null }); S.state.word_check = null; $('#rcRes').innerHTML = ''; showWord(); } catch (e) { fail(e); } };
+    $('#bRecheck').onclick = async () => { try { hint('يقيس ويطبّق…'); S.state.word_check = await post(`/api/projects/${S.id}/recheck`, { rounds: 3 }); hint(''); showCheck(); } catch (e) { fail(e); } };
+    showWord(); showCheck();
   },
   9() {
     drawLogo(); if (S.state.result) drawResult(true);

@@ -9,6 +9,8 @@ from .build import build, polygon_svg, render_png
 from .fullmeasure import full_measure, sheet as full_sheet
 from . import outline as OL
 from . import letters as LT
+from . import translate as TRL
+from . import recheck as RCK
 
 ROOT = os.environ.get('LOGO_STUDIO_PROJECTS', os.path.join(os.path.dirname(os.path.dirname(__file__)), 'projects'))
 
@@ -19,6 +21,8 @@ def _np(o):
         return float(o)
     if isinstance(o, (np.integer,)):
         return int(o)
+    if isinstance(o, np.bool_):
+        return bool(o)
     if isinstance(o, dict):
         return {k: _np(v) for k, v in o.items()}
     if isinstance(o, (list, tuple)):
@@ -158,6 +162,64 @@ class Project:
         out = dict(paths=[q['points'] for q in P], names=names, dots=dots,
                    letters=[{k: v for k, v in l.items() if k != 'ink'} for l in L], joins=J)
         self.state['letters'] = out; self.save()
+        return out
+
+    # ---------- a whole new word: the reference's structure, the logo's numbers, joins and dots by the letter map
+    def logo_body(self):
+        lm = self.state.get('letters') or {}; dots = set((lm.get('dots') or {}).keys())
+        names = (self.state.get('full') or {}).get('parts') or [q['name'] for q in self.state['parts']]
+        return {k: self.polys[k] for k in names if k not in dots}, [self.polys[d] for d in dots]
+
+    def new_word(self, text, minor=None):
+        from shapely import wkt
+        if not self.state.get('font'):
+            raise ValueError('load the reference font first (step 7)')
+        U, base = self.state['U'], self.state['baseline']
+        body, dot_parts = self.logo_body()
+        lm = self.state.get('letters') or {}
+        logo_text = ''.join(n for n in (lm.get('names') or []) if n) or None
+        joins = [(j['bottom']+j['top'])/2 for j in lm.get('joins', []) if j['bottom'] < 0.05]
+        gaps = {'above': [], 'below': []}
+        for l in lm.get('letters', []):
+            for d in l['dots']:
+                gaps[d['where']].append(d['gap'])
+        ga = float(np.mean(gaps['above'])) if gaps['above'] else 0.085; gb = float(np.mean(gaps['below'])) if gaps['below'] else 0.04
+        font = open(self.f(self.state['font']), 'rb').read()
+        r = TRL.make_word(font, text, body, U, base, logo_text=logo_text, dot_parts=dot_parts, gap_above=ga, gap_below=gb,
+                          join_levels=[float(np.mean(joins))] if joins else None, minor=minor)
+        open(self.f('word.wkt'), 'w').write(r['geom'].wkt)
+        self._word_files(r['geom'], 'word')
+        self.state['word'] = dict(text=text, minor=minor, widen=round(r['widen'], 3), gap_above=ga, gap_below=gb, path=geom_path(r['geom']),
+                                  odd={k: len(v) for k, v in r['odd'].items()}); self.save()
+        return self.state['word']
+
+    def _word_files(self, g, name):
+        b = g.bounds; pad = 0.2*self.state['U']
+        cv2.imwrite(self.f(name+'.png'), render_png([(g, (25, 25, 25))], (b[0]-pad, b[1]-pad, b[2]+pad, b[3]+pad), scale=4))
+        from shapely import affinity
+        open(self.f(name+'.svg'), 'w').write(polygon_svg(affinity.translate(g, -b[0]+5, -b[1]+5), (b[2]-b[0]+10, b[3]-b[1]+10), title=name))
+
+    # ---------- the new stage: the new word measured again, compared with the logo, the logo's numbers applied again
+    def recheck(self, rounds=3):
+        from shapely import wkt
+        from .fullmeasure import sheet as fsheet
+        U, base = self.state['U'], self.state['baseline']
+        g = wkt.loads(open(self.f('word.wkt')).read())
+        body, dot_parts = self.logo_body()
+        logo = dict(body, **{'dot%d' % i: d for i, d in enumerate(dot_parts)})
+        _, logo_r = RCK.measure(logo, U, base)
+        w = self.state['word']
+        hist, odd = RCK.recheck(g, logo_r, U, base, rounds=rounds, gap_above=w['gap_above'], gap_below=w['gap_below'])
+        first, last = hist[0], hist[-1]
+        cv2.imwrite(self.f('word_measures_before.png'), fsheet(RCK._parts(first['geom']), first['measure'], U, base))
+        cv2.imwrite(self.f('word_measures_after.png'), fsheet(RCK._parts(last['geom']), last['measure'], U, base))
+        cv2.imwrite(self.f('word_recheck_table.png'), RCK.table_image(first['rows'], last['rows'], 'new word', 'after applying'))
+        open(self.f('word_final.wkt'), 'w').write(last['geom'].wkt)
+        self._word_files(last['geom'], 'word_final')
+        clean = lambda rows: [{k: (v if k != 'at' else None) for k, v in r.items()} for r in rows]
+        out = dict(rounds=[dict(off=sum(not r['ok'] for r in h['rows']), rows=clean(h['rows'])) for h in hist],
+                   path=geom_path(last['geom']), moved_iou=round(last['geom'].intersection(first['geom']).area/last['geom'].union(first['geom']).area, 4))
+        self.state['word_check'] = out; self.save()
         return out
 
     # ---------- step 6: reference

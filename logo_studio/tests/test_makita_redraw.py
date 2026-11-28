@@ -41,6 +41,19 @@ def run(verbose=True):
     dots = {d['part']: l['index'] for l in r['letters'] for d in l['dots']}
     assert dots == {'part_03': 4, 'part_06': 3}
     assert c.get(f'/api/projects/{pid}/letters.png').status_code == 200
+    # a whole new word: Kufam's structure, the logo's numbers; then measured again and the logo's numbers applied again
+    font = os.path.join(os.path.dirname(IMG), 'Kufam.ttf')
+    c.post(f'/api/projects/{pid}/font', files={'file': ('Kufam.ttf', open(font, 'rb'), 'font/ttf')})
+    w = c.post(f'/api/projects/{pid}/word', json={'text': 'فاطمة', 'minor': []}).json()
+    say('new word', w['text'], 'widen', w['widen'], 'no family in the logo', w['odd'])
+    rc = c.post(f'/api/projects/{pid}/recheck', json={'rounds': 3}).json()
+    say('recheck: off per round', [r['off'] for r in rc['rounds']], 'moved IoU', rc['moved_iou'])
+    for r in rc['rounds'][0]['rows']:
+        if not r['ok']:
+            say('   off before:', r['what'], r['new'], 'logo', r['logo'])
+    assert rc['rounds'][-1]['off'] == 0                                          # every number of the new word is the logo's
+    for f in ('word.png', 'word_final.svg', 'word_measures_after.png', 'word_recheck_table.png'):
+        assert c.get(f'/api/projects/{pid}/file/{f}').status_code == 200
     return pid
 
 def test_makita_redraw():

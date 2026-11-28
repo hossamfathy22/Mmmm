@@ -14,6 +14,7 @@ FONT = open(os.path.join(ROOT, 'logo_studio/tests/data/Kufam.ttf'), 'rb').read()
 body = {k: p.polys[k] for k in ('part_01', 'part_02')}; logo_word = unary_union(list(body.values()))
 voc = TR.vocabulary(body, U, base)
 voc['join_levels'] = [0.155]                    # the letter map: م→ا and ك→ي join along the baseline (0..0.31)
+voc['minor'] = []                               # the designer: every stroke of this word in the main directions (the ة's top level, not 16.6°)
 # the logo's horizontal proportion: ماكيتا in the logo / ماكيتا in the reference at the same alif height
 L0, s, _ = TR.word(FONT, 'ماكيتا', body, U, base, voc)
 ref0 = unary_union([l['ref'] for l in L0]); WIDEN = (logo_word.bounds[2]-logo_word.bounds[0])/(ref0.bounds[2]-ref0.bounds[0])
