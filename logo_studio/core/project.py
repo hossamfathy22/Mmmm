@@ -16,6 +16,7 @@ from . import curves as CRV
 from . import pieces as PC
 from . import family as FAM
 from .bezier import smooth_geom
+from . import options as OPT
 from . import drawing as DRW
 
 ROOT = os.environ.get('LOGO_STUDIO_PROJECTS', os.path.join(os.path.dirname(os.path.dirname(__file__)), 'projects'))
@@ -54,6 +55,10 @@ class Project:
 
     def f(self, name):
         return os.path.join(self.dir, name)
+
+    def opt(self, key):
+        """a switch for new behaviour (core/options.py): the project's own setting, else the default"""
+        return OPT.get(self.state, key)
 
     def save(self):
         json.dump(_np(self.state), open(self.f('state.json'), 'w'))

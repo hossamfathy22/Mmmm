@@ -77,12 +77,20 @@ def settings(pid: str, body: dict):
         p.state.setdefault('row_baselines', {})['0'] = float(body['baseline'])
     for r_, y in (body.get('row_baselines') or {}).items():
         p.state.setdefault('row_baselines', {})[str(r_)] = float(y)
+    if body.get('options'):                                                    # switches for new behaviour (core/options.py)
+        from .core.options import DEFAULTS
+        bad = [k for k in body['options'] if k not in DEFAULTS]
+        if bad:
+            raise HTTPException(400, 'خيار غير معروف: ' + '، '.join(bad))
+        p.state.setdefault('options', {}).update({k: bool(v) for k, v in body['options'].items()})
     if 'rename' in body:
         for q in p.state['parts']:
             if q['name'] in body['rename']:
                 q['name'] = body['rename'][q['name']]
     p.state['step'] = max(p.state.get('step', 1), 3); p.save()
-    return J(dict(U=p.state['U'], baseline=p.state['baseline'], row_baselines=p.state.get('row_baselines')))
+    from .core.options import DEFAULTS
+    return J(dict(U=p.state['U'], baseline=p.state['baseline'], row_baselines=p.state.get('row_baselines'),
+                  options={k: (p.state.get('options') or {}).get(k, v) for k, v in DEFAULTS.items()}))
 
 @app.post('/api/projects/{pid}/measure')
 def measure(pid: str, body: dict):

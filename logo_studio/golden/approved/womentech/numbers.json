@@ -1,0 +1,20 @@
+{
+ "style": "curved",
+ "straight": 0.433,
+ "outline_redraw": [
+  0.7098,
+  0.7145,
+  0.6709,
+  0.6987,
+  0.6987
+ ],
+ "centre_redraw": [
+  0.865,
+  0.8048,
+  0.7853,
+  0.8244,
+  0.8426
+ ],
+ "match_vs_picture": 0.9737,
+ "_options_on": []
+}

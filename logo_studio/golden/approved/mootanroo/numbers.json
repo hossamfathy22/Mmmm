@@ -1,0 +1,66 @@
+{
+ "match_vs_picture": 0.9837,
+ "style": "curved",
+ "straight": 0.337,
+ "outline_redraw": [
+  0.457,
+  0.4404,
+  0.4479,
+  0.4476,
+  0.4476
+ ],
+ "centre_redraw": [
+  0.9071,
+  0.9007,
+  0.8863,
+  0.9024,
+  0.8973
+ ],
+ "pen": {
+  "thick": 0.2235,
+  "thin": 0.0676,
+  "angle": 98.1,
+  "median_error": 0.0089
+ },
+ "contrast": 3.2,
+ "reference": {
+  "word_parts": 2,
+  "word_curves_per_U": 3.8,
+  "word_final_parts": 2,
+  "word_final_curves_per_U": 3.6,
+  "off_per_round": [
+   0,
+   0
+  ],
+  "checked": 15,
+  "off_last": [],
+  "letter_fit_word": 0.067,
+  "letter_fit_all": 0.125
+ },
+ "pieces": {
+  "word_parts": 2,
+  "word_curves_per_U": 7.6,
+  "word_final_parts": 2,
+  "word_final_curves_per_U": 7.8,
+  "off_per_round": [
+   17,
+   11,
+   9,
+   8,
+   7
+  ],
+  "checked": 36,
+  "off_last": [
+   "thickness at 105-120 deg",
+   "pen angle",
+   "bottom level",
+   "bottom level",
+   "top level",
+   "bottom level",
+   "bottom level"
+  ],
+  "letter_fit_word": 0.067,
+  "letter_fit_all": 0.125
+ },
+ "_options_on": []
+}

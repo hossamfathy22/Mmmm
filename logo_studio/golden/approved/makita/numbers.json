@@ -1,0 +1,58 @@
+{
+ "match_vs_picture": 0.9894,
+ "style": "geometric",
+ "straight": 0.727,
+ "outline_redraw": [
+  0.9808,
+  0.9931,
+  0.9907,
+  0.9837,
+  0.9837
+ ],
+ "centre_redraw": [
+  0.876,
+  0.7949,
+  0.7859,
+  0.8161,
+  0.8621
+ ],
+ "joins": [
+  [
+   0.0,
+   0.31,
+   0.312
+  ],
+  [
+   0.0,
+   0.31,
+   0.31
+  ],
+  [
+   0.14,
+   0.44,
+   0.306
+  ],
+  [
+   0.27,
+   0.57,
+   0.309
+  ]
+ ],
+ "word": {
+  "word_parts": 2,
+  "word_curves_per_U": 2.6,
+  "word_final_parts": 2,
+  "word_final_curves_per_U": 3.1,
+  "off_per_round": [
+   8,
+   5,
+   0,
+   0
+  ],
+  "checked": 76,
+  "off_last": [],
+  "letter_fit_word": 0.112,
+  "letter_fit_all": 0.114
+ },
+ "_options_on": []
+}

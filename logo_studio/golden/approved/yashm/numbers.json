@@ -1,0 +1,69 @@
+{
+ "match_vs_picture": 0.9894,
+ "style": "curved",
+ "straight": 0.18,
+ "outline_redraw": [
+  0.3692,
+  0.3375,
+  0.3377,
+  0.3382,
+  0.3382
+ ],
+ "centre_redraw": [
+  0.9242,
+  0.7993,
+  0.7994,
+  0.8222,
+  0.8571
+ ],
+ "pen": {
+  "thick": 0.1935,
+  "thin": 0.1335,
+  "angle": 68.0,
+  "median_error": 0.0012
+ },
+ "contrast": 2.01,
+ "reference": {
+  "word_parts": 2,
+  "word_curves_per_U": 4.0,
+  "word_final_parts": 2,
+  "word_final_curves_per_U": 4.5,
+  "off_per_round": [
+   0,
+   0
+  ],
+  "checked": 15,
+  "off_last": [],
+  "letter_fit_word": 0.182,
+  "letter_fit_all": 0.148
+ },
+ "pieces": {
+  "word_parts": 2,
+  "word_curves_per_U": 4.6,
+  "word_final_parts": 2,
+  "word_final_curves_per_U": 4.4,
+  "off_per_round": [
+   4,
+   0
+  ],
+  "checked": 31,
+  "off_last": [],
+  "letter_fit_word": 0.182,
+  "letter_fit_all": 0.148
+ },
+ "drawing": {
+  "word_parts": 2,
+  "word_curves_per_U": 5.9,
+  "word_final_parts": 2,
+  "word_final_curves_per_U": 6.2,
+  "off_per_round": [
+   10,
+   4,
+   2,
+   0
+  ],
+  "checked": 30,
+  "off_last": []
+ },
+ "_options_on": []
+}
