@@ -135,10 +135,10 @@ async def drawing(pid: str, file: UploadFile = File(...)):
         raise HTTPException(400, str(e))
 
 @app.post('/api/projects/{pid}/rank_fonts')
-async def rank_fonts(pid: str, logo_text: str = Form(...), files: list[UploadFile] = File(...)):
+async def rank_fonts(pid: str, logo_text: str = Form(...), word: str = Form(''), files: list[UploadFile] = File(...)):
     p = P(pid)
     try:
-        return J(p.rank_fonts({f.filename: await f.read() for f in files}, logo_text))
+        return J(p.rank_fonts({f.filename: await f.read() for f in files}, logo_text, word))
     except ValueError as e:
         raise HTTPException(400, str(e))
 

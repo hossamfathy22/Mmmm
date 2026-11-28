@@ -246,7 +246,7 @@ class Project:
         open(self.f('word.wkt'), 'w').write(r['geom'].wkt)
         self._word_files(r['geom'], 'word')
         self.state['word'] = dict(text=text, minor=minor, widen=round(r['widen'], 3), gap_above=ga, gap_below=gb, path=geom_path(r['geom']), gate=gate,
-                                  letter_fit=self.letter_fit(font, logo_text, unary_union(list(body.values()))),
+                                  letter_fit=self.letter_fit(font, logo_text, unary_union(list(body.values())), word=text),
                                   odd={k: len(v) for k, v in r['odd'].items()}); self.save()
         return self.state['word']
 
@@ -268,7 +268,7 @@ class Project:
         g = smooth_geom(g, U)
         open(self.f('word.wkt'), 'w').write(g.wkt); self._word_files(g, 'word')
         self.state['word'] = dict(text=text, style='curved', logo_text=logo_text, dot_parts=dot_parts, scale=round(s, 5), widen=round(widen, 3),
-                                  letter_fit=self.letter_fit(font, logo_text, body),
+                                  letter_fit=self.letter_fit(font, logo_text, body, word=text),
                                   gate=gate, path=geom_path(g), odd={}); self.save()
         return self.state['word']
 
@@ -280,7 +280,7 @@ class Project:
         big = max(q.area for q in ps)
         return unary_union([q for q in ps if q.area >= 0.15*big])
 
-    def letter_fit(self, font_bytes, logo_text, body=None):
+    def letter_fit(self, font_bytes, logo_text, body=None, word=None):
         """the reference judged letter by letter on the logo (each letter hidden in turn and predicted)"""
         if not logo_text:
             return None
@@ -288,11 +288,11 @@ class Project:
         stroke = ((full.get('curves') or {}).get('width') or {}).get('median')
         base = self.baseline_for(full.get('parts') or [])
         try:
-            return FAM.letter_fit(font_bytes, logo_text, body if body is not None else self.letter_body(), self.state['U'], base, stroke)
+            return FAM.for_word(FAM.letter_fit(font_bytes, logo_text, body if body is not None else self.letter_body(), self.state['U'], base, stroke), word)
         except Exception:
             return None
 
-    def rank_fonts(self, fonts, logo_text):
+    def rank_fonts(self, fonts, logo_text, word=None):
         """several reference fonts judged letter by letter on the logo; the best font for each letter"""
         if not (self.state.get('full') or {}).get('curves'):
             raise ValueError('قِس الشعار أولاً (الخطوة ٥)')
@@ -300,7 +300,7 @@ class Project:
             raise ValueError('اكتب نص كلمة الشعار نفسها')
         full = self.state['full']
         stroke = full['curves']['width']['median']
-        return FAM.rank_letters(self.letter_body(), logo_text, fonts, self.state['U'], self.baseline_for(full.get('parts') or []), stroke)
+        return FAM.rank_letters(self.letter_body(), logo_text, fonts, self.state['U'], self.baseline_for(full.get('parts') or []), stroke, word=word or None)
 
     def _pieces_setup(self, dot_parts=None):
         full = self.state['full']; U = self.state['U']; base = self.baseline_for(full['parts'])
@@ -376,7 +376,7 @@ class Project:
             gate = max(affinity.translate(gy, dx, 0).intersection(body).area/max(affinity.translate(gy, dx, 0).union(body).area, 1e-9)
                        for dx in np.arange(-0.6*U, 0.6*U, 2.0))
             out.update(rp=rp, placed_by=None, dots=lambda rp_: CRV.place_dots(L, dps), gate=round(float(gate), 3), scale=round(s, 5), widen=round(widen, 3), logo_text=logo_text,
-                       letter_fit=self.letter_fit(font, logo_text, body))
+                       letter_fit=self.letter_fit(font, logo_text, body, word=text))
         return out
 
     def _pieces_build(self, B, choice=None, pressure=False):

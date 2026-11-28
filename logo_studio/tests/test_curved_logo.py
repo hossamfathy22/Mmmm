@@ -36,6 +36,8 @@ def run(verbose=True):
     say('new word', w['text'], w['style'], 'scale', w['scale'], 'widen', w['widen'])
     say('letter by letter', w['letter_fit'])
     assert [l['char'] for l in w['letter_fit']['letters']] == ['م', 'ش', 'ي']          # every letter of the logo hidden in turn and predicted
+    assert [l['char'] for l in w['letter_fit']['letters'] if l['relevant']] == ['م']    # of them only م says something about فاطمة
+    assert set(w['letter_fit']['unjudged']) == {'ف', 'ا', 'ط', 'ة'} and not w['letter_fit']['too_heavy']
     from shapely import wkt
     from logo_studio.core.project import Project
     g = wkt.loads(open(Project(pid).f('word.wkt')).read())

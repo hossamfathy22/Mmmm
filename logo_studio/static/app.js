@@ -265,7 +265,9 @@ const STEPS = {
       <h3>اختيار الخط المرجعي: كل حرف على حدة</h3>
       <p class="muted">ارفع عدة خطوط مرشّحة. تُكتب كلمة الشعار بكل خط، ثم يُخفى كل حرف من حروف الشعار ويُتوقَّع من الحروف الأخرى، ويُقاس بُعده عن حرف الشعار الحقيقي. الحرف القريب: بُعده أقل من نصف عرض ضربة الشعار. لكل حرف خطه الأفضل؛ وما لا يقرب في أي خط هو توقيع الشعار.</p>
       <div class="row">نص كلمة الشعار: <input type="text" id="rkText" value="${((S.state.letters || {}).names || []).join('') || ((S.state.word || {}).logo_text || '')}" style="width:140px">
-        الخطوط: <input type="file" id="rkFonts" accept=".ttf,.otf" multiple> <button class="btn" id="bRank">قارن</button></div><div id="rkRes"></div>
+        الكلمة الجديدة: <input type="text" id="rkWord" value="${(S.state.word || {}).text || ''}" style="width:120px">
+        الخطوط: <input type="file" id="rkFonts" accept=".ttf,.otf" multiple> <button class="btn" id="bRank">قارن</button></div>
+      <p class="muted">الخطوط تُرتَّب بحروف الشعار التي هي حروف الكلمة الجديدة أو أقاربها (رأس الفاء رأس الواو، الطاء فيها ألف...)؛ حروف الشعار الأخرى لا تقول شيئاً عن هذه الكلمة.</p><div id="rkRes"></div>
       <div class="row">ملف الخط: <input type="file" id="font" accept=".ttf,.otf"> ${S.state.font ? '<span class="good">✓ محمّل</span>' : ''}</div>
       <div class="row">الكلمة: <input type="text" id="word" value="${r.text || ''}" style="width:200px"> <button class="btn" id="bShape">شكّل</button></div>
       <div id="glyphs"></div>
@@ -275,13 +277,15 @@ const STEPS = {
     $('#font').onchange = async ev => { const f = ev.target.files[0]; if (!f) return; const fd = new FormData(); fd.append('file', f); try { await api(`/api/projects/${S.id}/font`, { method: 'POST', body: fd }); S.state.font = f.name; hint('حُمّل الخط.'); } catch (e) { fail(e); } };
     $('#bRank').onclick = async () => { try {
       const fs = $('#rkFonts').files; if (!fs.length) { hint('اختر خطاً أو أكثر'); return; }
-      const fd = new FormData(); fd.append('logo_text', $('#rkText').value); for (const f of fs) fd.append('files', f);
+      const fd = new FormData(); fd.append('logo_text', $('#rkText').value); fd.append('word', $('#rkWord').value); for (const f of fs) fd.append('files', f);
       hint('يقارن الخطوط حرفاً حرفاً…'); const r = await api(`/api/projects/${S.id}/rank_fonts`, { method: 'POST', body: fd }); hint('');
       const ok = r.fonts.filter(f => f.mean != null); if (!ok.length) { $('#rkRes').innerHTML = '<p class="bad">لم يُقرأ أي خط.</p>'; return; }
       const chars = ok[0].letters.map(l => l.char), best = r.best_per_letter.map(b => b.font);
-      let h = `<table><tr><th>الخط</th>${chars.map(c => `<th>${c}</th>`).join('')}<th>المتوسط</th></tr>`;
-      for (const f of ok) h += `<tr><td style="direction:ltr">${f.font}</td>${f.letters.map((l, j) => `<td class="num ${l.close ? 'good' : 'bad'}" style="${best[j] === f.font ? 'font-weight:bold;text-decoration:underline' : ''}">${(+l.distance).toFixed(3)}</td>`).join('')}<td class="num">${(+f.mean).toFixed(3)}</td></tr>`;
+      const rel = ok[0].letters.map(l => l.relevant !== false), hasWord = ok[0].word_mean !== undefined;
+      let h = `<table><tr><th>الخط</th>${chars.map((c, j) => `<th style="${rel[j] ? '' : 'opacity:.4'}">${c}</th>`).join('')}${hasWord ? '<th>لحروف الكلمة</th>' : ''}<th>كل الحروف</th></tr>`;
+      for (const f of ok) h += f.too_heavy ? `<tr><td style="direction:ltr">${f.font}</td><td colspan="${chars.length + (hasWord ? 2 : 1)}" class="bad">أثقل من الشعار ${(f.weight / f.logo_weight).toFixed(1)}× (السُّمك إلى الارتفاع ${f.weight} والشعار ${f.logo_weight}): حروفه تتلاصق فلا تحمل خطوط وسطه بنيته؛ لا يُقارن</td></tr>` : `<tr><td style="direction:ltr">${f.font}</td>${f.letters.map((l, j) => `<td class="num ${l.close ? 'good' : 'bad'}" style="${best[j] === f.font ? 'font-weight:bold;text-decoration:underline;' : ''}${rel[j] ? '' : 'opacity:.4'}">${(+l.distance).toFixed(3)}</td>`).join('')}${hasWord ? `<td class="num"><b>${f.word_mean == null ? '—' : (+f.word_mean).toFixed(3)}</b></td>` : ''}<td class="num">${(+f.mean).toFixed(3)}</td></tr>`;
       h += `</table><p class="muted">البُعد بوحدة الشعار (عرض ضربته ${(+ok[0].stroke).toFixed(3)}). الأخضر قريب، والمسطّر أفضل خط لذلك الحرف.</p>`;
+      if (hasWord && ok[0].unjudged && ok[0].unjudged.length) h += `<p><b>لا قريب لها في الشعار:</b> ${ok[0].unjudged.join('، ')} — شكلها من المرجع وحده، ولا يحكم الشعار عليه؛ تحتاج نظرك.</p>`;
       const sig = r.best_per_letter.filter(b => !(b.distance <= 0.5 * ok[0].stroke)).map(b => b.char);
       if (sig.length) h += `<p><b>لا يقرب أي خط من:</b> ${sig.join('، ')} — هذه حروف توقيع الشعار.</p>`;
       $('#rkRes').innerHTML = h; } catch (e) { fail(e); } };
@@ -344,9 +348,11 @@ const STEPS = {
       const dp = {}; if ($('#nwDot2').value) dp['2'] = $('#nwDot2').value; if ($('#nwDot3').value) dp['3'] = $('#nwDot3').value;
       S.state.word = await post(`/api/projects/${S.id}/compose`, { text: $('#nwText').value, logo_text: $('#nwLogoText').value || null, dot_parts: dp, choice, pressure: $('#nwPress').checked, source: source || 'font' });
       hint(''); S.state.word_check = null; $('#rcRes').innerHTML = ''; showWord(); } catch (e) { fail(e); } };
-    const fitH = lf => !lf ? '' : `<p>اختبار المرجع حرفاً حرفاً (كل حرف من حروف الشعار أُخفي ثم توقَّعه المرجع): ${lf.letters.map(l => `<span class="${l.close ? 'good' : 'bad'}">${l.char} ${(+l.distance).toFixed(3)}</span>`).join(' · ')}
-      <span class="muted">(البُعد بوحدة الشعار؛ القريب أقل من نصف عرض ضربة: ${(0.5 * lf.stroke).toFixed(3)})</span>
-      ${lf.letters.some(l => !l.close) ? `<br><b class="bad">المرجع لا يقرب من: ${lf.letters.filter(l => !l.close).map(l => l.char).join('، ')}</b> — الحروف الجديدة التي تشبهها ستحتاج نظرك.` : ''}</p>`;
+    const fitH = lf => !lf ? '' : lf.too_heavy ? `<p class="bad">المرجع أثقل من الشعار ${(lf.weight / lf.logo_weight).toFixed(1)}×: حروفه تتلاصق، فخطوط وسطه لا تحمل بنية حروفه، والكلمة المرسومة منه لا يُعتمد عليها. اختر مرجعاً أخف (الخطوة ٧).</p>` : `<p>اختبار المرجع حرفاً حرفاً (كل حرف من حروف الشعار أُخفي ثم توقَّعه المرجع): ${lf.letters.map(l => `<span class="${l.close ? 'good' : 'bad'}" style="${l.relevant === false ? 'opacity:.4' : 'font-weight:bold'}">${l.char} ${(+l.distance).toFixed(3)}</span>`).join(' · ')}
+      <span class="muted">(البُعد بوحدة الشعار؛ القريب أقل من نصف عرض ضربة: ${(0.5 * lf.stroke).toFixed(3)}؛ الغامق حروف هذه الكلمة أو أقاربها)</span>
+      ${lf.word_mean != null ? `<br>لحروف هذه الكلمة: <b class="${lf.word_mean <= 0.5 * lf.stroke ? 'good' : 'bad'}">${(+lf.word_mean).toFixed(3)}</b>` : ''}
+      ${lf.letters.some(l => l.relevant !== false && !l.close) ? `<br><b class="bad">المرجع لا يقرب من: ${lf.letters.filter(l => l.relevant !== false && !l.close).map(l => l.char).join('، ')}</b>` : ''}
+      ${lf.unjudged && lf.unjudged.length ? `<br><b>لا قريب لها في الشعار:</b> ${lf.unjudged.join('، ')} — شكلها من المرجع وحده، تحتاج نظرك.` : ''}</p>`;
     const showWord = () => { if (!S.state.word) return; const gt = S.state.word.gate;
       // the whole word's ink overlap is kept for information: it is harsh on thin strokes (half a stroke off halves it),
       // the letter-by-letter test above is the verdict

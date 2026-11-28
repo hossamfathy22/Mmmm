@@ -114,9 +114,11 @@ def letter_fit(font_bytes, text, logo_body, U, baseline, stroke=None):
             continue
         out.append(dict(char=L[i]['char'], distance=round(d, 3), close=(d <= 0.5*stroke) if stroke else None))
     ds = [o['distance'] for o in out]
-    return dict(letters=out, mean=round(float(np.mean(ds)), 3) if ds else None, stroke=stroke)
+    wl, wr = weight(logo_body), weight(word_body(font_bytes, text))
+    heavy = bool(wl and wr and wr > HEAVY*wl)
+    return dict(letters=out, mean=round(float(np.mean(ds)), 3) if ds else None, stroke=stroke, weight=wr, logo_weight=wl, too_heavy=heavy)
 
-def rank_letters(logo_body, text, fonts, U, baseline, stroke=None):
+def rank_letters(logo_body, text, fonts, U, baseline, stroke=None, word=None):
     """fonts: {name: bytes}; each font judged letter by letter (letter_fit), nearest first; and for each letter the
     font that predicts it best"""
     res = []
@@ -126,12 +128,71 @@ def rank_letters(logo_body, text, fonts, U, baseline, stroke=None):
         except Exception as e:
             res.append(dict(font=name, error=str(e))); continue
         if f:
-            res.append(dict(font=name, **f))
-    ok = sorted([r for r in res if r.get('mean') is not None], key=lambda r: r['mean'])
+            res.append(dict(font=name, **for_word(f, word)))
+    # for a new word: ranked by the logo's letters that are its letters or their kin (the others say nothing about it)
+    key = (lambda r: (r.get('too_heavy', False), r['word_mean'] is None, r['word_mean'] if r['word_mean'] is not None else r['mean'])) if word \
+        else (lambda r: (r.get('too_heavy', False), r['mean']))
+    ok = sorted([r for r in res if r.get('mean') is not None], key=key)
     best = []
     if ok:
         for j, l in enumerate(ok[0]['letters']):
-            c = [(r['letters'][j]['distance'], r['font']) for r in ok if j < len(r['letters']) and r['letters'][j]['char'] == l['char']]
+            c = [(r['letters'][j]['distance'], r['font']) for r in ok if not r.get('too_heavy') and j < len(r['letters']) and r['letters'][j]['char'] == l['char']]
             if c:
                 best.append(dict(char=l['char'], font=min(c)[1], distance=min(c)[0]))
     return dict(fonts=ok+[r for r in res if r.get('mean') is None], best_per_letter=best)
+
+
+# which letters share a part (the same skeleton without dots, or a part in common: ف's head is و's head, ط holds an
+# alef, ل is an alef with a final ن's bowl...). A letter of a new word is judged by the logo's letters of its kin.
+_KIN_GROUPS = [
+    'بتثنيئى', 'سش', 'صض', 'طظ', 'جحخ', 'دذ', 'رز', 'عغ', 'فق', 'وؤ', 'ك', 'ل', 'م', 'هة', 'اأإآ',
+]
+_KIN_LINKS = {  # parts in common across skeleton groups, letter by letter
+    'ف': 'وؤ', 'ق': 'وؤن', 'و': 'فقرز', 'ؤ': 'فقرز', 'ر': 'وؤ', 'ز': 'وؤ',
+    'ا': 'لطظك', 'أ': 'لطظك', 'إ': 'لطظك', 'آ': 'لطظك', 'ل': 'اأإآن', 'ك': 'اأإآل',
+    'ط': 'اأإآصض', 'ظ': 'اأإآصض', 'ص': 'طظسش', 'ض': 'طظسش', 'س': 'صضبتثنيئ', 'ش': 'صضبتثنيئ',
+    'ب': 'سش', 'ت': 'سش', 'ث': 'سش', 'ن': 'سشلق', 'ي': 'سشن', 'ئ': 'سش', 'ى': 'ن',
+}
+
+def kin(ch):
+    """the letters that share a part with ch (itself included)"""
+    out = set(ch) | set(_KIN_LINKS.get(ch, ''))
+    for g in _KIN_GROUPS:
+        if ch in g:
+            out |= set(g)
+    return out
+
+def for_word(fit, word):
+    """the letter-by-letter test read for a new word: only the logo's letters that are the word's letters or their
+    kin count; the word's letters with no kin in the logo cannot be judged by it"""
+    if not fit or not word:
+        return fit
+    wl = [c for c in word if not c.isspace()]
+    rel = set().union(*[kin(c) for c in wl]) if wl else set()
+    letters = [dict(l, relevant=l['char'] in rel) for l in fit['letters']]
+    ds = [l['distance'] for l in letters if l['relevant']]
+    logo = {l['char'] for l in fit['letters']}
+    unjudged = [c for c in dict.fromkeys(wl) if not (kin(c) & logo)]
+    return dict(fit, letters=letters, word=word, word_mean=round(float(np.mean(ds)), 3) if ds else None, unjudged=unjudged)
+
+
+def weight(geom, px=400):
+    """how heavy the letters are: the median stroke thickness (twice the distance to the edge, on the centre-line)
+    over the letters' height. A font much heavier than the logo runs its letters together (counters closed, uprights
+    sunk into the bowls): its centre-lines no longer carry its letters"""
+    import cv2
+    from shapely import affinity
+    from skimage.morphology import skeletonize
+    x0, y0, x1, y1 = geom.bounds; S = px/max(y1-y0, 1e-9)
+    g = affinity.translate(affinity.scale(geom, S, S, origin=(x0, y0)), -x0+5, -y0+5)
+    m = np.zeros((int((y1-y0)*S)+10, int((x1-x0)*S)+10), np.uint8)
+    for q in getattr(g, 'geoms', [g]):
+        if q.geom_type != 'Polygon' or q.is_empty:
+            continue
+        cv2.fillPoly(m, [np.round(np.asarray(q.exterior.coords)[:, :2]).astype(np.int32)], 1)
+        for h in q.interiors:
+            cv2.fillPoly(m, [np.round(np.asarray(h.coords)[:, :2]).astype(np.int32)], 0)
+    d = cv2.distanceTransform(m, cv2.DIST_L2, 5); sk = skeletonize(m > 0)
+    return round(float(np.median(2*d[sk]))/px, 3) if sk.any() else None
+
+HEAVY = 1.5      # a reference more than this many times heavier than the logo is not judged by its centre-lines
