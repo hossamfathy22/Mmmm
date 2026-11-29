@@ -42,7 +42,7 @@
   "word_parts": 2,
   "word_curves_per_U": 2.6,
   "word_final_parts": 2,
-  "word_final_curves_per_U": 3.1,
+  "word_final_curves_per_U": 3.0,
   "off_per_round": [
    8,
    5,

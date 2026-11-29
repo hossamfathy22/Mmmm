@@ -217,7 +217,7 @@ class Project:
 
     # ---------- a whole new word: the reference's structure, the logo's numbers, joins and dots by the letter map
     def logo_body(self):
-        lm = self.state.get('letters') or {}; dots = set((lm.get('dots') or {}).keys())
+        lm = self.state.get('letters') or {}; dots = sorted((lm.get('dots') or {}).keys())   # a fixed order: the same every run
         names = (self.state.get('full') or {}).get('parts') or [q['name'] for q in self.state['parts']]
         return {k: self.polys[k] for k in names if k not in dots}, [self.polys[d] for d in dots]
 
