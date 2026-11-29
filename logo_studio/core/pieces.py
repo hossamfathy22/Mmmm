@@ -160,14 +160,15 @@ def chain(strokes, U, tol=0.06, straight=150.0):
         ea = S[i]['ends'][1-ei]; eb = S[j]['ends'][1-ej]
         S[i] = dict(P=np.vstack([A, B[1:]]), ends=[ea, eb]); del S[j]
 
-def ref_pieces(letters, U, baseline):
+def ref_pieces(letters, U, baseline, cut=True):
     """the reference word's centre-lines cut and named the same way as the logo's: [{'id', 'char', 'letter', 'kind',
-    'P', 'ends' (what each end of the piece meets: 'end' free, 'joint' another piece)}]"""
+    'P', 'ends' (what each end of the piece meets: 'end' free, 'joint' another piece)}]. cut=False keeps each stroke
+    whole (a word drawn with the logo's pen: no piece boundaries to swell at)"""
     out = []
     for li, l in enumerate(letters):
         for st in chain(l['strokes'], U):
             P = st['P']
-            cuts = [(0, len(P)-1)] if _turn(P) > 240 else cut_at_bar(P, U, baseline)
+            cuts = [(0, len(P)-1)] if (_turn(P) > 240 or not cut) else cut_at_bar(P, U, baseline)
             for a, b in cuts:
                 Q = P[a:b+1]
                 if np.sum(np.linalg.norm(np.diff(Q, axis=0), axis=1))/U < 0.15:
@@ -430,6 +431,29 @@ def move_paths(rp, moves, U, reach=0.5, sigma=0.4, damp=1.0, baseline=None):
             wy = np.clip(((cy+reach*U)-P[:, 1])/(reach*U), 0, 1) if kind == 'top' else np.clip((P[:, 1]-(cy-reach*U))/(reach*U), 0, 1)
             num += wx*wy*d; den += wx
         out.append(dict(r, P=np.c_[P[:, 0], P[:, 1]+num/np.maximum(1.0, den)]))
+    return out
+
+def fit_levels(rows, U, scale=(0.9, 1.1)):
+    """one vertical shift and scale for the whole word (height h -> a*h + b, h in U above the baseline) that best
+    brings all its tops and bottoms to their levels at once: what most of them share (the reference sitting higher
+    or lower than the logo) is corrected for the whole word, so a long straight stroke stays straight"""
+    pts = [(r['new'], r['logo']) for r in rows if r['what'].split(' (')[0] in ('top level', 'bottom level') and r.get('logo') is not None]
+    if not pts:
+        return 1.0, 0.0
+    h, t = np.array(pts, float).T
+    if len(pts) >= 3 and np.ptp(h) > 0.3:
+        a, b = np.polyfit(h, t, 1)
+        a = float(np.clip(a, *scale)); b = float(np.median(t-a*h))
+    else:
+        a, b = 1.0, float(np.median(t-h))
+    return a, b
+
+def level_paths(rp, a, b, baseline, U):
+    """every path's heights mapped h -> a*h + b"""
+    out = []
+    for r in rp:
+        P = np.asarray(r['P'], float); h = (baseline-P[:, 1])/U
+        out.append(dict(r, P=np.c_[P[:, 0], baseline-(a*h+b)*U]))
     return out
 
 def lean_paths(rp, k, baseline):

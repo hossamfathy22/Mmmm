@@ -189,14 +189,17 @@ const STEPS = {
       <div class="row">الوحدة (بكسل): <input type="number" step="0.01" id="inU" value="${(st.U || 0).toFixed(2)}"></div>
       <p class="muted">البكسل الواحد في الصورة = <b id="pxU">${(1 / (st.U || 1)).toFixed(3)}</b> من الوحدة. أي فرق أصغر من ذلك ليس حقيقياً.</p>
       <h3>خط القاعدة لكل سطر</h3><p class="muted">لكل سطر في الشعار خط قاعدته (السطر ١ هو الأعلى)، وكل خطوة تقيس بخط قاعدة السطر الذي تعمل عليه. اقترحه البرنامج من أسفل الحبر في كل سطر؛ الخطوط مرسومة على الشعار بأسمائها. صحّح خط السطر الذي فيه الحروف العربية.</p>
+      <h3>طرق جديدة تحت التجربة</h3><p class="muted">كل طريقة جديدة تبدأ مطفأة. شغّلها لهذا المشروع لتقارنها بالطريقة المعتمدة على الشعار نفسه؛ لا تصير افتراضية إلا بعد اعتمادك.</p><div id="optBox"></div>
       <div id="rowBases">${(Object.keys(st.row_baselines || {}).length ? Object.entries(st.row_baselines) : [['0', st.baseline || 0]]).sort((a, b) => +a[0] - +b[0]).map(([r, y]) => `<div class="row">السطر ${+r + 1}: <input type="number" step="0.01" data-rowbase="${r}" value="${(+y).toFixed(2)}"> <button class="btn" data-rowpick="${r}">انقر عليه في الشعار</button></div>`).join('')}</div>`;
     tool('ارسم الوحدة', 'unit', 'اسحب من أعلى الحرف إلى أسفله.');
     tool('حدّد خط القاعدة', 'baseline', 'انقر على خط القاعدة.');
     document.querySelectorAll('[data-rowpick]').forEach(b => b.onclick = () => { S.rowPick = b.dataset.rowpick; setTool('baseline', 'انقر على خط قاعدة السطر ' + (+S.rowPick + 1) + '.'); });
+    api('/api/options').then(os => { $('#optBox').innerHTML = os.map(o => `<label class="row"><input type="checkbox" data-opt="${o.key}" ${((st.options || {})[o.key] ?? o.default) ? 'checked' : ''}> ${o.name}</label>`).join('') || '<p class="muted">لا شيء الآن.</p>'; });
     btn('احفظ', async () => { try {
       const rb = {}; document.querySelectorAll('[data-rowbase]').forEach(i => rb[i.dataset.rowbase] = +i.value);
-      const r = await post(`/api/projects/${S.id}/settings`, { U: +$('#inU').value, baseline: rb['0'] != null ? rb['0'] : st.baseline, row_baselines: rb });
-      S.state.U = r.U; S.state.baseline = r.baseline; S.state.row_baselines = r.row_baselines; $('#pxU').textContent = (1 / r.U).toFixed(3); drawSettings(r.U, rowBases()); hint('حُفظت.'); } catch (e) { fail(e); } }, true);
+      const opts = {}; document.querySelectorAll('[data-opt]').forEach(i => opts[i.dataset.opt] = i.checked);
+      const r = await post(`/api/projects/${S.id}/settings`, { U: +$('#inU').value, baseline: rb['0'] != null ? rb['0'] : st.baseline, row_baselines: rb, options: opts });
+      S.state.options = r.options; S.state.U = r.U; S.state.baseline = r.baseline; S.state.row_baselines = r.row_baselines; $('#pxU').textContent = (1 / r.U).toFixed(3); drawSettings(r.U, rowBases()); hint('حُفظت.'); } catch (e) { fail(e); } }, true);
     $('#inU').oninput = () => drawSettings(+$('#inU').value, rowBases());
     document.querySelectorAll('[data-rowbase]').forEach(i => i.oninput = () => drawSettings(+$('#inU').value, rowBases()));
     drawSettings(st.U, rowBases());
@@ -348,6 +351,7 @@ const STEPS = {
         .concat(w.pieces.map(q => `<option value="${q.id}" ${cur === q.id ? 'selected' : ''}>${q.id} ${KIND[q.kind]} (${(+q.length).toFixed(2)})</option>`)).join('');
       let h = `<h3>قطع الشعار</h3><p class="muted">كل ضربة من الشعار مقطوعة حيث تلمس خط الاتصال، ولكل قطعة نوعها: قائم، عُروة، سن، ذيل، قوس، وصلة.</p>
         <p><img src="/api/projects/${S.id}/file/pieces.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
+        ${w.pen_only ? '<p class="muted">كل ضربة مرسومة بقلم الشعار. يمكنك استبدال أي ضربة بقطعة من الشعار من الجدول.</p>' : ''}
         <h3>الوصفة: قطعة من الشعار لكل ${w.source === 'drawing' ? 'ضربة من رسمك' : 'قطعة من المرجع'}</h3><p class="muted">اقترح البرنامج لكل ${w.source === 'drawing' ? 'ضربة من رسمك قطعة من الشعار من نوع لونها' : 'قطعة من المرجع قطعة من الشعار من النوع نفسه'}، وأقربها طولاً وارتفاعاً. غيّر ما تراه ثم أعد البناء. «قلم الشعار» يرسم القطعة بقواعد سُمك الشعار، و«احذفها» يسقطها.</p>
         <table><tr><th>${w.source === 'drawing' ? 'الضربة' : 'المرجع'}</th><th>الحرف</th><th>نوعها</th><th>الطول</th><th>قطعة الشعار</th><th>انحناء القطعة الباقي</th></tr>`;
       for (const r of w.recipe) h += `<tr><td>${r.ref}</td><td>${r.letter}</td><td>${KIND[r.kind] || r.kind}</td><td class="num">${(+r.length).toFixed(2)}</td>
@@ -355,9 +359,9 @@ const STEPS = {
       h += `</table><div class="row"><button class="btn" id="bRecompose">أعد البناء بهذه الوصفة</button></div>
         <p><img src="/api/projects/${S.id}/file/word_pieces.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>`;
       return h; };
-    const compose = async (choice, source) => { try { hint('يبني من قطع الشعار…');
+    const compose = async (choice, source, penOnly) => { try { hint('يبني من قطع الشعار…');
       const dp = {}; if ($('#nwDot2').value) dp['2'] = $('#nwDot2').value; if ($('#nwDot3').value) dp['3'] = $('#nwDot3').value;
-      S.state.word = await post(`/api/projects/${S.id}/compose`, { text: $('#nwText').value, logo_text: $('#nwLogoText').value || null, dot_parts: dp, choice, pressure: $('#nwPress').checked, source: source || 'font' });
+      S.state.word = await post(`/api/projects/${S.id}/compose`, { text: $('#nwText').value, logo_text: $('#nwLogoText').value || null, dot_parts: dp, choice, pressure: $('#nwPress').checked, source: source || 'font', pen_only: !!penOnly });
       hint(''); S.state.word_check = null; $('#rcRes').innerHTML = ''; showWord(); } catch (e) { fail(e); } };
     const fitH = lf => !lf ? '' : lf.too_heavy ? `<p class="bad">المرجع أثقل من الشعار ${(lf.weight / lf.logo_weight).toFixed(1)}×: حروفه تتلاصق، فخطوط وسطه لا تحمل بنية حروفه، والكلمة المرسومة منه لا يُعتمد عليها. اختر مرجعاً أخف (الخطوة ٧).</p>` : `<p>اختبار المرجع حرفاً حرفاً (كل حرف من حروف الشعار أُخفي ثم توقَّعه المرجع): ${lf.letters.map(l => `<span class="${l.close ? 'good' : 'bad'}" style="${l.relevant === false ? 'opacity:.4' : 'font-weight:bold'}">${l.char} ${(+l.distance).toFixed(3)}</span>`).join(' · ')}
       <span class="muted">(البُعد بوحدة الشعار؛ القريب أقل من نصف عرض ضربة: ${(0.5 * lf.stroke).toFixed(3)}؛ الغامق حروف هذه الكلمة أو أقاربها)</span>
@@ -371,7 +375,7 @@ const STEPS = {
       $('#nwRes').innerHTML = fitH(S.state.word.letter_fit) + gateH + `<p><img src="/api/projects/${S.id}/file/word.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
       ${S.state.word.widen == null ? '' : `<p class="muted">نسبة العرض من الشعار: ${S.state.word.widen}. ما ليس له عائلة في الشعار: ${Object.values(S.state.word.odd || {}).reduce((a, b) => a + b, 0)}.</p>`}` + showPieces();
       const rb = $('#bRecompose'); if (rb) rb.onclick = () => { const ch = {}; document.querySelectorAll('[data-rc]').forEach(x => { const r = S.state.word.recipe.find(y => y.ref === x.dataset.rc);
-        if (x.value !== (r.proposed || '')) ch[x.dataset.rc] = x.value; }); compose(ch, S.state.word.source); }; };
+        ch[x.dataset.rc] = x.value; }); compose(ch, S.state.word.source, S.state.word.pen_only); }; };   // every row as it stands
     const WHAT = t => t.replace('edge direction', 'اتجاه حافة').replace('stroke width', 'عرض ضربة').replace('height level', 'مستوى ارتفاع').replace('counter height', 'ارتفاع فراغ داخلي')
       .replace('dot gap above', 'فراغ النقاط فوق').replace('dot gap below', 'فراغ النقاط تحت').replace('corner outer', 'زاوية خارجية').replace('corner inner', 'زاوية داخلية').replace(': turn', ': انعطاف').replace(': radius', ': نصف قطر')
       .replace(' (same place in the logo)', ' (مكانها نفسه في الشعار)').replace(/thickness at (\d+)-(\d+) deg/, 'السُّمك في الاتجاه $1–$2°').replace('pen angle', 'زاوية القلم').replace('median thickness', 'السُّمك الوسيط')

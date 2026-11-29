@@ -67,6 +67,11 @@ def parts(pid: str):
     p = P(pid)
     return J([dict(name=q['name'], bbox=q['bbox'], row=q['row'], d=svg_d(q['outlines'])) for q in p.state.get('parts', [])])
 
+@app.get('/api/options')
+def options_list():
+    from .core.options import DEFAULTS, NAMES
+    return J([dict(key=k, default=v, name=NAMES.get(k, k)) for k, v in DEFAULTS.items()])
+
 @app.post('/api/projects/{pid}/settings')
 def settings(pid: str, body: dict):
     p = P(pid)
@@ -157,7 +162,8 @@ def compose(pid: str, body: dict):
     p = P(pid)
     try:
         return J(p.compose_word(body['text'], logo_text=body.get('logo_text'), dot_parts=body.get('dot_parts'),
-                                choice=body.get('choice'), pressure=bool(body.get('pressure')), source=body.get('source', 'font')))
+                                choice=body.get('choice'), pressure=bool(body.get('pressure')), source=body.get('source', 'font'),
+                                pen_only=bool(body.get('pen_only'))))
     except ValueError as e:
         raise HTTPException(400, str(e))
 

@@ -258,6 +258,10 @@ class Project:
     def _new_word_curved(self, text, logo_text=None, dot_parts=None):
         """a curved logo: the reference's centre-lines kept curved, drawn with the logo's thickness (by direction,
         swelling); the logo's own dot strokes by their count"""
+        if self.opt('unified_recheck'):
+            # the same word drawn by the pieces machinery with every stroke the logo's pen: one complete measure-and-
+            # apply (levels, lean held, dots, thickness), and any stroke can be swapped for a piece of the logo
+            return self.compose_word(text, logo_text, dot_parts, source='font', pen_only=True)
         full = self.state['full']; U = self.state['U']; base = self.baseline_for(full['parts'])
         lm = self.state.get('letters') or {}
         logo_text = logo_text or ''.join(n for n in (lm.get('names') or []) if n)
@@ -344,7 +348,7 @@ class Project:
         self.save()
         return self.state['drawing']
 
-    def _pieces_parts(self, text, source='font', logo_text=None, dot_parts=None):
+    def _pieces_parts(self, text, source='font', logo_text=None, dot_parts=None, pen_only=False):
         """what a word from the logo's pieces is built from: the logo's pieces, the new word's pieces (from the reference
         or from the designer's drawing) and its dots"""
         if source != 'drawing' and not self.state.get('font'):
@@ -357,7 +361,7 @@ class Project:
         lib = PC.library(polys, U, base)
         cv2.imwrite(self.f('pieces.png'), PC.sheet(polys, lib, U, base))
         dps = {int(n): self.polys[k] for n, k in (dot_parts or {}).items() if k in self.polys}
-        out = dict(polys=polys, U=U, base=base, body=body, m=m, lib=lib, source=source)
+        out = dict(polys=polys, U=U, base=base, body=body, m=m, lib=lib, source=source, pen_only=pen_only)
         if source == 'drawing':
             if not os.path.exists(self.f('drawing.svg')):
                 raise ValueError('ارفع رسمك للكلمة أولاً')
@@ -373,10 +377,11 @@ class Project:
             font = open(self.f(self.state['font']), 'rb').read()
             s, widen = CRV.placement(font, logo_text, body, U, base)
             L = CRV.ref_letters(font, text, U, base, s, widen, x_right=body.bounds[2])
-            rp = PC.ref_pieces(L, U, base)
-            # the gate: the logo's own word rebuilt from its own pieces the same way, laid on the logo
-            Ly = CRV.ref_letters(font, logo_text, U, base, s, widen, x_right=body.bounds[2]); rpy = PC.ref_pieces(Ly, U, base)
-            gy, _ = PC.compose(rpy, lib, m, U, PC.propose(rpy, lib, U))
+            rp = PC.ref_pieces(L, U, base, cut=not pen_only)
+            # the gate: the logo's own word rebuilt the same way (pieces, or the pen), laid on the logo
+            Ly = CRV.ref_letters(font, logo_text, U, base, s, widen, x_right=body.bounds[2]); rpy = PC.ref_pieces(Ly, U, base, cut=not pen_only)
+            py = PC.propose(rpy, lib, U)
+            gy, _ = PC.compose(rpy, lib, m, U, {k: None for k in py} if pen_only else py)
             from shapely import affinity
             gate = max(affinity.translate(gy, dx, 0).intersection(body).area/max(affinity.translate(gy, dx, 0).union(body).area, 1e-9)
                        for dx in np.arange(-0.6*U, 0.6*U, 2.0))
@@ -385,10 +390,11 @@ class Project:
         return out
 
     def _pieces_build(self, B, choice=None, pressure=False):
+        """the word from the parts: the program's choice of a logo piece for each new piece (every stroke with the logo's
+        pen, for a word drawn with the pen), the designer's changes on top"""
         gain = B.get('gain', 1.0)
-        """the word from the parts: the program's choice of a logo piece for each new piece, the designer's changes on top"""
         proposal = PC.propose(B['rp'], B['lib'], B['U'])
-        ch = dict(proposal)
+        ch = {k: None for k in proposal} if B.get('pen_only') else dict(proposal)
         for k, v in (choice or {}).items():
             if k in ch:
                 ch[k] = v or None
@@ -400,13 +406,13 @@ class Project:
         g = smooth_geom(g, B['U'])
         return g, placed, proposal
 
-    def compose_word(self, text, logo_text=None, dot_parts=None, choice=None, pressure=False, source='font'):
+    def compose_word(self, text, logo_text=None, dot_parts=None, choice=None, pressure=False, source='font', pen_only=False):
         """the new word from the logo's pieces: the new word's pieces from the reference (cut and named as the logo's) or
         from the designer's drawing (each stroke in the colour of its kind), the program's choice of a logo piece for
         each (choice overrides it: {piece: logo piece, or 'skip', or '' for the pen}), each laid along its path, its
         thickness by the logo's pen, its own swelling and ends kept; the joins drawn with the logo's thickness; the
         logo's own dots"""
-        B = self._pieces_parts(text, source, logo_text, dot_parts)
+        B = self._pieces_parts(text, source, logo_text, dot_parts, pen_only=pen_only)
         g, placed, proposal = self._pieces_build(B, choice, pressure)
         U, base, lib, rp = B['U'], B['base'], B['lib'], B['rp']
         cv2.imwrite(self.f('word_pieces.png'), PC.word_sheet(g, rp, placed, lib, U, base))
@@ -418,7 +424,7 @@ class Project:
         self.state['word'] = dict(text=text, style='pieces', source=source, placed_by=B['placed_by'], logo_text=B['logo_text'], dot_parts=dot_parts,
                                   scale=B['scale'], widen=B['widen'], gate=B['gate'], letter_fit=B.get('letter_fit'), recipe=recipe,
                                   pieces=[{k: v for k, v in q.items() if k not in ('P', 'W', 'ink')} for q in lib],
-                                  choice=choice or {}, pressure=bool(pressure), path=geom_path(g), odd={})
+                                  choice=choice or {}, pressure=bool(pressure), pen_only=bool(pen_only), path=geom_path(g), odd={})
         self.state['word_check'] = None
         self.save()
         return self.state['word']
@@ -430,7 +436,7 @@ class Project:
         levels, the uprights leaned as the logo's), the word built again from its pieces, the dots put at the logo's
         gap, and measured again, until nothing is off"""
         w = self.state['word']
-        B = self._pieces_parts(w['text'], w.get('source', 'font'), w.get('logo_text'), w.get('dot_parts'))
+        B = self._pieces_parts(w['text'], w.get('source', 'font'), w.get('logo_text'), w.get('dot_parts'), pen_only=w.get('pen_only', False))
         U, base, m = B['U'], B['base'], B['m']
         logo_full = CRV.full(CRV.measure(B['polys'], U), U, base, m['table'], geom=B['body'])
         logo_full = dict(m, extremes=logo_full['extremes'], slant=logo_full['slant'])
@@ -445,6 +451,7 @@ class Project:
         gap_a, gap_b = (gap_a if gap_a is not None else gap_b), (gap_b if gap_b is not None else gap_a)
 
         keep_lean = [None]
+        fitted = [False]
 
         def measure(g):
             body, dots = RCK.split_dots(g, U)
@@ -509,9 +516,18 @@ class Project:
                 k = ks[int(np.argmin([abs(v-want) for v in vs]))]
                 rp0 = PC.lean_paths(base_rp, k, base); B['rp'] = rp0
                 g, m_ = build_measure(); body, dots, parts, nm, rows = m_
-            # 2. the tops and bottoms to the logo's levels (from the word as it is now)
-            moves = [(r['at'][0], r['at'][1], (r['new']-r['logo'])*U, r['what'].split()[0]) for r in rows if r['what'].split(' (')[0] in ('top level', 'bottom level') and not r['ok']]
-            rp0 = PC.move_paths(rp0, moves, U); B['rp'] = rp0
+            # 2. the tops and bottoms to the logo's levels (from the word as it is now): first what they share, for the
+            #    whole word at once (one shift and scale: straight strokes stay straight), then, in later rounds, only
+            #    what is still off, point by point
+            off_levels = [r for r in rows if r['what'].split(' (')[0] in ('top level', 'bottom level') and not r['ok']]
+            # (only for a word placed from the reference, which sits higher or lower than the logo as a whole; the
+            #  designer's drawing is the designer's own placement on their lines, not shifted as a block)
+            if off_levels and not fitted[0] and self.opt('unified_recheck') and w.get('source', 'font') == 'font':
+                a, b = PC.fit_levels(rows, U)
+                rp0 = PC.level_paths(rp0, a, b, base, U); B['rp'] = rp0; fitted[0] = True
+            else:
+                moves = [(r['at'][0], r['at'][1], (r['new']-r['logo'])*U, r['what'].split()[0]) for r in off_levels]
+                rp0 = PC.move_paths(rp0, moves, U); B['rp'] = rp0
             # 3. thickness: each direction brought towards the logo's (the logo's table over the word's, half a step
             #    at a time, carried from round to round: the measure answers unevenly)
             if any(r['what'].startswith('thickness at') or r['what'] in ('pen angle', 'median thickness') for r in rows if not r['ok']):
