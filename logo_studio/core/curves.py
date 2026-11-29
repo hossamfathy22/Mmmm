@@ -299,13 +299,21 @@ def letter_joins(letters, U, reach=0.6):
             out.append(np.linspace(best[1], best[2], 12))
     return out
 
-def stroke_ink(P, m, U, swell=True):
-    """one centre-line drawn with the logo's thickness: the table by direction and the swelling along the stroke"""
+def stroke_ink(P, m, U, swell=True, ends=None, fade=0.3):
+    """one centre-line drawn with the logo's thickness: the table by direction and the swelling along the stroke.
+    ends ('end' free / 'joint' meeting another stroke, at each end): the swelling belongs to a free end (where the
+    brush comes in or lifts off); where the stroke meets another it keeps its full thickness, faded in over fade U, so
+    the strokes run into each other without a bulge or a waist"""
     D = np.array([_dir(P, j) for j in range(len(P))])
     W = np.array([table_width(m['table'], d) for d in D])
     sl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; L = sl[-1]
     if swell and m.get('swell') and L > 0.6*U:
-        c = (np.arange(10)+0.5)/10; W = W*np.interp(sl/L, np.r_[0, c, 1], np.r_[m['swell'][0], m['swell'], m['swell'][-1]])
+        c = (np.arange(10)+0.5)/10; f = np.interp(sl/L, np.r_[0, c, 1], np.r_[m['swell'][0], m['swell'], m['swell'][-1]])
+        if ends is not None:
+            for e, dist in ((0, sl), (1, L-sl)):
+                if ends[e] == 'joint':
+                    w = np.clip(1-dist/(fade*U), 0, 1); f = f+(1-f)*w
+        W = W*f
     return _sweep(P[::2], W[::2], U)
 
 DOTS = {'ب': 1, 'ت': 2, 'ث': 3, 'ج': 1, 'خ': 1, 'ذ': 1, 'ز': 1, 'ش': 3, 'ض': 1, 'ظ': 1, 'غ': 1, 'ف': 1, 'ق': 2, 'ن': 1, 'ي': 2, 'ة': 2}

@@ -160,7 +160,29 @@ def chain(strokes, U, tol=0.06, straight=150.0):
         ea = S[i]['ends'][1-ei]; eb = S[j]['ends'][1-ej]
         S[i] = dict(P=np.vstack([A, B[1:]]), ends=[ea, eb]); del S[j]
 
-def ref_pieces(letters, U, baseline, cut=True):
+def _out_dir(P, at_end, k=4):
+    """the direction a centre-line leaves by at one of its ends (outwards)"""
+    P = np.asarray(P, float); Q = P[::-1] if at_end else P
+    k = min(k, len(Q)-1); v = Q[0]-Q[k]
+    return v/max(np.linalg.norm(v), 1e-9)
+
+def _trim(P, at_end, d):
+    """a centre-line shortened by d at one end"""
+    P = np.asarray(P, float); Q = P[::-1] if at_end else P
+    sl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]
+    Q = Q[sl >= d] if (sl >= d).sum() >= 3 else Q
+    return Q[::-1] if at_end else Q
+
+def smooth_join(Pa, ea, Pb, eb, n=16):
+    """the join between two letters as a curve that leaves the first stroke the way it was going and enters the
+    second the way it goes on (a straight segment between two ends at different heights and angles kinks)"""
+    a, b = np.asarray(Pa, float)[-1 if ea else 0], np.asarray(Pb, float)[-1 if eb else 0]
+    ta, tb = _out_dir(Pa, ea), -_out_dir(Pb, eb); m = float(np.linalg.norm(b-a))
+    t = np.linspace(0, 1, n)[:, None]
+    h00, h10, h01, h11 = 2*t**3-3*t**2+1, t**3-2*t**2+t, -2*t**3+3*t**2, t**3-t**2
+    return h00*a+h10*m*ta+h01*b+h11*m*tb
+
+def ref_pieces(letters, U, baseline, cut=True, smooth_joins=False):
     """the reference word's centre-lines cut and named the same way as the logo's: [{'id', 'char', 'letter', 'kind',
     'P', 'ends' (what each end of the piece meets: 'end' free, 'joint' another piece)}]. cut=False keeps each stroke
     whole (a word drawn with the logo's pen: no piece boundaries to swell at)"""
@@ -202,7 +224,18 @@ def ref_pieces(letters, U, baseline, cut=True):
         _, ra, ea, rb, eb = best
         a, b = ra['P'][-1 if ea else 0], rb['P'][-1 if eb else 0]
         ra['ends'][ea] = rb['ends'][eb] = 'joint'
-        out.append(dict(id='r%02d' % len(out), char=ra['char']+rb['char'], letter=li, P=np.linspace(a, b, 12), ends=['joint', 'joint'],
+        if smooth_joins:
+            # a step in height between the two letters spread over a longer run: the join starts a little inside
+            # each stroke (a short steep bridge would be drawn thick by a pen that is thin across and thick on a slope)
+            for r_, e_ in ((ra, ea), (rb, eb)):
+                if r_['length'] > 0.8:
+                    r_['P'] = _trim(r_['P'], e_, 0.25*U)
+                    r_['length'] = round(float(np.sum(np.linalg.norm(np.diff(r_['P'], axis=0), axis=1))/U), 3)
+            a, b = ra['P'][-1 if ea else 0], rb['P'][-1 if eb else 0]
+            P = smooth_join(ra['P'], ea, rb['P'], eb)
+        else:
+            P = np.linspace(a, b, 12)
+        out.append(dict(id='r%02d' % len(out), char=ra['char']+rb['char'], letter=li, P=P, ends=['joint', 'joint'],
                         kind='join', length=round(float(np.linalg.norm(b-a)/U), 3), height=round(float((baseline-min(a[1], b[1]))/U), 3)))
     return out
 
@@ -319,7 +352,7 @@ def place(q, r, U, keep=0.5, n=200, m=None, pressure=False, gain=1.0):
         across = np.clip(gain*tgt/np.maximum(Wr, 1e-6), 0.5, 2.0)
     return warp(q['ink'], P, P2, across), P2, dict(rev=bool(rev), fit=round(res/U, 3), keep=round(kp, 2), stretch=round(float(np.sum(np.linalg.norm(np.diff(R, axis=0), axis=1))/max(np.sum(np.linalg.norm(np.diff(P, axis=0), axis=1)), 1e-9)), 2))
 
-def compose(rp, lib, m, U, choice, seam=0.15, pressure=False, keep=0.5, gain=1.0):
+def compose(rp, lib, m, U, choice, seam=0.15, pressure=False, keep=0.5, gain=1.0, joint_ends=False):
     """the word: every reference piece replaced by its logo piece (its own ink and curve, laid along the reference's
     piece and bent to meet its ends), the pieces with no stand-in (joins) drawn with the logo's thickness rules"""
     by = {q['id']: q for q in lib}
@@ -330,7 +363,7 @@ def compose(rp, lib, m, U, choice, seam=0.15, pressure=False, keep=0.5, gain=1.0
             placed.append(dict(ref=r['id'], piece='skip')); continue               # the designer dropped this piece
         q = by.get(c)
         if q is None:
-            ink.append(CV.stroke_ink(r['P'], m, U)); placed.append(dict(ref=r['id'], piece=None)); continue
+            ink.append(CV.stroke_ink(r['P'], m, U, ends=r['ends'] if joint_ends else None)); placed.append(dict(ref=r['id'], piece=None)); continue
         g, P2, info = place(q, r, U, keep=r.get('keep', keep), m=m, pressure=pressure, gain=gain)
         # a free end where the piece itself was cut (both its ends met other strokes in the logo): the cut trimmed
         # off and a round end drawn in the logo's pen instead

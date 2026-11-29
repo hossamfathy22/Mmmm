@@ -377,9 +377,9 @@ class Project:
             font = open(self.f(self.state['font']), 'rb').read()
             s, widen = CRV.placement(font, logo_text, body, U, base)
             L = CRV.ref_letters(font, text, U, base, s, widen, x_right=body.bounds[2])
-            rp = PC.ref_pieces(L, U, base, cut=not pen_only)
+            rp = PC.ref_pieces(L, U, base, cut=not pen_only, smooth_joins=self.opt('joint_ends'))
             # the gate: the logo's own word rebuilt the same way (pieces, or the pen), laid on the logo
-            Ly = CRV.ref_letters(font, logo_text, U, base, s, widen, x_right=body.bounds[2]); rpy = PC.ref_pieces(Ly, U, base, cut=not pen_only)
+            Ly = CRV.ref_letters(font, logo_text, U, base, s, widen, x_right=body.bounds[2]); rpy = PC.ref_pieces(Ly, U, base, cut=not pen_only, smooth_joins=self.opt('joint_ends'))
             py = PC.propose(rpy, lib, U)
             gy, _ = PC.compose(rpy, lib, m, U, {k: None for k in py} if pen_only else py)
             from shapely import affinity
@@ -398,7 +398,7 @@ class Project:
         for k, v in (choice or {}).items():
             if k in ch:
                 ch[k] = v or None
-        g, placed = PC.compose(B['rp'], B['lib'], B['m'], B['U'], ch, pressure=pressure, gain=gain)
+        g, placed = PC.compose(B['rp'], B['lib'], B['m'], B['U'], ch, pressure=pressure, gain=gain, joint_ends=self.opt('joint_ends'))
         g = unary_union([g]+B['dots'](B['rp'])).buffer(0)
         # specks left where pieces meet are not ink; the rough edges of pieces cut, moved and joined made smooth (the
         # logo's own edges, not the raster's), its corners kept
