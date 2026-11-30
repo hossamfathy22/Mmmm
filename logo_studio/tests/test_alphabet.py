@@ -1,6 +1,6 @@
 """Stage 4 on Makita (core/alphabet.py): the whole table drawn in the logo's style. Every glyph of the table is drawn,
 on the logo's baseline, with the logo's pen; the logo's own letters come from the designer's points; the statuses
-follow what the logo shows (the ba and nun shapes share the ya's tooth: tested; a bowl the logo never draws: unseen);
+follow what the logo shows (the ba and nun shapes share the ya's tooth: shared; a bowl the logo never draws: unseen);
 two dots are the logo's dash."""
 import os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -20,7 +20,7 @@ def test_alphabet_makita():
     for k in ('م/initial', 'ا/final', 'ك/initial', 'ي/medial', 'ت/medial'):
         assert G[k]['status'] == 'logo', k
     for k in ('ب/initial', 'ب/medial', 'ن/initial', 'ث/medial'):
-        assert G[k]['status'] == 'tested', (k, G[k])
+        assert G[k]['status'] == 'shared', (k, G[k])
     assert G['ب/isolated']['status'] == 'unseen' and 'bowl' in G['ب/isolated']['unseen']
     assert G['ت/initial']['dots'] and G['ب/medial']['dots'] and not G['ا/isolated']['dots']
     B, U = r['baseline'], r['U']

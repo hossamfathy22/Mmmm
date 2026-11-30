@@ -4,7 +4,8 @@ Every glyph of the table is drawn by the handles of stage 3 (core/style.py), lea
 those the designer marked as the logo's signature. Its status says how far it can be trusted:
 
   - logo:    the logo has this letter in this form: it is drawn from the designer's own points;
-  - tested:  every role it uses is shown by at least two of the logo's letters (so stage 3 could test it honestly);
+  - shared:  every role it uses is shown by at least two of the logo's letters (stage 3 could test those roles
+             honestly on the logo's letters; the glyph itself is not tested: the logo does not have it);
   - single:  a role it uses is shown by one letter of the logo only: learnt, but never tested;
   - unseen:  a role it uses is not in the logo at all: drawn from the nearest of the logo's other pieces, a guess the
              designer should look at.
@@ -21,8 +22,8 @@ from . import style as ST
 
 FORMS = ('isolated', 'final', 'medial', 'initial')
 FORMS_AR = {'isolated': 'منفرد', 'final': 'أخير', 'medial': 'وسط', 'initial': 'أول'}
-STATUS_AR = {'logo': 'من الشعار', 'tested': 'مُختبَر', 'single': 'من حرف واحد', 'unseen': 'غير موجود في الشعار'}
-RANK = {'logo': 0, 'tested': 1, 'single': 2, 'unseen': 3}
+STATUS_AR = {'logo': 'من الشعار', 'shared': 'أدواره في حرفين من الشعار', 'single': 'من حرف واحد', 'unseen': 'غير موجود في الشعار'}
+RANK = {'logo': 0, 'shared': 1, 'single': 2, 'unseen': 3}
 
 
 def _roles_of(C):
@@ -105,10 +106,10 @@ def generate(view, lean, alif_px, signature=(), dots=None):
             else:
                 C, why = ST.synth(M, g, 0.0, lean)
                 roles = _roles_of(C)
-                status = 'tested'
+                status = 'shared'
                 for r in roles:
                     k = len(shown.get(r, ()))
-                    st = 'unseen' if k == 0 else ('single' if k == 1 else 'tested')
+                    st = 'unseen' if k == 0 else ('single' if k == 1 else 'shared')
                     if RANK[st] > RANK[status]:
                         status = st
                 if 'direction' in why:
@@ -141,7 +142,7 @@ def svg_path(geom):
     return ' '.join(d)
 
 
-COL = {'logo': (40, 40, 40), 'tested': (30, 120, 60), 'single': (200, 130, 20), 'unseen': (200, 50, 50)}
+COL = {'logo': (40, 40, 40), 'shared': (30, 120, 60), 'single': (200, 130, 20), 'unseen': (200, 50, 50)}
 
 
 def sheet(res, font_path=None, cell=150, pad=14):

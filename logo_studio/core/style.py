@@ -55,7 +55,7 @@ def chain(glyph):
         for k, idx in enumerate(s['anchors']):
             rin = ('start' if si == 0 else 'lift') if k == 0 else _role_at(s['roles'], k-1)
             rout = _role_at(s['roles'], k) if k < len(s['anchors'])-1 else 'end'
-            out.append(dict(stroke=si, anchor=k, t=P[idx], rin=rin, rout=rout))
+            out.append(dict(stroke=si, anchor=k, idx=int(idx), t=P[idx], rin=rin, rout=rout))
     return out
 
 
@@ -88,6 +88,8 @@ def _lines(C, U, B, key='l'):
     """pen-down polylines in pixels, one per stroke"""
     out = {}
     for c in C:
+        for q in (c.get('via') or []) if key == 'p' else []:              # a part set from the logo: its own corners
+            out.setdefault(c['stroke'], []).append((q[0]*U, B-q[1]*U))
         out.setdefault(c['stroke'], []).append((c[key][0]*U, B-c[key][1]*U))
     return [v for v in out.values() if len(v) >= 2]
 
@@ -114,7 +116,7 @@ def learn(S, U, B):
                 sc = np.mean([iou(draw(_lines(s['C'], U, B), W*U, join, cap), s['ink']) for s in S])
                 if best is None or sc > best[0]:
                     best = (sc, float(W), join, cap)
-    return dict(pieces=pieces, anchors=anchors, W=best[1], join=best[2], cap=best[3], pen_fit=best[0],
+    return dict(pieces=pieces, anchors=anchors, parts=[q for s_ in S for q in parts_of(s_)], W=best[1], join=best[2], cap=best[3], pen_fit=best[0],
                 roles=sorted({p['role'] for p in pieces}), glyphs=sorted({s['glyph'] for s in S}))
 
 
@@ -123,18 +125,26 @@ def _wmedian(v, w):
     return float(v[np.searchsorted(c, c[-1]/2)])
 
 
-def level(M, rin, rout, ht, sigma=0.06):
-    """the logo height for an anchor of this kind at this table height: the anchors of the same kind (both roles,
-    then the role leaving it, then the one arriving, then any), weighted by how near their table height is"""
+def level(M, rin, rout, ht, sigma=0.12, prior=0.03):
+    """the logo height for an anchor of this kind at this table height. Every anchor of the logo votes, weighted by
+    how alike its kind is (both roles meeting at it: 1; the role leaving it, which says what starts there, like a
+    tooth's top: 0.15; the role arriving, but not a stroke's start or a lift, which say nothing: 0.03; else 0.0005:
+    many unlike anchors never outvote one alike) times
+    how near its table height is; the monotone map of all heights votes too, weakly. A kind the logo shows wins even
+    at another table height (every tooth top of a geometric logo stands at one level); a kind it does not show falls
+    to the heights around it."""
     A = M['anchors']
-    for pick in (lambda a: a['rin'] == rin and a['rout'] == rout, lambda a: a['rout'] == rout, lambda a: a['rin'] == rin, lambda a: True):
-        G = [a for a in A if pick(a)]
-        if not G:
-            continue
-        w = np.array([math.exp(-((a['ht']-ht)/sigma)**2) for a in G])
-        if w.sum() > 0.05:
-            return _wmedian([a['hl'] for a in G], w)
-    return monotone(A, ht)
+    def kind(a):
+        if a['rin'] == rin and a['rout'] == rout:
+            return 1.0
+        if a['rout'] == rout:
+            return 0.15
+        if a['rin'] == rin and rin not in ('start', 'lift'):
+            return 0.03
+        return 0.0005
+    v = [a['hl'] for a in A]+[monotone(A, ht)]
+    w = np.array([kind(a)*math.exp(-((a['ht']-ht)/sigma)**2) for a in A]+[prior])
+    return float(np.dot(w, v)/w.sum())                   # a mean: with two or three votes a median just picks one
 
 
 def monotone(A, ht):
@@ -161,6 +171,100 @@ def _axis(a):
 def _sense(axis, ta):
     """the logo's axis turned to go the way the table's piece goes"""
     return axis if _ad(axis, ta) <= 90 else axis-180.0
+
+
+PART_ROLES = ('loop', 'bowl', 'bowl_low', 'cup', 'open_head', 'jaw', 'tail', 'neck')
+
+
+def _runs(C):
+    """the parts of a letter: runs of anchors j-1..k whose pieces all have one shaped role (a head, a bowl, ...)"""
+    out = []; j = 1
+    while j < len(C):
+        r = C[j]['rin']
+        if r in PART_ROLES and C[j]['stroke'] == C[j-1]['stroke']:
+            k = j
+            while k+1 < len(C) and C[k+1]['rin'] == r and C[k+1]['stroke'] == C[j]['stroke']:
+                k += 1
+            out.append((r, j-1, k)); j = k+1
+        else:
+            j += 1
+    return out
+
+
+def _tpoly(glyph, C, a, b):
+    s = glyph['strokes'][C[a]['stroke']]
+    return np.asarray(s['P'], float)[C[a]['idx']:C[b]['idx']+1]
+
+
+def _arc(P):
+    return np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(P, axis=0).T))])
+
+
+def _closed(P):
+    w = np.ptp(P, axis=0).max()
+    return w > 0 and np.hypot(*(P[-1]-P[0])) < 0.35*w
+
+
+def _area(P):
+    x, y = P[:, 0], P[:, 1]
+    return 0.5*float(np.dot(x, np.roll(y, -1))-np.dot(y, np.roll(x, -1)))
+
+
+def parts_of(s):
+    """a logo letter's parts as templates: role, the table's polyline of the part and its anchors' arc positions on
+    it, the designer's anchors of the part (U)"""
+    out = []
+    for r, a, b in _runs(s['C']):
+        tp = _tpoly(s['g'], s['C'], a, b)
+        if len(tp) < 3:
+            continue
+        arc = _arc(tp)
+        out.append(dict(role=r, glyph=s['glyph'], tp=tp, tarc=[float(arc[s['C'][i]['idx']-s['C'][a]['idx']]) for i in range(a, b+1)],
+                        lp=np.array([s['C'][i]['l'] for i in range(a, b+1)])))
+    return out
+
+
+def _at(P, arc, f):
+    """the point at arc length f along P"""
+    f = float(np.clip(f, 0, arc[-1]))
+    i = int(np.clip(np.searchsorted(arc, f)-1, 0, len(P)-2))
+    t = (f-arc[i])/max(1e-9, arc[i+1]-arc[i])
+    return P[i]+t*(P[i+1]-P[i])
+
+
+def transplant(T, tq, tq_arcs, ends_stroke=False):
+    """the logo's part T set for a table part tq: the logo part scaled by how the table's parts differ in size, entered
+    where tq is entered, run the way tq runs; returns the part's polyline (U, starting at 0,0) and where each of tq's
+    anchors falls on it"""
+    tp, lp = T['tp'], T['lp']
+    sp, sq = np.ptp(tp, axis=0), np.ptp(tq, axis=0)
+    k = np.where(sp > 1e-6, sq/np.maximum(sp, 1e-6), 1.0)
+    k = np.array([np.clip(k[0], 0.5, 3.0), np.clip(k[1], 0.8, 1.25)])     # a head widens as it likes, but keeps the logo's levels
+    L = (lp-lp[0])*k                                                      # the logo part, scaled about its entry
+    larc = _arc(L)
+    def tp2l(f):                                                          # table arc on tp -> arc on the logo part
+        return float(np.interp(f, T['tarc'], [larc[min(i, len(larc)-1)] for i in range(len(T['tarc']))]))
+    # a ring when the logo's part is one; or when the table's part closes on itself and ends its stroke (a sad's head):
+    # the logo's part, open where it flows on (the meem's head into its join), is closed there
+    closed = _closed(tq) and ((_closed(tp) and _closed(lp)) or ends_stroke)
+    if closed:
+        n0 = (tq[0]-tq.min(0))/np.maximum(sq, 1e-6)                       # where tq is entered, across its box
+        npn = (tp-tp.min(0))/np.maximum(sp, 1e-6)
+        e = _arc(tp)[int(np.argmin(np.hypot(*(npn-n0).T)))]
+        ring = np.vstack([L, L[:1]]) if np.hypot(*(L[-1]-L[0])) > 1e-6 else L
+        rarc = _arc(ring); start = tp2l(e)
+        # walk the ring from the entry, through its corners, back to the entry
+        corners = sorted(((a_-start) % rarc[-1], i) for i, a_ in enumerate(rarc[:-1]))
+        path = [_at(ring, rarc, start)]+[ring[i] for d, i in corners if d > 1e-6]+[_at(ring, rarc, start)]
+        path = np.array(path)
+        if (_area(tq) > 0) != (_area(tp) > 0):                            # the other way round the head
+            path = np.vstack([path[:1], path[1:-1][::-1], path[-1:]])
+    else:
+        path = L if (_area(tq) > 0) == (_area(tp) > 0) else L[::-1]          # run the way the table's part runs
+    path = path-path[0]
+    parc = _arc(path); qarc = np.asarray(tq_arcs, float)
+    where = [_at(path, parc, parc[-1]*f/max(1e-9, qarc[-1])) for f in qarc]
+    return path, where
 
 
 def piece(M, role, ta, tl, lean=0.0):
@@ -201,8 +305,39 @@ def synth(M, glyph, x_right, lean=0.0):
     C = chain(glyph); why = {}
     y0 = level(M, C[0]['rin'], C[0]['rout'], float(C[0]['t'][1]))
     C[0]['p'] = np.array([x_right, y0])
-    for a, b in zip(C, C[1:]):
+    runs = {a: (r, a, b) for r, a, b in _runs(C)}
+    i = 0
+    while i < len(C)-1:
+        if i in runs:                                                       # a part the logo shows: set from the logo
+            r, a, b = runs[i]
+            T = [q for q in M.get('parts', []) if q['role'] == r]
+            if T:
+                tq = _tpoly(glyph, C, a, b); qa = _arc(tq)
+                tq_arcs = [float(qa[C[j]['idx']-C[a]['idx']]) for j in range(a, b+1)]
+                T = min(T, key=lambda q: np.abs(np.log(np.maximum(np.ptp(q['tp'], 0), 1e-3)/np.maximum(np.ptp(tq, 0), 1e-3))).sum())
+                ends = b == len(C)-1 or C[b+1]['stroke'] != C[b]['stroke']
+                path, where = transplant(T, tq, tq_arcs, ends)
+                path = path+C[a]['p']; parc = _arc(path)
+                for j in range(a+1, b+1):
+                    C[j]['p'] = where[j-a]+C[a]['p']
+                    lo = parc[-1]*tq_arcs[j-a-1]/max(1e-9, tq_arcs[-1]); hi = parc[-1]*tq_arcs[j-a]/max(1e-9, tq_arcs[-1])
+                    C[j]['via'] = [q for q, d in zip(path, parc) if lo+1e-6 < d < hi-1e-6]
+                i = b; continue
+        a, b = C[i], C[i+1]
         t = b['t']-a['t']
+        if b['rin'] == 'lift':                      # the pen lifts: nothing is drawn, the next stroke starts where the table
+            done = C[:i+1]                          # puts it across the body already drawn, at its kind's level
+            tx = np.array([c['t'][0] for c in done]); px = np.array([c['p'][0] for c in done])
+            o = np.argsort(tx); tx, px = tx[o], px[o]
+            if tx[-1]-tx[0] > 1e-3 and tx[0] <= b['t'][0] <= tx[-1]:
+                x = float(np.interp(b['t'][0], tx, px))
+            else:
+                body = [p_['ll']/p_['tl'] for p_ in M['pieces'] if p_['role'] not in ('join', 'lift') and p_['tl'] > 1e-3]
+                k = float(np.median(body)) if body else 1.0
+                near = int(np.argmin(np.abs(tx-b['t'][0])))
+                x = float(px[near]+(b['t'][0]-tx[near])*k)
+            b['p'] = np.array([x, level(M, b['rin'], b['rout'], float(b['t'][1]))])
+            i += 1; continue
         la, ratio, w = piece(M, b['rin'], _ang(t), float(np.hypot(*t)), lean)
         for k in w:
             why.setdefault(k, set()).add(b['rin'])
@@ -215,6 +350,7 @@ def synth(M, glyph, x_right, lean=0.0):
         if L is None or not (0.03 < L < 4.0):
             L = ratio*float(np.hypot(*t))
         b['p'] = a['p']+L*d
+        i += 1
     return C, {k: sorted(v) for k, v in why.items()}
 
 

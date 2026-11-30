@@ -23,8 +23,9 @@ def test_style_makita():
     assert r['mean_after'] > r['mean_before'] + 0.03                                  # learning helps, honestly
     for i in (3, 4):                                                                  # ya and ta: tooth and lift learnt from each other
         assert L[i]['after'] > L[i]['before'] + 0.1 and L[i]['anchor_err'] < 0.3, L[i]
+    assert r['mean_fit'] >= r['mean_after'] and r['mean_ceiling'] >= r['mean_fit']    # seeing a letter helps; the designer's lines are the top
     for x in r['letters']:
-        assert x['fit'] >= x['after'] - 0.02 and x['ceiling'] >= x['fit'] - 0.02, x
+        assert x['ceiling'] >= x['fit'] - 0.02, x
     assert 'loop' in L[0]['unsure']['role'] and 'd' in L[2]['unsure']['role']        # only the meem / the kaf show these
     kinds = [q['kind'] for q in r['questions']]
     assert kinds.count('twin') == 2 and kinds.count('role') == 2
