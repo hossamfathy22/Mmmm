@@ -368,17 +368,25 @@ def _split(q):
     big = max(p.area for p in parts)
     return unary_union([p for p in parts if p.area > 0.2*big]), [p for p in parts if p.area <= 0.2*big]
 
-def word(font_bytes, text, logo_polys, U, baseline, voc=None, widen=1.0, alif_height=None, x_right=None, eps=0.1, rules=None):
+def word(font_bytes, text, logo_polys, U, baseline, voc=None, widen=1.0, alif_height=None, x_right=None, eps=0.1, rules=None, scale=None):
     """the reference word in the logo's vocabulary: returns the letters [{'char', 'name', 'ref', 'skeleton', 'body',
     'marks'}] and the scale used. rules (core/learn.py): besides what snap does with them, each letter is drawn as much
     narrower or wider as the logo draws letters of its kind (with a box / without), about its right edge, and the
-    letters after it close up"""
+    letters after it close up. scale: the reference's size (logo pixels per font unit), as found on the logo's own
+    word; else its alif as tall as the logo, or, in a word without an alif, its tallest letter as tall as the logo
+    (never the font's own units: a word without an alif came out a hundred times too big)"""
     from .reference import shape_word
     voc = voc or vocabulary(logo_polys, U, baseline)
     gl, _ = shape_word(font_bytes, text)
     alif = [g for g in gl if g['char'] == 'ا' and not g['poly'].is_empty]
     ah = alif_height if alif_height else max((baseline-q.bounds[1])/U for q in logo_polys.values())
-    s = ah*U/alif[0]['poly'].bounds[3] if alif else 1.0
+    if scale:
+        s = scale
+    elif alif:
+        s = ah*U/alif[0]['poly'].bounds[3]
+    else:
+        tall = max((g['poly'].bounds[3] for g in gl if not g['poly'].is_empty), default=0)
+        s = ah*U/tall if tall > 0 else 1.0
     T = np.tan(np.radians(voc['lean']))
     lean = lambda q: affinity.affine_transform(q, [1, -T, 0, 1, T*baseline, 0])        # leaned like the logo
     up = {i: affinity.affine_transform(g['poly'], [s*widen, 0, 0, -s, 0, baseline])    # y down, on the logo's baseline
@@ -450,11 +458,13 @@ def make_word(font_bytes, text, logo_polys, U, baseline, logo_text=None, dot_par
     if minor is not None:
         voc['minor'] = list(minor)
     logo_word = unary_union(list(logo_polys.values()))
-    widen = 1.0
+    widen = 1.0; s0 = None
     if logo_text:                                                               # with the rules, the width the boxes give up goes to the other letters
-        L0, _, _ = word(font_bytes, logo_text, logo_polys, U, baseline, voc, rules=rules)
+        L0, s0, _ = word(font_bytes, logo_text, logo_polys, U, baseline, voc, rules=rules)
         r0 = unary_union([l['ref'] for l in L0]); widen = (logo_word.bounds[2]-logo_word.bounds[0])/max(r0.bounds[2]-r0.bounds[0], 1e-6)
-    L, s, _ = word(font_bytes, text, logo_polys, U, baseline, voc, widen=widen, x_right=x_right if x_right is not None else logo_word.bounds[2], rules=rules)
+    # the new word at the size the reference has on the logo's own word (its alif, if any, sets that size)
+    L, s, _ = word(font_bytes, text, logo_polys, U, baseline, voc, widen=widen, x_right=x_right if x_right is not None else logo_word.bounds[2], rules=rules,
+                   scale=s0)
     w, odd = finish(L, U, voc, baseline, floor=min(voc['edge_levels']) if voc['edge_levels'] else None)
     dots = []
     if dot_parts:
