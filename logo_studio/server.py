@@ -244,4 +244,106 @@ def report(pid: str):
     return Response(json.dumps(_np(out), ensure_ascii=False, indent=1), media_type='application/json',
                     headers={'Content-Disposition': 'attachment; filename="logo_report.json"'})
 
+# ---------- the Naskh letter table and its editor (static/table.html): the chart stays on this machine
+TABLE_DIR = os.path.join(ROOT, '_table')                                         # beside the projects (no state.json: not listed as one)
+_chart = {'mtime': None, 'glyphs': None}
+
+
+def _chart_path():
+    return os.environ.get('LOGO_STUDIO_CHART') or os.path.join(TABLE_DIR, 'chart.pdf')
+
+
+def _chart_glyphs():
+    """the chart's letters (table units), read once and again only when the file changes; None without the chart"""
+    from .core import table_build as TBB
+    f = _chart_path()
+    if not os.path.exists(f):
+        return None
+    m = os.path.getmtime(f)
+    if _chart['mtime'] != m:
+        _chart['glyphs'] = TBB.read_chart(f); _chart['mtime'] = m
+    return _chart['glyphs']
+
+
+@app.get('/api/table')
+def table_get():
+    from .core import table_build as TBB
+    spec = TBB.load_spec(); t = json.load(open(TBB.TABLE, encoding='utf-8'))
+    ch = _chart_glyphs() if os.path.exists(_chart_path()) else None
+    status = {k: TBB.passes(k, c, t) if k in t['glyphs'] and 'error' not in c else None for k, c in t['check'].items()}
+    return J(dict(roles=spec['roles'], glyphs=t['glyphs'], check=t['check'], status=status, spec=spec['glyphs'],
+                  chart=ch is not None, in_chart=sorted(ch.keys()) if ch else []))
+
+
+@app.post('/api/table/chart')
+async def table_chart(file: UploadFile = File(...)):
+    """the chart (Sakkal's Arabic Alphabet Chart, vector PDF): kept on this machine only, then every letter is laid again"""
+    from .core import table_build as TBB
+    data = await file.read()
+    os.makedirs(TABLE_DIR, exist_ok=True)
+    tmp = os.path.join(TABLE_DIR, 'chart_new.pdf'); open(tmp, 'wb').write(data)
+    try:
+        TBB.read_chart(tmp)
+    except Exception as e:
+        os.remove(tmp)
+        raise HTTPException(400, 'ليس هذا جدول الحروف المتوقع: %s' % e)
+    os.replace(tmp, os.path.join(TABLE_DIR, 'chart.pdf'))
+    spec = TBB.load_spec(); table, report = TBB.build(spec, _chart_glyphs()); TBB.save(spec, table, report)
+    return table_get()
+
+
+@app.get('/api/table/ink/{letter}/{form}')
+def table_ink(letter: str, form: str):
+    """the chart's letter as an SVG path in table units (y up), for the editor's background"""
+    ch = _chart_glyphs()
+    key = '%s/%s' % (letter, form)
+    if not ch or key not in ch:
+        raise HTTPException(404, 'حمّل جدول الحروف أولاً')
+    g = ch[key]; d = []
+    for q in getattr(g, 'geoms', [g]):
+        for r in [q.exterior]+list(q.interiors):
+            c = list(r.coords); d.append('M' + ' L'.join('%.4f %.4f' % (x, y) for x, y in c) + 'Z')
+    return J(dict(d=' '.join(d), bounds=list(g.bounds)))
+
+
+@app.post('/api/table/glyph/{letter}/{form}')
+def table_glyph(letter: str, form: str, body: dict):
+    """a letter's description as corrected in the editor: kept (the old one saved beside, to go back to), laid onto
+    the chart's letter, checked; the letters sharing its description are laid again too"""
+    import time
+    from .core import table_build as TBB, table as TB
+    key = '%s/%s' % (letter, form); g = body.get('glyph') or {}
+    roles = set(TBB.load_spec()['roles'])
+    if 'same_as' not in g:
+        ss = g.get('strokes') or []
+        if not ss:
+            raise HTTPException(400, 'لا ضربة في الحرف')
+        for s in ss:
+            A = s.get('anchors') or []; R = s.get('roles') or []
+            if len(A) < 2 or any(len(a) != 2 for a in A):
+                raise HTTPException(400, 'كل ضربة نقطتان على الأقل')
+            prev = 0
+            for r in R:
+                if r[0] not in roles or r[1] != prev or r[2] <= r[1]:
+                    raise HTTPException(400, 'أدوار الضربة يجب أن تغطيها كلها بالترتيب')
+                prev = r[2]
+            if prev != len(A)-1:
+                raise HTTPException(400, 'أدوار الضربة يجب أن تغطيها كلها بالترتيب')
+    spec = TBB.load_spec()
+    os.makedirs(os.path.join(TABLE_DIR, 'history'), exist_ok=True)
+    if key in spec['glyphs']:
+        json.dump({key: spec['glyphs'][key]}, open(os.path.join(TABLE_DIR, 'history', '%d_%s_%s.json' % (time.time()*1000, letter, form)), 'w',
+                                                   encoding='utf-8'), ensure_ascii=False)
+    keep = {k: g[k] for k in ('strokes', 'entry', 'exit', 'marks', 'same_as') if k in g}
+    spec['glyphs'][key] = keep
+    t = json.load(open(TBB.TABLE, encoding='utf-8')); ch = _chart_glyphs()
+    for k in [key]+[k for k, v in spec['glyphs'].items() if v.get('same_as') == key]:
+        if ch is not None and k not in ch:
+            continue
+        t['glyphs'][k], t['check'][k] = TBB.build_one(k, spec, ch)
+    TBB.save(spec, t['glyphs'], t['check'])
+    TB._table = None                                                             # read again next time
+    return J(dict(glyph=t['glyphs'][key], check=t['check'][key], status=TBB.passes(key, t['check'][key], t)))
+
+
 app.mount('/', StaticFiles(directory=os.path.join(HERE, 'static'), html=True), name='static')
