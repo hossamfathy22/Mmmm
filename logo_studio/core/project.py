@@ -239,21 +239,49 @@ class Project:
                 gaps[d['where']].append(d['gap'])
         ga = float(np.mean(gaps['above'])) if gaps['above'] else 0.085; gb = float(np.mean(gaps['below'])) if gaps['below'] else 0.04
         font = open(self.f(self.state['font']), 'rb').read()
+        roles = self._learn_roles(font, logo_text, body, U, base, joins, minor) if (self.opt('learned_roles') and logo_text) else None
+        rules = roles['rules'] if roles else None
         r = TRL.make_word(font, text, body, U, base, logo_text=logo_text, dot_parts=dot_parts, gap_above=ga, gap_below=gb,
-                          join_levels=[float(np.mean(joins))] if joins else None, minor=minor)
+                          join_levels=[float(np.mean(joins))] if joins else None, minor=minor, rules=rules)
         gate = None
         if logo_text:                                                           # the logo's own word, rebuilt the same way
             from shapely import affinity
             lb = unary_union(list(body.values()))
-            g0 = TRL.make_word(font, logo_text, body, U, base, logo_text=logo_text, join_levels=[float(np.mean(joins))] if joins else None, minor=minor)['geom']
+            g0 = TRL.make_word(font, logo_text, body, U, base, logo_text=logo_text, join_levels=[float(np.mean(joins))] if joins else None, minor=minor,
+                               rules=rules)['geom']
             gate = round(float(max(affinity.translate(g0, dx, 0).intersection(lb).area/max(affinity.translate(g0, dx, 0).union(lb).area, 1e-9)
                                    for dx in np.arange(-0.6*U, 0.6*U, 2.0))), 3)
         open(self.f('word.wkt'), 'w').write(r['geom'].wkt)
         self._word_files(r['geom'], 'word')
         self.state['word'] = dict(text=text, minor=minor, widen=round(r['widen'], 3), gap_above=ga, gap_below=gb, path=geom_path(r['geom']), gate=gate,
                                   letter_fit=self.letter_fit(font, logo_text, unary_union(list(body.values())), word=text),
-                                  odd={k: len(v) for k, v in r['odd'].items()}); self.save()
+                                  odd={k: len(v) for k, v in r['odd'].items()})
+        if roles:
+            self.state['word']['roles'] = roles
+        self.save()
         return self.state['word']
+
+    def _learn_roles(self, font, logo_text, body, U, base, joins, minor):
+        """what the logo did to each role of the reference's strokes, from the logo's own word, and the test letter by
+        letter (core/learn.py). None when there is no letter map or the reference does not write the word letter for letter"""
+        from . import learn as LRN
+        lm = self.state.get('letters') or {}
+        if not lm.get('paths'):
+            return None
+        dots = {k: int(v) for k, v in (lm.get('dots') or {}).items() if k in self.polys}
+        fam = ((self.state.get('full') or {}).get('unified') or {}).get('edge_angles')
+        LM, _ = LT.letter_map(dict(body, **{k: self.polys[k] for k in dots}), [dict(points=q) for q in lm['paths']], U, base, fam,
+                              names=lm.get('names'), dots=dots)
+        voc = TRL.vocabulary(body, U, base)
+        if joins:
+            voc['join_levels'] = [float(np.mean(joins))]
+        if minor is not None:
+            voc['minor'] = list(minor)
+        res = LRN.learn(font, logo_text, body, LM, U, base, voc)
+        if res is None:
+            return None
+        cv2.imwrite(self.f('roles.png'), LRN.sheet(LM, res, U, base))
+        return _np({k: v for k, v in res.items() if not k.startswith('_')})
 
     def _new_word_curved(self, text, logo_text=None, dot_parts=None):
         """a curved logo: the reference's centre-lines kept curved, drawn with the logo's thickness (by direction,

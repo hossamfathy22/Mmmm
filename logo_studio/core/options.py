@@ -10,10 +10,15 @@ DEFAULTS = {
     # swelling only at its free ends), and the join between two letters is a curve continuing both strokes' directions
     # (else the join closures bulge, the bridges leave a waist, and a straight bridge kinks)
     'joint_ends': False,
+    # a geometric logo's new word: what the logo did to each role of the reference's strokes, learnt from the logo's
+    # own word (the tops of uprights, the slant of a rising stroke, the width of letters with a box), and tested letter
+    # by letter, each letter predicted from the rules of the others (core/learn.py)
+    'learned_roles': False,
 }
 
 NAMES = {
     'unified_recheck': 'القياس والتطبيق الكامل لطريق المرجع في الشعار المنحني (المستويات، الميل، النقاط، السُّمك)',
+    'learned_roles': 'تعلّم أدوار الضربات من كلمة الشعار نفسها (الشعار الهندسي): قمم القوائم والأسنان، وميل الضربة الصاعدة، وعرض الحروف ذات الصندوق؛ مع اختبار كل حرف بقواعد الحروف الأخرى',
     'joint_ends': 'التقاء الضربات: الانتفاخ عند الأطراف الحرة فقط (الضربة بسُمكها حيث تلتقي بأخرى)، والوصلة بين حرفين منحنى يكمل اتجاه الضربتين (بلا نتوء ولا خصر ولا انكسار)',
 }
 

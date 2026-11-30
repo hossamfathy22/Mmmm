@@ -368,11 +368,23 @@ const STEPS = {
       ${lf.word_mean != null ? `<br>لحروف هذه الكلمة: <b class="${lf.word_mean <= 0.5 * lf.stroke ? 'good' : 'bad'}">${(+lf.word_mean).toFixed(3)}</b>` : ''}
       ${lf.letters.some(l => l.relevant !== false && !l.close) ? `<br><b class="bad">المرجع لا يقرب من: ${lf.letters.filter(l => l.relevant !== false && !l.close).map(l => l.char).join('، ')}</b>` : ''}
       ${lf.unjudged && lf.unjudged.length ? `<br><b>لا قريب لها في الشعار:</b> ${lf.unjudged.join('، ')} — شكلها من المرجع وحده، تحتاج نظرك.` : ''}</p>`;
+    // what the logo did to each role of the reference's strokes (switch learned_roles): the rules, and the honest test
+    const rolesH = ro => { if (!ro) return ''; const R = ro.rules || {}; const pc = v => Math.round(100 * v) + '%';
+      const tv = ((R.tops || {}).v || []).map(p => `${(+p[0]).toFixed(2)} ← ${(+p[1]).toFixed(2)}`).join('، ');
+      let h = `<h3>أدوار الضربات: ما فعله الشعار بضربات المرجع</h3><ul>
+        <li>قمم القوائم والأسنان (ارتفاع المرجع ← ارتفاع الشعار): ${tv || '—'}</li>
+        <li>ميل الضربة الصاعدة ذات الطرف الحر: ${R.slant == null ? '—' : (+R.slant).toFixed(1) + '°'}${ro.shown && ro.shown.slant < 2 ? ' <span class="muted">(في حرف واحد فقط: لا يمكن اختباره على حرف آخر)</span>' : ''}</li>
+        <li>عرض الحروف ذات الصندوق إلى عرضها في المرجع: ${(R.widths || {}).box == null ? '—' : (+R.widths.box).toFixed(2)}</li></ul>
+        <table><tr><th>الحرف</th><th>قبل</th><th>بعد (بقواعد الحروف الأخرى)</th><th class="muted">بكل القواعد (ليس اختباراً)</th></tr>`;
+      for (const l of ro.letters) h += `<tr><td>${l.name || ''} <span class="muted">${l.form || ''}</span></td><td>${pc(l.before)}</td><td class="${l.after > l.before + 0.005 ? 'good' : (l.after < l.before - 0.005 ? 'bad' : '')}">${pc(l.after)}</td><td class="muted">${pc(l.own)}</td></tr>`;
+      h += `<tr><td><b>المتوسط</b></td><td><b>${pc(ro.mean_before)}</b></td><td><b>${pc(ro.mean_after)}</b></td><td class="muted">${pc(ro.mean_own)}</td></tr></table>
+        <p><img src="/api/projects/${S.id}/file/roles.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>`;
+      return h; };
     const showWord = () => { if (!S.state.word) return; const gt = S.state.word.gate;
       // the whole word's ink overlap is kept for information: it is harsh on thin strokes (half a stroke off halves it),
       // the letter-by-letter test above is the verdict
       const gateH = gt == null ? '' : `<p class="muted">تطابق حبر كلمة الشعار كلها حين تُرسم بالمرجع: ${Math.round(100 * gt)}% (للعلم: هذا المقياس يقسو على الضربات الرفيعة، فانحراف نصف ضربة يُنقصه كثيراً؛ الحكم بالاختبار حرفاً حرفاً).</p>`;
-      $('#nwRes').innerHTML = fitH(S.state.word.letter_fit) + gateH + `<p><img src="/api/projects/${S.id}/file/word.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
+      $('#nwRes').innerHTML = fitH(S.state.word.letter_fit) + gateH + rolesH(S.state.word.roles) + `<p><img src="/api/projects/${S.id}/file/word.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
       ${S.state.word.widen == null ? '' : `<p class="muted">نسبة العرض من الشعار: ${S.state.word.widen}. ما ليس له عائلة في الشعار: ${Object.values(S.state.word.odd || {}).reduce((a, b) => a + b, 0)}.</p>`}` + showPieces();
       const rb = $('#bRecompose'); if (rb) rb.onclick = () => { const ch = {}; document.querySelectorAll('[data-rc]').forEach(x => { const r = S.state.word.recipe.find(y => y.ref === x.dataset.rc);
         ch[x.dataset.rc] = x.value; }); compose(ch, S.state.word.source, S.state.word.pen_only); }; };   // every row as it stands

@@ -55,6 +55,86 @@ def vocabulary(logo_polys, U, baseline, m=None, main_share=0.15):
     return dict(main=main, minor=minor, width=W, levels=sorted(levels), edge_levels=sorted(edge_levels),
                 lean=(90-vert[0]) if vert else 0.0, families=fam, measure=m)
 
+def role_kind(a, voc, near=8.0):
+    """a piece's kind by its direction: 'h' or 'v' when it lies near one of the logo's main directions (horizontal,
+    upright at the logo's lean), otherwise 'd' (a slanting stroke: the kaf's rising stroke, a slanted join)"""
+    f = min(voc['main'], key=lambda m: _ad(a, m))
+    if _ad(a, f) <= near:
+        return 'v' if f > 45 else 'h'
+    return 'd'
+
+def has_box(sk, U, baseline, voc):
+    """a letter with a horizontal stroke above the connection band (the meem's head, the kaf's middle, the fa's head)"""
+    for e in sk:
+        P = np.asarray(e['P'], float)
+        for a, b in zip(P[:-1], P[1:]):
+            if np.linalg.norm(b-a) >= 0.3*U and role_kind(_ang(b-a), voc) == 'h' and (baseline-(a[1]+b[1])/2)/U > 0.45:
+                return True
+    return False
+
+def free_ends(sk, U, baseline, others=(), join_below=0.5, spur=0.3):
+    """ends by what meets them: an end that no other centre-line reaches is free ('end'), or a join when it is low
+    and touches another letter. (A centre-line pruned of its spurs can keep 'junction' at an end nothing else meets,
+    like the top of the kaf's rising stroke; and a high free end near the next letter is not a join.) A piece left
+    with one free end and shorter than spur U is a spur (a serif, a corner of a cut end), as skeleton() drops them:
+    dropped, and the ends are read again."""
+    while True:
+        pts = [(i, k, np.asarray(e['P'][0 if k == 0 else -1], float)) for i, e in enumerate(sk) for k in (0, 1)]
+        for i, k, p in pts:
+            if any(np.linalg.norm(p-q) < 0.1*U for j, m, q in pts if (j, m) != (i, k)):
+                continue
+            low = (baseline-p[1])/U < join_below
+            sk[i]['ends'][k] = 'join' if (low and any(o.distance(Point(*p)) < 0.35*U for o in others)) else 'end'
+        L = [float(np.sum(np.linalg.norm(np.diff(np.asarray(e['P'], float), axis=0), axis=1)))/U for e in sk]
+        drop = [i for i, e in enumerate(sk) if e['ends'].count('end') == 1 and 'join' not in e['ends'] and L[i] < spur] if len(sk) > 1 else []
+        if not drop:
+            return _trim_bent_ends(sk, U)
+        sk = [e for i, e in enumerate(sk) if i != min(drop, key=lambda i: L[i])]          # the shortest first, then read again
+
+def _trim_bent_ends(sk, U, short=0.35, turn=25.0):
+    """a free end whose last stretch is short and turns away from the stroke has bent into a corner of the cut end
+    (the medial axis of a flat end runs to its corners; how far depends on the width the reference is drawn at): the
+    stroke ends where it was still straight, and is carried out from there"""
+    for e in sk:
+        for which in (0, 1):
+            P = np.asarray(e['P'], float)
+            if e['ends'][which] != 'end' or len(P) < 3:
+                continue
+            Q = P if which == 1 else P[::-1]
+            a, b, c = Q[-3], Q[-2], Q[-1]
+            u, v = b-a, c-b
+            if np.linalg.norm(v) < short*U and np.degrees(np.arccos(np.clip(u@v/(np.linalg.norm(u)*np.linalg.norm(v)+1e-12), -1, 1))) > turn:
+                Q = Q[:-1]; e['P'] = Q if which == 1 else Q[::-1]
+    return sk
+
+def ink_top(ink, p, W, baseline, U):
+    """the height of the ink's top around a free end of its centre-line (U above the baseline)"""
+    near = ink.intersection(Point(*np.asarray(p, float)).buffer(0.6*W))
+    return None if near.is_empty else float((baseline-near.bounds[1])/U)
+
+def end_direction(P, which, U, skip=0.3, reach=0.5):
+    """the direction a centre-line arrives at its end, read between skip U and skip+reach U back along it (the
+    centre-line's last stretch bends into the corners of a cut end); a short one is read from end to end"""
+    P = np.asarray(P, float)
+    Q = (P if which == 1 else P[::-1])[::-1]                                     # from the end backwards
+    seg = np.linalg.norm(np.diff(Q, axis=0), axis=1); s = np.r_[0, np.cumsum(seg)]
+    if s[-1] < (skip+reach)*U:
+        return Q[0]-Q[-1]
+    at = lambda d: np.array([np.interp(d, s, Q[:, 0]), np.interp(d, s, Q[:, 1])])
+    return at(skip*U)-at((skip+reach)*U)
+
+def role_map(curve, h):
+    """a learnt height map [[reference height, logo height], ...] read at h: between its points along the line,
+    below them in proportion, above them by the highest point's shift"""
+    if not curve:
+        return h
+    xs = [c[0] for c in curve]; ys = [c[1] for c in curve]
+    if h <= xs[0]:
+        return h*ys[0]/xs[0] if xs[0] > 1e-6 else h
+    if h >= xs[-1]:
+        return h+(ys[-1]-xs[-1])
+    return float(np.interp(h, xs, ys))
+
 def _snap_dir(a, voc, near=4.0):
     cand = [(abs(_ad(a, f)), f) for f in voc['minor']+voc['main']]
     d, f = min(cand)
@@ -84,9 +164,13 @@ def skeleton(poly, U, eps=0.1, prune=0.08, spur=0.3, others=()):
         keep.append(Q[-1]); out.append(dict(P=np.array(keep), ends=list(e['ends'])))
     return out
 
-def snap(sk, U, baseline, voc, level_tol=0.22, top_tol=0.3):
-    """each straight piece onto the logo's directions and levels; neighbours meet where their lines cross"""
+def snap(sk, U, baseline, voc, level_tol=0.22, top_tol=0.3, rules=None):
+    """each straight piece onto the logo's directions and levels; neighbours meet where their lines cross.
+    rules (core/learn.py, learnt from the logo's own word): a rising stroke with a free top end takes the logo's
+    slant for it, turning about its lower end; an upright's free top end goes where the logo puts that height"""
     lv = voc['levels']; tops = [h for h in voc['edge_levels'] if h > 0.5]
+    rules = rules or {}
+    slant = rules.get('slant'); top_v = (rules.get('tops') or {}).get('v')
     # two free ends of one letter almost touching are one corner the reference rounds (or puts an ear on)
     fe = [(i, k) for i, e in enumerate(sk) for k in (0, 1) if e['ends'][k] == 'end']
     for x_ in range(len(fe)):
@@ -97,10 +181,14 @@ def snap(sk, U, baseline, voc, level_tol=0.22, top_tol=0.3):
     out = []
     for e in sk:
         P = e['P']; pieces = []; npc = len(P)-1
+        free_top = any(e['ends'][w_] == 'end' and (baseline-P[0 if w_ == 0 else -1][1])/U > 0.5 for w_ in (0, 1))
         for k_, (a, b) in enumerate(zip(P[:-1], P[1:])):
             if np.linalg.norm(b-a) < 1e-6:
                 continue
             ang = _snap_dir(_ang(b-a), voc) if np.linalg.norm(b-a) >= 0.3*U else min(voc['main'], key=lambda f: _ad(_ang(b-a), f))
+            slanted = (slant is not None and free_top and np.linalg.norm(b-a) >= 0.3*U and role_kind(_ang(b-a), voc) == 'd')
+            if slanted:
+                ang = slant if _ang(b-a) > 0 else -slant
             at_join = (k_ == 0 and e['ends'][0] == 'join') or (k_ == npc-1 and e['ends'][1] == 'join')
             low = (baseline-(a[1]+b[1])/2)/U < 0.4
             if (at_join or low) and _ad(_ang(b-a), 0) < 35:
@@ -110,6 +198,8 @@ def snap(sk, U, baseline, voc, level_tol=0.22, top_tol=0.3):
             if u@(b-a) < 0:
                 u = -u
             c = (a+b)/2
+            if slanted:                                                          # turns about its lower end (where it meets the letter)
+                c = a if a[1] > b[1] else b
             if abs(ang) < 1e-6 or _ad(ang, 0) < 1:                                  # a horizontal: onto the nearest level
                 h = (baseline-c[1])/U; near = min(voc.get('join_levels') or lv, key=lambda x: abs(x-h)) if at_join else min(lv, key=lambda x: abs(x-h))
                 if abs(near-h) <= level_tol or at_join:
@@ -146,7 +236,16 @@ def snap(sk, U, baseline, voc, level_tol=0.22, top_tol=0.3):
             pc = pieces[0] if k == 0 else pieces[-1]
             out_ = V[k]-V[1 if k == 0 else -2]; out_ = out_/(np.linalg.norm(out_)+1e-9)
             V[k] = V[k]+out_*voc['width']*U/2
-            if _ad(pc['ang'], 0) > 45 and voc['edge_levels']:
+            it = (e.get('ink_top') or [None, None])[which]
+            if top_v and it is not None and it >= 0.45 and _ad(pc['ang'], 0) > 45 and abs(out_[1]) > 1e-6:
+                # the logo's height for this top, read from the ink as the rule was learnt; onto one of the logo's
+                # top levels only when one is right there (the map's own number is the logo's already)
+                h = role_map(top_v, it)
+                if voc['edge_levels']:
+                    near = min(voc['edge_levels'], key=lambda x: abs(x-h))
+                    h = near if abs(near-h) <= 0.06 else h
+                V[k] = V[k]+out_*(((baseline-h*U)-V[k][1])/out_[1])
+            elif _ad(pc['ang'], 0) > 45 and voc['edge_levels']:
                 h = (baseline-V[k][1])/U; near = min(voc['edge_levels'], key=lambda x: abs(x-h))
                 if abs(near-h) <= top_tol and abs(out_[1]) > 1e-6:
                     V[k] = V[k]+out_*(((baseline-near*U)-V[k][1])/out_[1])
@@ -264,9 +363,16 @@ DOTS = {'ب': (1, 'below'), 'ت': (2, 'above'), 'ث': (3, 'above'), 'ج': (1, 'b
         'ش': (3, 'above'), 'ض': (1, 'above'), 'ظ': (1, 'above'), 'غ': (1, 'above'), 'ف': (1, 'above'), 'ق': (2, 'above'), 'ن': (1, 'above'),
         'ي': (2, 'below'), 'ة': (2, 'above'), 'ئ': (0, 'above')}
 
-def word(font_bytes, text, logo_polys, U, baseline, voc=None, widen=1.0, alif_height=None, x_right=None, eps=0.1):
+def _split(q):
+    parts = list(q.geoms) if q.geom_type == 'MultiPolygon' else [q]
+    big = max(p.area for p in parts)
+    return unary_union([p for p in parts if p.area > 0.2*big]), [p for p in parts if p.area <= 0.2*big]
+
+def word(font_bytes, text, logo_polys, U, baseline, voc=None, widen=1.0, alif_height=None, x_right=None, eps=0.1, rules=None):
     """the reference word in the logo's vocabulary: returns the letters [{'char', 'name', 'ref', 'skeleton', 'body',
-    'marks'}] and the scale used"""
+    'marks'}] and the scale used. rules (core/learn.py): besides what snap does with them, each letter is drawn as much
+    narrower or wider as the logo draws letters of its kind (with a box / without), about its right edge, and the
+    letters after it close up"""
     from .reference import shape_word
     voc = voc or vocabulary(logo_polys, U, baseline)
     gl, _ = shape_word(font_bytes, text)
@@ -274,23 +380,37 @@ def word(font_bytes, text, logo_polys, U, baseline, voc=None, widen=1.0, alif_he
     ah = alif_height if alif_height else max((baseline-q.bounds[1])/U for q in logo_polys.values())
     s = ah*U/alif[0]['poly'].bounds[3] if alif else 1.0
     T = np.tan(np.radians(voc['lean']))
+    lean = lambda q: affinity.affine_transform(q, [1, -T, 0, 1, T*baseline, 0])        # leaned like the logo
+    up = {i: affinity.affine_transform(g['poly'], [s*widen, 0, 0, -s, 0, baseline])    # y down, on the logo's baseline
+          for i, g in enumerate(gl) if not g['poly'].is_empty}
+    widths = (rules or {}).get('widths') or {}
+    if widths:
+        kinds = {i: 'box' if has_box(skeleton(_split(lean(q))[0], U, eps=eps), U, baseline, voc) else 'open' for i, q in up.items()}
+        shift = 0.0
+        for i in sorted(up, key=lambda i: -up[i].bounds[2]):                   # right to left, as the word is written
+            q = affinity.translate(up[i], shift, 0); k = float(widths.get(kinds[i], 1.0))
+            w = q.bounds[2]-q.bounds[0]
+            up[i] = affinity.scale(q, xfact=k, yfact=1.0, origin=(q.bounds[2], 0))
+            shift += (1-k)*w                                                     # the letters after it close up
     letters = []
-    for g in gl:
-        if g['poly'].is_empty:
+    for i, g in enumerate(gl):
+        if i not in up:
             continue
-        q = affinity.affine_transform(g['poly'], [s*widen, 0, 0, -s, 0, baseline])     # y down, on the logo's baseline
-        q = affinity.affine_transform(q, [1, -T, 0, 1, T*baseline, 0])                 # leaned like the logo
-        parts = list(q.geoms) if q.geom_type == 'MultiPolygon' else [q]
-        big = max(p.area for p in parts)
-        main = unary_union([p for p in parts if p.area > 0.2*big]); marks = [p for p in parts if p.area <= 0.2*big]
+        q = lean(up[i]); main, marks = _split(q)
         letters.append(dict(char=g['char'], name=g['name'], ref=q, main=main, marks=marks))
     for i, l in enumerate(letters):                                             # a free end touching another letter is a join
         others = [o['main'] for j, o in enumerate(letters) if j != i]; sk = skeleton(l['main'], U, eps=eps, others=others)
-        for e in sk:
-            for which, k in ((0, 0), (1, -1)):
-                if e['ends'][which] == 'end' and any(o.distance(Point(*e['P'][k])) < 0.35*U for o in others):
-                    e['ends'][which] = 'join'
-        sn = snap(sk, U, baseline, voc); l.update(skeleton=sk, snapped=sn, body=body(sn, U, voc))
+        if rules is not None:
+            sk = free_ends(sk, U, baseline, others)
+            for e in sk:                                                         # the ink's top at each free end, as the rules read it
+                e['ink_top'] = [ink_top(l['main'], e['P'][0 if w_ == 0 else -1], voc['width']*U, baseline, U) if e['ends'][w_] == 'end' else None
+                                for w_ in (0, 1)]
+        else:
+            for e in sk:
+                for which, k in ((0, 0), (1, -1)):
+                    if e['ends'][which] == 'end' and any(o.distance(Point(*e['P'][k])) < 0.35*U for o in others):
+                        e['ends'][which] = 'join'
+        sn = snap(sk, U, baseline, voc, rules=rules); l.update(skeleton=sk, snapped=sn, body=body(sn, U, voc))
     if x_right is not None and letters:
         dx = x_right-max(l['ref'].bounds[2] for l in letters)
         for l in letters:
@@ -318,10 +438,11 @@ def finish(letters, U, voc, baseline=None, floor=None):
     return unary_union(list(shapes.values())), odd
 
 def make_word(font_bytes, text, logo_polys, U, baseline, logo_text=None, dot_parts=None, gap_above=0.085, gap_below=0.04,
-              join_levels=None, minor=None, x_right=None):
+              join_levels=None, minor=None, x_right=None, rules=None):
     """the whole new word: the reference's structure in the logo's vocabulary, with the logo's dot bars.
     logo_text: the logo's own word (its letter map's letters), for the logo's horizontal proportion;
-    dot_parts: the logo's dot bars (shapely); minor: the minor directions allowed (None = all the logo has)."""
+    dot_parts: the logo's dot bars (shapely); minor: the minor directions allowed (None = all the logo has);
+    rules: what the logo did to each role of the reference's strokes (core/learn.py), None = not used."""
     from shapely.geometry import box
     voc = vocabulary(logo_polys, U, baseline)
     if join_levels:
@@ -330,10 +451,10 @@ def make_word(font_bytes, text, logo_polys, U, baseline, logo_text=None, dot_par
         voc['minor'] = list(minor)
     logo_word = unary_union(list(logo_polys.values()))
     widen = 1.0
-    if logo_text:
-        L0, _, _ = word(font_bytes, logo_text, logo_polys, U, baseline, voc)
+    if logo_text:                                                               # with the rules, the width the boxes give up goes to the other letters
+        L0, _, _ = word(font_bytes, logo_text, logo_polys, U, baseline, voc, rules=rules)
         r0 = unary_union([l['ref'] for l in L0]); widen = (logo_word.bounds[2]-logo_word.bounds[0])/max(r0.bounds[2]-r0.bounds[0], 1e-6)
-    L, s, _ = word(font_bytes, text, logo_polys, U, baseline, voc, widen=widen, x_right=x_right if x_right is not None else logo_word.bounds[2])
+    L, s, _ = word(font_bytes, text, logo_polys, U, baseline, voc, widen=widen, x_right=x_right if x_right is not None else logo_word.bounds[2], rules=rules)
     w, odd = finish(L, U, voc, baseline, floor=min(voc['edge_levels']) if voc['edge_levels'] else None)
     dots = []
     if dot_parts:
