@@ -4,16 +4,19 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from logo_studio.core import table as TB
 
-DOTS = {'ب': (1, 'below'), 'ت': (2, 'above'), 'ث': (3, 'above'), 'ج': (1, 'below'), 'خ': (1, 'above'), 'غ': (1, 'above'),
-        'ف': (1, 'above'), 'ق': (2, 'above'), 'ن': (1, 'above'), 'ي': (2, 'below')}
+DOTS = {'ب': (1, 'below'), 'ت': (2, 'above'), 'ث': (3, 'above'), 'ج': (1, 'below'), 'خ': (1, 'above'), 'ذ': (1, 'above'),
+        'ز': (1, 'above'), 'ش': (3, 'above'), 'ض': (1, 'above'), 'ظ': (1, 'above'), 'غ': (1, 'above'), 'ف': (1, 'above'),
+        'ق': (2, 'above'), 'ن': (1, 'above'), 'ي': (2, 'below')}
 
 
 def test_glyphs_whole():
     T = TB.load()
-    assert len(T['glyphs']) >= 60
+    assert len(T['glyphs']) >= 100
     for key, g in T['glyphs'].items():
         letter, form = key.split('/')
         assert form in TB.FORMS and g['strokes'], key
+        if letter in TB.NON_JOINING:                                         # never joins the letter after: no initial, no medial
+            assert form in ('isolated', 'final'), key
         for s in g['strokes']:
             A = s['anchors']; n = len(s['P'])
             assert A[0] == 0 and A[-1] == n-1 and all(a < b for a, b in zip(A[:-1], A[1:])), key
@@ -45,6 +48,15 @@ def test_roles_where_expected():
     g = TB.glyph('ك', 'initial'); assert [r for r, _, _ in TB.parts(g)][0] == 'd'
     assert {r for r, _, _ in TB.parts(TB.glyph('ن', 'isolated'))} == {'tooth', 'bowl_low'}
     assert TB.glyph('ب', 'isolated')['bottom'] > -0.1 and TB.glyph('ن', 'isolated')['bottom'] < -0.2   # on / below the baseline
+
+
+def test_whole_alphabet():
+    """every letter of the alphabet, in every form it takes"""
+    have = set(TB.load()['glyphs'])
+    for c in 'ابتثجحخدذرزسشصضطظعغفقكلمنهوي':
+        forms = ('isolated', 'final') if c in TB.NON_JOINING else TB.FORMS
+        for f in forms:
+            assert '%s/%s' % (c, f) in have, (c, f)
 
 
 def test_forms_of_word():
