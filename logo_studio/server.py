@@ -324,9 +324,9 @@ def matches_save(pid: str, index: int, body: dict):
 
 
 # ---------- stage 3: what the logo does to each role, learnt from the matching points and tested honestly (core/style.py)
-def _style(p):
-    from .core import match as MT, style as ST
-    import cv2
+def _style_view(p):
+    """the matching view with each letter's ink, only the letters with points; and the lean, the alif"""
+    from .core import match as MT
     v = _match_view(p)
     LM, U, base, lean, alif = MT.project_letters(p)
     for L, m in zip(v['letters'], LM):
@@ -334,6 +334,13 @@ def _style(p):
     v['letters'] = [L for L in v['letters'] if L.get('points') and L.get('in_table')]
     if not v['letters']:
         raise HTTPException(400, 'صحّح نقاط المطابقة أولاً')
+    return v, lean, alif
+
+
+def _style(p):
+    from .core import style as ST
+    import cv2
+    v, lean, alif = _style_view(p)
     sig = (p.state.get('style') or {}).get('signature') or []
     res = ST.test(v, lean, alif, signature=sig)
     cv2.imwrite(p.f('style.png'), ST.sheet(v, res))
@@ -372,6 +379,42 @@ def style_png(pid: str):
     if not os.path.exists(p.f('style.png')):
         _style(p)
     return FileResponse(p.f('style.png'), media_type='image/png')
+
+
+# ---------- stage 4: the whole table in the logo's style, each glyph with its status (core/alphabet.py)
+def _alphabet(p):
+    from .core import alphabet as AB
+    v, lean, alif = _style_view(p)
+    sig = (p.state.get('style') or {}).get('signature') or []
+    dots = {}
+    for k, i in ((p.state.get('letters') or {}).get('dots') or {}).items():
+        if k in p.polys:
+            dots.setdefault(int(i), []).append(p.polys[k])
+    res = AB.generate(v, lean, alif, signature=sig, dots=dots)
+    font = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tests', 'data', 'Kufam.ttf')
+    AB.sheet(res, font if os.path.exists(font) else None).save(p.f('alphabet.png'))
+    return res
+
+
+@app.get('/api/projects/{pid}/alphabet')
+def alphabet_get(pid: str):
+    """every glyph of the table drawn in the logo's style: its status (logo / tested / single / unseen), the roles it
+    borrows, notes, its outline (SVG path, pixels, first anchor at x=0 on the baseline); the picture at alphabet.png"""
+    from .core import alphabet as AB
+    try:
+        res = _alphabet(P(pid))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    gl = [dict({k: g[k] for k in ('letter', 'form', 'glyph', 'status', 'roles', 'unseen', 'single', 'notes', 'anchors')},
+               path=AB.svg_path(g['body']), dots=AB.svg_path(g['dots']) if g['dots'] is not None else '') for g in res['glyphs']]
+    return J(dict(glyphs=gl, count=AB.summary(res), pen=res['pen'], shown=res['shown'], U=res['U'], baseline=res['baseline']))
+
+
+@app.get('/api/projects/{pid}/alphabet.png')
+def alphabet_png(pid: str):
+    p = P(pid)
+    _alphabet(p)
+    return FileResponse(p.f('alphabet.png'), media_type='image/png')
 
 
 # ---------- the Naskh letter table and its editor (static/table.html): the chart stays on this machine

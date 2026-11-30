@@ -169,15 +169,20 @@ def piece(M, role, ta, tl, lean=0.0):
     A role the other letters do not show takes the nearest axis of any piece; a join stretches (the logo lengthens
     its joins as it likes), so the letters' own parts never take their length from the joins."""
     P = [p for p in M['pieces'] if p['role'] == role]; why = []
-    if not P:
-        why.append('role'); P = M['pieces']
-    near = min(P, key=lambda p: _ad(_axis(p['ta']), _axis(ta)) if _ad(_axis(p['ta']), _axis(ta)) <= 90 else 180-_ad(_axis(p['ta']), _axis(ta)))
-    dist = _ad(_axis(near['ta']), _axis(ta)); dist = min(dist, 180-dist)
-    if dist > FAR_DIR:
-        why.append('direction')
-        lt = ta+lean if abs(math.sin(math.radians(ta))) > LIE else ta                    # the table piece leaned like the logo
-        near = min(M['pieces'], key=lambda p: min(_ad(_axis(p['la']), _axis(lt)), 180-_ad(_axis(p['la']), _axis(lt))))
+    adist = lambda a, b: min(_ad(_axis(a), _axis(b)), 180-_ad(_axis(a), _axis(b)))
+    if P:
+        near = min(P, key=lambda p: adist(p['ta'], ta))
+        if adist(near['ta'], ta) > FAR_DIR:
+            why.append('direction'); P = []
+    else:
+        why.append('role')
+    if not P:                                                 # the logo's grammar: the table piece leaned like the logo,
+        r = math.radians(ta); sh = math.tan(math.radians(lean))   # then the nearest direction the logo draws at all
+        lt = _ang((math.cos(r)+math.sin(r)*sh, math.sin(r)))
+        near = min(M['pieces'], key=lambda p: adist(p['la'], lt))
+        ta = lt
     la = _sense(_axis(near['la']), ta)
+    P = P or [p for p in M['pieces'] if p['role'] == role]
     own = [p for p in M['pieces'] if p['tl'] > 1e-3]
     for G in ([p for p in P if p['role'] == role and abs(math.sin(math.radians(p['la']))) < LIE],
               [p for p in P if p['role'] == role],
