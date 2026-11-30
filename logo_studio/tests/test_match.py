@@ -39,3 +39,24 @@ def test_matching_points():
     assert sum(q['by'] == 'user' for q in r['letters'][0]['points']) == 1
     assert c.post(f'/api/projects/{pid}/matches/0', json={'points': pts[:-1]}).status_code == 400
     assert c.get(f'/match.html').status_code == 200
+
+
+def test_designer_points_for_makita():
+    """the designer's corrected points (data/makita_matches.json, made on the match page) fit the engine's letters:
+    every point known, all on the letter's ink, and they stay the designer's in the project."""
+    from shapely.geometry import Point
+    from logo_studio import demo
+    from logo_studio.core.project import Project
+    from logo_studio.core import match as MT
+    pid = demo.makita()
+    r = TestClient(app).get(f'/api/projects/{pid}/matches').json()
+    want = {m['index']: m for m in json.load(open(os.path.join(DATA, 'makita_matches.json')))['letters']}
+    LM = MT.project_letters(Project(pid))[0]
+    U = r['U']
+    for l, m in zip(r['letters'], LM):
+        w = {(q['stroke'], q['anchor']): q for q in want[l['index']]['points']}
+        assert {(q['stroke'], q['anchor']) for q in l['points']} == set(w), l['glyph']
+        for q in l['points']:
+            assert q['logo'] == w[(q['stroke'], q['anchor'])]['logo']
+            assert m['ink'].buffer(0.1*U).contains(Point(*q['logo'])), (l['glyph'], q['stroke'], q['anchor'])
+        assert sum(q['by'] == 'user' for q in l['points']) >= len(l['points']) - 1, l['glyph']

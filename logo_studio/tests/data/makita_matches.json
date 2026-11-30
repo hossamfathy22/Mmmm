@@ -1,0 +1,347 @@
+{
+ "source": "artifact d22cd5ad match page",
+ "letters": [
+  {
+   "index": 0,
+   "glyph": "م/initial",
+   "points": [
+    {
+     "stroke": 0,
+     "anchor": 0,
+     "logo": [
+      384.43,
+      84.4
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 1,
+     "logo": [
+      398.18,
+      77.78
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 2,
+     "logo": [
+      409.38,
+      45.7
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 3,
+     "logo": [
+      391.05,
+      42.87
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 4,
+     "logo": [
+      370.17,
+      44.68
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 5,
+     "logo": [
+      363.04,
+      64.29
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 6,
+     "logo": [
+      357.18,
+      79.57
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 7,
+     "logo": [
+      339.61,
+      83.64
+     ],
+     "by": "user"
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "glyph": "ا/final",
+   "points": [
+    {
+     "stroke": 0,
+     "anchor": 0,
+     "logo": [
+      330.8,
+      82.72
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 1,
+     "logo": [
+      321.18,
+      82.22
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 2,
+     "logo": [
+      318.39,
+      72.85
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 3,
+     "logo": [
+      340.42,
+      13.06
+     ],
+     "by": "user"
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "glyph": "ك/initial",
+   "points": [
+    {
+     "stroke": 0,
+     "anchor": 0,
+     "logo": [
+      300.36,
+      17.05
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 1,
+     "logo": [
+      231.63,
+      29.19
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 2,
+     "logo": [
+      225.28,
+      47.96
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 3,
+     "logo": [
+      287.94,
+      49.62
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 4,
+     "logo": [
+      275.8,
+      83.02
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 5,
+     "logo": [
+      214.79,
+      83.85
+     ],
+     "by": "user"
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "glyph": "ي/medial",
+   "points": [
+    {
+     "stroke": 0,
+     "anchor": 0,
+     "logo": [
+      204.5,
+      83.43
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 1,
+     "logo": [
+      178.27,
+      83.69
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 2,
+     "logo": [
+      180.6,
+      71.23
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 1,
+     "anchor": 0,
+     "logo": [
+      185.54,
+      55.65
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 1,
+     "anchor": 1,
+     "logo": [
+      160.87,
+      76.68
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 1,
+     "anchor": 2,
+     "logo": [
+      126.85,
+      75.38
+     ],
+     "by": "user"
+    }
+   ]
+  },
+  {
+   "index": 4,
+   "glyph": "ت/medial",
+   "points": [
+    {
+     "stroke": 0,
+     "anchor": 0,
+     "logo": [
+      125.94,
+      77.12
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 1,
+     "logo": [
+      101.61,
+      77.9
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 2,
+     "logo": [
+      104.01,
+      64.21
+     ],
+     "by": "auto"
+    },
+    {
+     "stroke": 1,
+     "anchor": 0,
+     "logo": [
+      106.79,
+      57.97
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 1,
+     "anchor": 1,
+     "logo": [
+      83.24,
+      67.29
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 1,
+     "anchor": 2,
+     "logo": [
+      49.86,
+      67.55
+     ],
+     "by": "user"
+    }
+   ]
+  },
+  {
+   "index": 5,
+   "glyph": "ا/final",
+   "points": [
+    {
+     "stroke": 0,
+     "anchor": 0,
+     "logo": [
+      37.52,
+      67.37
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 1,
+     "logo": [
+      25.51,
+      67.37
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 2,
+     "logo": [
+      42.08,
+      17.87
+     ],
+     "by": "user"
+    },
+    {
+     "stroke": 0,
+     "anchor": 3,
+     "logo": [
+      16.62,
+      18.08
+     ],
+     "by": "user"
+    }
+   ]
+  }
+ ]
+}

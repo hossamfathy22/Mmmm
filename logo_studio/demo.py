@@ -1,5 +1,5 @@
 """A ready project to try the new screens on: Makita with its letter map, its reference font, and the matching points
-proposed (the same settings as the tests and the approved results).
+proposed and then corrected by the designer's points (tests/data/makita_matches.json; the same settings as the tests and the approved results).
 
     python -m logo_studio.demo            # then open the address it prints (the studio must be running)
 
@@ -7,7 +7,7 @@ It is made in the projects folder like any project, so it shows in the studio's 
 import os, sys, json
 
 
-def makita():
+def makita(corrected=True):
     from fastapi.testclient import TestClient
     from .server import app
     data = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tests', 'data')
@@ -19,6 +19,10 @@ def makita():
     c.post(f'/api/projects/{pid}/letters', json=json.load(open(os.path.join(data, 'makita_letters.json'))))
     c.post(f'/api/projects/{pid}/font', files={'file': ('Kufam.ttf', open(os.path.join(data, 'Kufam.ttf'), 'rb'), 'font/ttf')})
     c.post(f'/api/projects/{pid}/matches/propose', json={})
+    if corrected:                                                                   # the designer's points (from the match page)
+        for m in json.load(open(os.path.join(data, 'makita_matches.json')))['letters']:
+            r = c.post(f'/api/projects/{pid}/matches/{m["index"]}', json={'points': m['points']})
+            assert r.status_code == 200, r.text
     return pid
 
 
