@@ -323,6 +323,57 @@ def matches_save(pid: str, index: int, body: dict):
     return J(_match_view(p))
 
 
+# ---------- stage 3: what the logo does to each role, learnt from the matching points and tested honestly (core/style.py)
+def _style(p):
+    from .core import match as MT, style as ST
+    import cv2
+    v = _match_view(p)
+    LM, U, base, lean, alif = MT.project_letters(p)
+    for L, m in zip(v['letters'], LM):
+        L['_ink'] = m['ink']
+    v['letters'] = [L for L in v['letters'] if L.get('points') and L.get('in_table')]
+    if not v['letters']:
+        raise HTTPException(400, 'صحّح نقاط المطابقة أولاً')
+    sig = (p.state.get('style') or {}).get('signature') or []
+    res = ST.test(v, lean, alif, signature=sig)
+    cv2.imwrite(p.f('style.png'), ST.sheet(v, res))
+    out = {k: v_ for k, v_ in res.items() if k != 'letters'}
+    out['letters'] = [{k: v_ for k, v_ in r.items() if not k.startswith('_')} for r in res['letters']]
+    out['questions'] = ST.questions(res)
+    return out
+
+
+@app.get('/api/projects/{pid}/style')
+def style_get(pid: str):
+    """the honest test of the learnt handles: per letter before / after (from the others) / fit / ceiling, the pen,
+    what is unsure and what to ask; the picture at style.png"""
+    try:
+        return J(_style(P(pid)))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post('/api/projects/{pid}/style')
+def style_set(pid: str, body: dict):
+    """the designer's answers: which letters are the logo's signature there (drawn as they are, teaching nothing)"""
+    p = P(pid); st = p.state.get('style') or {}
+    if 'signature' in body:
+        st['signature'] = sorted({int(i) for i in body.get('signature') or []})
+    p.state['style'] = st; p.save()
+    try:
+        return J(_style(p))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get('/api/projects/{pid}/style.png')
+def style_png(pid: str):
+    p = P(pid)
+    if not os.path.exists(p.f('style.png')):
+        _style(p)
+    return FileResponse(p.f('style.png'), media_type='image/png')
+
+
 # ---------- the Naskh letter table and its editor (static/table.html): the chart stays on this machine
 TABLE_DIR = os.path.join(ROOT, '_table')                                         # beside the projects (no state.json: not listed as one)
 _chart = {'mtime': None, 'glyphs': None}
