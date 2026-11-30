@@ -374,7 +374,8 @@ const STEPS = {
       let h = `<h3>أدوار الضربات: ما فعله الشعار بضربات المرجع</h3><ul>
         <li>قمم القوائم والأسنان (ارتفاع المرجع ← ارتفاع الشعار): ${tv || '—'}</li>
         <li>ميل الضربة الصاعدة ذات الطرف الحر: ${R.slant == null ? '—' : (+R.slant).toFixed(1) + '°'}${ro.shown && ro.shown.slant < 2 ? ' <span class="muted">(في حرف واحد فقط: لا يمكن اختباره على حرف آخر)</span>' : ''}</li>
-        <li>عرض الحروف ذات الصندوق إلى عرضها في المرجع: ${(R.widths || {}).box == null ? '—' : (+R.widths.box).toFixed(2)}</li></ul>
+        <li>عرض الحرف ذي الصندوق المغلق (الميم، الفاء) إلى عرضه في المرجع: ${(R.widths || {}).counter == null ? '—' : (+R.widths.counter).toFixed(2)}؛
+          وذي الصندوق المفتوح من جهة (الكاف): ${(R.widths || {}).bar == null ? '—' : (+R.widths.bar).toFixed(2)}</li></ul>
         <table><tr><th>الحرف</th><th>قبل</th><th>بعد (بقواعد الحروف الأخرى)</th><th class="muted">بكل القواعد (ليس اختباراً)</th></tr>`;
       for (const l of ro.letters) h += `<tr><td>${l.name || ''} <span class="muted">${l.form || ''}</span></td><td>${pc(l.before)}</td><td class="${l.after > l.before + 0.005 ? 'good' : (l.after < l.before - 0.005 ? 'bad' : '')}">${pc(l.after)}</td><td class="muted">${pc(l.own)}</td></tr>`;
       h += `<tr><td><b>المتوسط</b></td><td><b>${pc(ro.mean_before)}</b></td><td><b>${pc(ro.mean_after)}</b></td><td class="muted">${pc(ro.mean_own)}</td></tr></table>

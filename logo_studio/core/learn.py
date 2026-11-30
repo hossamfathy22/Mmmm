@@ -9,8 +9,9 @@ number set in advance:
     at 0.71, its alif at 1.39 and the logo's at 1.39: a map from the reference's height to the logo's;
   - slant: the angle the logo gives a rising stroke with a free top end (the kaf's: 46 degrees leaned in the reference,
     10 in the logo), turning about its lower end where it meets the letter;
-  - widths: how much narrower or wider the logo draws a letter with a box (a horizontal stroke above the connection
-    band: the meem's head, the kaf's middle) than the reference does.
+  - widths: how much narrower or wider the logo draws a letter with a box than the reference does: a closed box (a
+    counter: the meem's head, the fa's) and a box open on one side (the kaf's middle) each their own, and a box of a
+    kind the logo does not show takes the other's.
 
 The test: each letter of the logo is predicted with the rules learnt from the OTHER letters only (it never sees its
 own answer), and compared with the logo's letter, before and after the rules. A rule that only one letter shows cannot
@@ -59,7 +60,7 @@ def observe(ref, logo_ink, others, ref_others, U, baseline, voc):
         if cand:
             _, j = min(cand); used.add(j); pairs.append((r, lt[j]))
     return dict(tops=pairs, ratio=float((lb[2]-lb[0])/max(rb[2]-rb[0], 1e-9)),
-                kind='box' if TR.has_box(ref['skeleton'], U, baseline, voc) else 'open')
+                kind=TR.box_kind(ref['skeleton'], U, baseline, voc, ref['main']))
 
 
 def _monotone(pts, merge=0.05):
@@ -84,21 +85,29 @@ def _monotone(pts, merge=0.05):
 
 
 def fit(obs, top=None):
-    """the rules from the letters observed: {'tops': {'v': map}, 'slant': angle or None, 'widths': {'box': ratio}}.
+    """the rules from the letters observed: {'tops': {'v': map, 'd': map}, 'slant': angle or None,
+    'widths': {'counter': ratio, 'bar': ratio}}.
     top: the logo's tallest height, where the reference's tallest is set by construction (core/translate.word sizes
     the reference by it): a fixed point of the height map, so that a map learnt from teeth alone does not pull the
     alif down with them"""
     tv = [(r['h'], l['h']) for o in obs for r, l in o['tops'] if r['kind'] == 'v']
     if tv and top is not None and not any(abs(x-top) < 0.05 for x, _ in tv):
         tv.append((top, top))
+    td = [(r['h'], l['h']) for o in obs for r, l in o['tops'] if r['kind'] == 'd']
     sl = [abs(l['ang']) for o in obs for r, l in o['tops'] if r['kind'] == 'd']
     # widths: letters with a box only. A letter without one (a tooth, an alif) is mostly where the letter map cuts the
     # connection band between letters, which the reference's glyphs cut elsewhere: its width says nothing of the logo
     widths = {}
-    rs = [o['ratio'] for o in obs if o['kind'] == 'box']
-    if rs:
-        widths['box'] = round(float(np.median(rs)), 4)
-    return dict(tops={'v': _monotone(tv)} if tv else {}, slant=round(float(np.median(sl)), 2) if sl else None, widths=widths)
+    for k in ('counter', 'bar'):                                                 # a closed box (meem), one open on one side (kaf)
+        rs = [o['ratio'] for o in obs if o['kind'] == k]
+        if rs:
+            widths[k] = round(float(np.median(rs)), 4)
+    tops = {}
+    if tv:
+        tops['v'] = _monotone(tv)
+    if td:
+        tops['d'] = _monotone(td)
+    return dict(tops=tops, slant=round(float(np.median(sl)), 2) if sl else None, widths=widths)
 
 
 def letters_iou(L, LM, U, baseline=None, band=None, step=2.0, placed=False):
@@ -172,7 +181,8 @@ def learn(font_bytes, logo_text, logo_polys, LM, U, baseline, voc):
     # what can be tested: a rule shown by one letter alone is learnt but never checked on another letter
     shown = dict(tops_v=sum(1 for o in obs if any(r['kind'] == 'v' for r, _ in o['tops'])),
                  slant=sum(1 for o in obs if any(r['kind'] == 'd' for r, _ in o['tops'])),
-                 box=sum(1 for o in obs if o['kind'] == 'box'), open=sum(1 for o in obs if o['kind'] == 'open'))
+                 counter=sum(1 for o in obs if o['kind'] == 'counter'), bar=sum(1 for o in obs if o['kind'] == 'bar'),
+                 open=sum(1 for o in obs if o['kind'] == 'open'))
     return dict(rules=rules, letters=letters, shown=shown, widen=round(float(widen), 4),
                 mean_before=round(float(np.mean(before)), 3), mean_after=round(float(np.mean(after)), 3), mean_own=round(float(np.mean(own)), 3),
                 _drawn_before=[g for _, g in b_], _drawn_after=drawn)
