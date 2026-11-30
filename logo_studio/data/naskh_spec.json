@@ -1,0 +1,103 @@
+{
+  "about": "The letters of the Naskh table as the engine reads them: for each letter and form, its strokes in writing order, each a few anchor points (start, end, and one or two between) in table units (alif = 1, baseline y = 0, y up, x = 0 at the letter's right edge, x negative to the left), and the role of each part between two anchors. entry: where the letter before joins it (medial, final); exit: where it joins the letter after (initial, medial). same_as: a letter whose body is another's (its dots read from its own glyph). The anchors are approximate: tools/naskh_table.py lays each stroke onto the middle of the letter's own ink. Structure studied from Dr. Mamoun Sakkal's Arabic Alphabet Chart (Naskh, sakkal.com); the anchors and roles are written here, the chart is not copied.",
+  "roles": {
+    "v": "upright (alif, lam, the stems)",
+    "h": "horizontal (the head bar of hah)",
+    "d": "slanting stroke (the kaf's long rising stroke)",
+    "tooth": "short upright (ba, nun, the teeth)",
+    "bowl": "bowl on the baseline (ba, fa, kaf final)",
+    "bowl_low": "bowl below the baseline (nun, lam, ya)",
+    "loop": "closed head (meem, fa, qaf, the closed head of ain)",
+    "open_head": "open head (ain)",
+    "jaw": "the stroke out of ain's open head",
+    "cup": "deep cup below the baseline (hah, ain)",
+    "neck": "the turn of ya's head",
+    "tail": "tail going down (meem final)",
+    "join": "joining stroke to the letter before or after"
+  },
+  "glyphs": {
+    "ا/isolated": {"strokes": [{"anchors": [[-0.11, 0.99], [-0.07, 0.5], [-0.03, 0.01]], "roles": [["v", 0, 2]]}]},
+    "ا/final": {"entry": [-0.01, 0.10], "strokes": [{"anchors": [[-0.01, 0.10], [-0.09, 0.07], [-0.17, 0.21], [-0.25, 1.05]], "roles": [["join", 0, 1], ["v", 1, 3]]}]},
+
+    "ب/initial": {"exit": [-0.21, 0.05], "strokes": [{"anchors": [[-0.11, 0.41], [-0.06, 0.15], [-0.11, 0.08], [-0.21, 0.05]], "roles": [["tooth", 0, 1], ["join", 1, 3]]}]},
+    "ب/medial": {"entry": [-0.01, 0.14], "exit": [-0.39, 0.06], "strokes": [
+      {"anchors": [[-0.01, 0.14], [-0.09, 0.10], [-0.17, 0.12]], "roles": [["join", 0, 2]]},
+      {"anchors": [[-0.20, 0.23], [-0.21, 0.13], [-0.39, 0.06]], "roles": [["tooth", 0, 1], ["join", 1, 2]]}]},
+    "ب/final": {"entry": [-0.01, 0.10], "strokes": [
+      {"anchors": [[-0.01, 0.10], [-0.09, 0.08], [-0.18, 0.12]], "roles": [["join", 0, 2]]},
+      {"anchors": [[-0.16, 0.24], [-0.20, 0.13], [-0.69, 0.02], [-1.10, 0.08], [-1.13, 0.39]], "roles": [["tooth", 0, 1], ["bowl", 1, 4]]}]},
+    "ب/isolated": {"strokes": [{"anchors": [[-0.07, 0.47], [-0.05, 0.18], [-0.57, 0.01], [-0.96, 0.08], [-0.98, 0.39]], "roles": [["tooth", 0, 1], ["bowl", 1, 4]]}]},
+    "ت/initial": {"same_as": "ب/initial"}, "ت/medial": {"same_as": "ب/medial"}, "ت/final": {"same_as": "ب/final"}, "ت/isolated": {"same_as": "ب/isolated"},
+    "ث/initial": {"same_as": "ب/initial"}, "ث/medial": {"same_as": "ب/medial"}, "ث/final": {"same_as": "ب/final"}, "ث/isolated": {"same_as": "ب/isolated"},
+    "ن/initial": {"same_as": "ب/initial"}, "ن/medial": {"same_as": "ب/medial"},
+    "ي/initial": {"same_as": "ب/initial"}, "ي/medial": {"same_as": "ب/medial"},
+
+    "ن/final": {"entry": [-0.01, 0.13], "strokes": [
+      {"anchors": [[-0.01, 0.13], [-0.10, 0.12]], "roles": [["join", 0, 1]]},
+      {"anchors": [[-0.15, 0.25], [-0.10, 0.07], [-0.20, -0.30], [-0.46, -0.40], [-0.71, -0.27], [-0.70, 0.06]], "roles": [["tooth", 0, 1], ["bowl_low", 1, 5]]}]},
+    "ن/isolated": {"strokes": [{"anchors": [[-0.12, 0.41], [-0.03, -0.02], [-0.41, -0.27], [-0.64, -0.04], [-0.60, 0.17]], "roles": [["tooth", 0, 1], ["bowl_low", 1, 4]]}]},
+    "ي/final": {"entry": [-0.15, 0.12], "strokes": [{"anchors": [[-0.15, 0.12], [-0.28, 0.02], [-0.05, -0.16], [-0.31, -0.40], [-0.58, -0.47], [-0.84, -0.28], [-0.76, 0.09]], "roles": [["neck", 0, 2], ["bowl_low", 2, 6]]}]},
+    "ي/isolated": {"strokes": [{"anchors": [[-0.08, 0.51], [-0.31, 0.33], [-0.30, 0.15], [-0.08, 0.03], [-0.47, -0.25], [-0.84, -0.16], [-0.81, 0.28]], "roles": [["neck", 0, 3], ["bowl_low", 3, 6]]}]},
+
+    "م/initial": {"exit": [-0.55, 0.06], "strokes": [{"anchors": [[-0.24, 0.19], [-0.08, 0.14], [-0.04, 0.25], [-0.16, 0.37], [-0.27, 0.27], [-0.24, 0.19], [-0.41, 0.08], [-0.55, 0.06]], "roles": [["loop", 0, 5], ["join", 5, 7]]}]},
+    "م/medial": {"entry": [-0.01, 0.13], "exit": [-0.58, 0.06], "strokes": [{"anchors": [[-0.01, 0.13], [-0.06, 0.08], [-0.19, 0.11], [-0.27, 0.26], [-0.39, 0.18], [-0.33, 0.07], [-0.19, 0.11], [-0.45, 0.11], [-0.58, 0.06]], "roles": [["join", 0, 2], ["loop", 2, 6], ["join", 6, 8]]}]},
+    "م/final": {"entry": [-0.01, 0.12], "strokes": [
+      {"anchors": [[-0.01, 0.12], [-0.10, 0.07], [-0.20, 0.08]], "roles": [["join", 0, 2]]},
+      {"anchors": [[-0.20, 0.08], [-0.30, 0.23], [-0.44, 0.13], [-0.33, 0.05], [-0.20, 0.08]], "roles": [["loop", 0, 4]]},
+      {"anchors": [[-0.45, 0.08], [-0.56, -0.02], [-0.49, -0.64]], "roles": [["tail", 0, 2]]}]},
+    "م/isolated": {"strokes": [
+      {"anchors": [[-0.33, 0.12], [-0.13, 0.16], [-0.06, 0.25], [-0.22, 0.31], [-0.35, 0.22], [-0.33, 0.12]], "roles": [["loop", 0, 5]]},
+      {"anchors": [[-0.36, 0.10], [-0.41, -0.01], [-0.33, -0.72]], "roles": [["tail", 0, 2]]}]},
+
+    "ك/initial": {"exit": [-0.84, 0.06], "strokes": [{"anchors": [[-0.01, 1.30], [-0.68, 0.91], [-0.83, 0.70], [-0.50, 0.30], [-0.60, 0.10], [-0.84, 0.06]], "roles": [["d", 0, 2], ["v", 2, 3], ["join", 3, 5]]}]},
+    "ك/medial": {"entry": [-0.15, 0.03], "exit": [-0.82, 0.06], "strokes": [
+      {"anchors": [[-0.15, 0.03], [-0.19, 0.09], [-0.46, 0.37]], "roles": [["join", 0, 2]]},
+      {"anchors": [[-0.01, 1.30], [-0.80, 0.75], [-0.52, 0.40], [-0.50, 0.23], [-0.63, 0.08], [-0.82, 0.06]], "roles": [["d", 0, 1], ["v", 1, 3], ["join", 3, 5]]}]},
+    "ك/final": {"entry": [-0.01, 0.11], "marks": "kaf", "strokes": [
+      {"anchors": [[-0.01, 0.11], [-0.08, 0.08], [-0.20, 0.30]], "roles": [["join", 0, 2]]},
+      {"anchors": [[-0.27, 1.08], [-0.22, 0.33], [-0.66, 0.02], [-1.06, 0.14], [-1.05, 0.42]], "roles": [["v", 0, 1], ["bowl", 1, 4]]}]},
+    "ك/isolated": {"marks": "kaf", "strokes": [{"anchors": [[-0.10, 1.00], [-0.05, 0.40], [-0.04, 0.10], [-0.36, 0.04], [-0.72, 0.08]], "roles": [["v", 0, 2], ["bowl", 2, 4]]}]},
+
+    "ل/initial": {"exit": [-0.20, 0.06], "strokes": [{"anchors": [[-0.12, 1.06], [-0.05, 0.40], [-0.03, 0.14], [-0.20, 0.06]], "roles": [["v", 0, 2], ["join", 2, 3]]}]},
+    "ل/medial": {"entry": [-0.01, 0.10], "exit": [-0.36, 0.05], "strokes": [
+      {"anchors": [[-0.01, 0.10], [-0.08, 0.07], [-0.18, 0.20]], "roles": [["join", 0, 2]]},
+      {"anchors": [[-0.27, 1.05], [-0.22, 0.30], [-0.26, 0.11], [-0.36, 0.05]], "roles": [["v", 0, 2], ["join", 2, 3]]}]},
+    "ل/final": {"entry": [-0.01, 0.11], "strokes": [
+      {"anchors": [[-0.01, 0.11], [-0.11, 0.12], [-0.20, 0.19]], "roles": [["join", 0, 2]]},
+      {"anchors": [[-0.27, 1.05], [-0.21, 0.15], [-0.29, -0.19], [-0.62, -0.30], [-0.81, -0.05], [-0.76, 0.15]], "roles": [["v", 0, 1], ["bowl_low", 1, 5]]}]},
+    "ل/isolated": {"strokes": [{"anchors": [[-0.13, 0.97], [-0.06, 0.30], [-0.03, 0.0], [-0.29, -0.26], [-0.62, -0.08], [-0.57, 0.17]], "roles": [["v", 0, 2], ["bowl_low", 2, 5]]}]},
+
+    "ف/initial": {"exit": [-0.35, 0.04], "strokes": [{"anchors": [[-0.05, 0.36], [-0.12, 0.31], [-0.26, 0.33], [-0.22, 0.47], [-0.09, 0.47], [-0.05, 0.36], [-0.05, 0.17], [-0.14, 0.09], [-0.35, 0.04]], "roles": [["loop", 0, 5], ["v", 5, 6], ["join", 6, 8]]}]},
+    "ف/medial": {"entry": [-0.01, 0.11], "exit": [-0.42, 0.06], "strokes": [{"anchors": [[-0.01, 0.11], [-0.10, 0.07], [-0.19, 0.12], [-0.15, 0.36], [-0.25, 0.40], [-0.34, 0.27], [-0.31, 0.12], [-0.42, 0.06]], "roles": [["join", 0, 2], ["loop", 2, 6], ["join", 6, 7]]}]},
+    "ف/final": {"entry": [-0.01, 0.11], "strokes": [{"anchors": [[-0.01, 0.11], [-0.10, 0.07], [-0.19, 0.13], [-0.13, 0.30], [-0.18, 0.43], [-0.32, 0.32], [-0.34, 0.12], [-0.60, 0.04], [-1.10, 0.06], [-1.18, 0.39]], "roles": [["join", 0, 2], ["loop", 2, 6], ["bowl", 6, 9]]}]},
+    "ف/isolated": {"strokes": [{"anchors": [[-0.08, 0.36], [-0.20, 0.31], [-0.27, 0.40], [-0.17, 0.51], [-0.07, 0.44], [-0.04, 0.28], [-0.08, 0.13], [-0.76, 0.0], [-1.08, 0.15], [-1.06, 0.39]], "roles": [["loop", 0, 4], ["v", 4, 6], ["bowl", 6, 9]]}]},
+    "ق/initial": {"same_as": "ف/initial"}, "ق/medial": {"same_as": "ف/medial"},
+
+    "ح/initial": {"exit": [-0.70, 0.06], "strokes": [
+      {"anchors": [[-0.02, 0.27], [-0.27, 0.25], [-0.50, 0.34], [-0.69, 0.17]], "roles": [["h", 0, 3]]},
+      {"anchors": [[-0.30, 0.22], [-0.51, 0.09], [-0.70, 0.06]], "roles": [["join", 0, 2]]}]},
+    "ح/medial": {"entry": [-0.01, 0.11], "exit": [-0.82, 0.06], "strokes": [
+      {"anchors": [[-0.01, 0.11], [-0.12, 0.06], [-0.23, 0.18]], "roles": [["join", 0, 2]]},
+      {"anchors": [[-0.06, 0.27], [-0.30, 0.24], [-0.63, 0.36], [-0.78, 0.28]], "roles": [["h", 0, 3]]},
+      {"anchors": [[-0.38, 0.21], [-0.61, 0.09], [-0.82, 0.06]], "roles": [["join", 0, 2]]}]},
+    "ح/final": {"entry": [-0.22, 0.11], "strokes": [
+      {"anchors": [[-0.22, 0.11], [-0.40, 0.08], [-0.52, 0.28]], "roles": [["join", 0, 2]]},
+      {"anchors": [[-0.27, 0.39], [-0.52, 0.31], [-0.83, 0.35], [-1.00, 0.25]], "roles": [["h", 0, 3]]},
+      {"anchors": [[-0.55, 0.27], [-0.88, 0.0], [-0.88, -0.57], [-0.37, -0.76], [-0.01, -0.67]], "roles": [["cup", 0, 4]]}]},
+    "ح/isolated": {"strokes": [
+      {"anchors": [[-0.27, 0.52], [-0.55, 0.45], [-0.83, 0.47], [-0.99, 0.38]], "roles": [["h", 0, 3]]},
+      {"anchors": [[-0.52, 0.43], [-0.88, 0.01], [-0.86, -0.47], [-0.36, -0.63], [-0.01, -0.55]], "roles": [["cup", 0, 4]]}]},
+    "ج/initial": {"same_as": "ح/initial"}, "ج/medial": {"same_as": "ح/medial"}, "ج/final": {"same_as": "ح/final"}, "ج/isolated": {"same_as": "ح/isolated"},
+    "خ/initial": {"same_as": "ح/initial"}, "خ/medial": {"same_as": "ح/medial"}, "خ/final": {"same_as": "ح/final"}, "خ/isolated": {"same_as": "ح/isolated"},
+
+    "ع/initial": {"exit": [-0.59, 0.05], "strokes": [
+      {"anchors": [[-0.13, 0.47], [-0.33, 0.52], [-0.50, 0.33], [-0.37, 0.13], [-0.09, 0.24], [-0.02, 0.32]], "roles": [["open_head", 0, 3], ["jaw", 3, 5]]},
+      {"anchors": [[-0.38, 0.13], [-0.46, 0.08], [-0.59, 0.05]], "roles": [["join", 0, 2]]}]},
+    "ع/medial": {"entry": [-0.01, 0.11], "exit": [-0.50, 0.05], "strokes": [{"anchors": [[-0.01, 0.11], [-0.12, 0.07], [-0.20, 0.12], [-0.16, 0.28], [-0.30, 0.31], [-0.42, 0.27], [-0.33, 0.13], [-0.50, 0.05]], "roles": [["join", 0, 2], ["loop", 2, 6], ["join", 6, 7]]}]},
+    "ع/final": {"entry": [-0.48, 0.12], "strokes": [{"anchors": [[-0.48, 0.12], [-0.60, 0.10], [-0.68, 0.19], [-0.75, 0.32], [-0.89, 0.25], [-0.73, 0.20], [-0.91, -0.21], [-0.80, -0.65], [-0.40, -0.75], [-0.01, -0.67]], "roles": [["join", 0, 2], ["loop", 2, 5], ["cup", 5, 9]]}]},
+    "ع/isolated": {"strokes": [
+      {"anchors": [[-0.57, 0.56], [-0.80, 0.60], [-0.92, 0.42], [-0.74, 0.22], [-0.40, 0.43]], "roles": [["open_head", 0, 3], ["jaw", 3, 4]]},
+      {"anchors": [[-0.74, 0.18], [-0.90, -0.20], [-0.80, -0.66], [-0.40, -0.76], [-0.01, -0.68]], "roles": [["cup", 0, 4]]}]},
+    "غ/initial": {"same_as": "ع/initial"}, "غ/medial": {"same_as": "ع/medial"}, "غ/final": {"same_as": "ع/final"}, "غ/isolated": {"same_as": "ع/isolated"}
+  }
+}
