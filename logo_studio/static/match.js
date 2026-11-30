@@ -25,7 +25,13 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const label = q => `${q.stroke + 1}.${q.anchor}`;
 
 async function load(view) {
-  if (!pid) { document.body.innerHTML = '<p style="padding:20px">افتح هذه الصفحة من الاستوديو (مشروع مفتوح).</p>'; return; }
+  if (!pid) {                                                                  // no project chosen: choose one here
+    const ps = await api('/api/projects');
+    $('#main').innerHTML = `<div style="padding:20px"><h3>اختر مشروع الشعار</h3>${ps.length ? ps.map(q => `<p><a href="match.html?pid=${encodeURIComponent(q.id)}">${q.id}</a>
+      <span class="muted">(الخطوة ${q.step || 1}، ${q.parts} جزء)</span></p>`).join('') : '<p>لا مشروع بعد. أنشئ مشروع الشعار في الاستوديو، أو شغّل: <code>python -m logo_studio.demo</code></p>'}
+      <p class="muted">نقاط المطابقة تحتاج خريطة الحروف (الخطوة ٥) في المشروع.</p></div>`;
+    return;
+  }
   $('#back').href = 'index.html#' + pid;
   try { S.v = view || await api(`/api/projects/${pid}/matches`); } catch (e) { $('#main').innerHTML = `<p style="padding:20px" class="bad">${e.message}</p>`; return; }
   pick(Math.min(S.i, S.v.letters.length - 1), true);

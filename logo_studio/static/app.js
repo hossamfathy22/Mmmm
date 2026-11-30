@@ -656,7 +656,7 @@ async function openProject(id, step) {
   S.design = Object.assign({ strokes: [], connections: [], erase: [], hide: [], copies: [] }, st.design || {});
   if (S.ref) { S.sel.target = S.ref.target_index; S.sel.match = S.ref.match_index; }
   $('#pid').textContent = id;
-  const ml = document.getElementById('matchLink'); if (ml) { ml.href = 'match.html?pid=' + encodeURIComponent(id); ml.hidden = false; }
+  const ml = document.getElementById('matchLink'); if (ml) ml.href = 'match.html?pid=' + encodeURIComponent(id);
   if (st.size) { fit(...st.size); S.vbFor = 'logo'; } else if (st.picture) fit(...st.picture);
   setStep(step || Math.min(st.step || 1, 9)); listProjects();
 }
