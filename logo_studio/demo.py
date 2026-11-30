@@ -20,9 +20,13 @@ def makita(corrected=True):
     c.post(f'/api/projects/{pid}/font', files={'file': ('Kufam.ttf', open(os.path.join(data, 'Kufam.ttf'), 'rb'), 'font/ttf')})
     c.post(f'/api/projects/{pid}/matches/propose', json={})
     if corrected:                                                                   # the designer's points (from the match page)
-        for m in json.load(open(os.path.join(data, 'makita_matches.json')))['letters']:
+        D = json.load(open(os.path.join(data, 'makita_matches.json')))
+        for m in D['letters']:
             r = c.post(f'/api/projects/{pid}/matches/{m["index"]}', json={'points': m['points']})
             assert r.status_code == 200, r.text
+        if D.get('signature'):                                                      # the designer's answer: these are the logo's mark
+            from .core.project import Project
+            p = Project(pid); p.state['style'] = dict(signature=D['signature']); p.save()
     return pid
 
 

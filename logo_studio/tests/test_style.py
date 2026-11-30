@@ -14,7 +14,10 @@ def test_style_makita():
     from logo_studio import demo
     c = TestClient(app)
     pid = demo.makita()
-    r = c.get(f'/api/projects/{pid}/style').json()
+    r = c.get(f'/api/projects/{pid}/style').json()                                 # the designer said: the last alif is a signature
+    assert r['signature'] == [5] and 'twin' not in [q['kind'] for q in r['questions']]
+    sig = r
+    r = c.post(f'/api/projects/{pid}/style', json={'signature': []}).json()          # without that answer
     L = {(x['index']): x for x in r['letters']}
     assert r['mean_ceiling'] >= 0.78 and r['pen']['join'] == 'mitre'                 # the pen redraws the designer's lines
     assert r['mean_after'] > r['mean_before'] + 0.03                                  # learning helps, honestly
@@ -26,6 +29,5 @@ def test_style_makita():
     kinds = [q['kind'] for q in r['questions']]
     assert kinds.count('twin') == 2 and kinds.count('role') == 2
     assert c.get(f'/api/projects/{pid}/style.png').status_code == 200
-    r2 = c.post(f'/api/projects/{pid}/style', json={'signature': [5]}).json()          # the last alif is the logo's mark
-    assert r2['signature'] == [5] and 'twin' not in [q['kind'] for q in r2['questions']]
-    assert r2['letters'][2]['fit'] > L[2]['fit']                                      # the kaf no longer bent by it
+    assert sig['letters'][2]['fit'] > L[2]['fit']                                     # with it, the kaf is no longer bent by the flag
+    assert sig['letters'][5]['signature'] and not sig['letters'][1]['signature']
