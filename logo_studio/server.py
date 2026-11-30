@@ -1,5 +1,6 @@
 """Logo Studio web server: one endpoint per step; the page in static/ drives them."""
 import os, json
+import numpy as np
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -243,6 +244,84 @@ def report(pid: str):
                letter_map={k: v for k, v in (s.get('letters') or {}).items() if k != 'paths'})
     return Response(json.dumps(_np(out), ensure_ascii=False, indent=1), media_type='application/json',
                     headers={'Content-Disposition': 'attachment; filename="logo_report.json"'})
+
+# ---------- matching points (static/match.html): which point of each logo letter is which point of the table's letter
+def _match_view(p):
+    """the logo's letters with their matching points, ready to draw: each letter's ink (pixels), the table letter set
+    over it (its strokes by role, pixels), the points (proposed or corrected), and the table letter itself (table units)"""
+    from .core import match as MT, table as TB
+    LM, U, base, lean, alif = MT.project_letters(p)
+    saved = {m['index']: m for m in (p.state.get('matches') or {}).get('letters', [])}
+    def path(g):
+        d = []
+        for q in getattr(g, 'geoms', [g]):
+            if q.geom_type != 'Polygon':
+                continue
+            for r in [q.exterior]+list(q.interiors):
+                d.append('M' + ' L'.join('%.2f %.2f' % (x, y) for x, y in r.coords) + 'Z')
+        return ' '.join(d)
+    out = []
+    for i, l in enumerate(LM):
+        key = '%s/%s' % (l.get('name'), l.get('form')); g = TB.glyph(l.get('name') or '', l.get('form') or '')
+        m = saved.get(i)
+        item = dict(index=i, name=l.get('name'), form=l.get('form'), glyph=key, in_table=g is not None, ink=path(l['ink']),
+                    bounds=[round(v, 2) for v in l['ink'].bounds], points=(m or {}).get('points'), prm=(m or {}).get('prm'), score=(m or {}).get('score'))
+        if g is not None:
+            item['table'] = g['strokes']
+            if m and m.get('prm'):
+                item['placed'] = [[[r, MT.transform(np.asarray(s_['P'])[s_['anchors'][a]:s_['anchors'][b]+1], m['prm'], base, lean).round(2).tolist()]
+                                   for r, a, b in s_['roles']] for s_ in g['strokes']]
+        out.append(item)
+    return dict(letters=out, U=U, baseline=base, lean=lean)
+
+
+@app.get('/api/projects/{pid}/matches')
+def matches_get(pid: str):
+    try:
+        return J(_match_view(P(pid)))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post('/api/projects/{pid}/matches/propose')
+def matches_propose(pid: str, body: dict):
+    """the engine's proposal, for one letter (index) or all; the other letters keep what they had (corrections too)"""
+    from .core import match as MT
+    p = P(pid); only = body.get('index')
+    try:
+        new = MT.propose_all(p, only=only)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    cur = {m['index']: m for m in (p.state.get('matches') or {}).get('letters', [])}
+    for m in new:
+        if 'error' not in m:
+            cur[m['index']] = m
+    p.state['matches'] = dict(letters=[cur[k] for k in sorted(cur)]); p.save()
+    return J(_match_view(p))
+
+
+@app.post('/api/projects/{pid}/matches/{index}')
+def matches_save(pid: str, index: int, body: dict):
+    """the designer's points for one letter: each [stroke, anchor] with its logo point; those moved are the designer's"""
+    p = P(pid); cur = {m['index']: m for m in (p.state.get('matches') or {}).get('letters', [])}
+    if index not in cur:
+        raise HTTPException(400, 'اقترح نقاط هذا الحرف أولاً')
+    old = {(q['stroke'], q['anchor']): q for q in cur[index]['points']}
+    pts = []
+    for q in body.get('points') or []:
+        k = (int(q['stroke']), int(q['anchor']))
+        if k not in old or len(q.get('logo') or []) != 2:
+            raise HTTPException(400, 'نقطة لا تعرفها هذه الضربة')
+        o = dict(old[k]); moved = abs(o['logo'][0]-q['logo'][0]) > 0.5 or abs(o['logo'][1]-q['logo'][1]) > 0.5
+        o['logo'] = [round(float(q['logo'][0]), 2), round(float(q['logo'][1]), 2)]
+        if moved or q.get('by') == 'user':
+            o['by'] = 'user'
+        pts.append(o)
+    if len(pts) != len(old):
+        raise HTTPException(400, 'يجب إرسال كل نقاط الحرف')
+    cur[index]['points'] = pts; p.state['matches'] = dict(letters=[cur[k] for k in sorted(cur)]); p.save()
+    return J(_match_view(p))
+
 
 # ---------- the Naskh letter table and its editor (static/table.html): the chart stays on this machine
 TABLE_DIR = os.path.join(ROOT, '_table')                                         # beside the projects (no state.json: not listed as one)

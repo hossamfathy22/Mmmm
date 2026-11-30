@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نقاط المطابقة — حرف الجدول على حرف الشعار</title>
+<link rel="stylesheet" href="style.css">
+<style>
+#mt{display:flex;min-height:calc(100vh - 44px)}
+#list{width:230px;background:#fff;border-left:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:6px}
+#list button{text-align:right;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fafafa;cursor:pointer;font:inherit}
+#list button.on{outline:2px solid var(--acc);outline-offset:1px}
+#list button.auto{background:#fff8e6;border-color:#f0d38a}
+#list button.user{background:#e6f4ea;border-color:#9fd3ad}
+#list button.none{color:#999}
+#list b{font-size:18px;margin-left:6px}
+#work{flex:1;display:flex;gap:10px;padding:10px;min-width:0}
+#main{flex:1;background:#fff;border:1px solid var(--line);border-radius:10px;position:relative;min-width:0;display:flex;flex-direction:column}
+#cv{width:100%;flex:1;min-height:420px;display:block;touch-action:none}
+#word{width:100%;height:120px;border-top:1px solid var(--line);display:block}
+#side{width:320px;display:flex;flex-direction:column;gap:10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}
+.card h3{margin:0 0 8px;font-size:15px}
+#inset{width:100%;height:260px;display:block;background:#fafafa;border-radius:8px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0}
+.btn.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#hint{position:absolute;top:8px;right:10px;background:rgba(255,255,255,.92);padding:4px 8px;border-radius:6px;font-size:12px;color:#444;max-width:70%}
+.legend span{display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:12px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%}
+</style>
+</head>
+<body>
+<header>
+  <h1>نقاط المطابقة — حرف الجدول على حرف الشعار</h1>
+  <a id="back" href="index.html" style="color:#9cf;font-size:13px">← الاستوديو</a>
+  <span id="busy" class="busy" hidden>يعمل…</span>
+</header>
+<div id="mt">
+  <nav id="list"></nav>
+  <div id="work">
+    <div id="main"><svg id="cv"></svg><svg id="word"></svg><div id="hint"></div></div>
+    <div id="side">
+      <div class="card" id="actions"></div>
+      <div class="card"><h3>حرف الجدول</h3><svg id="inset"></svg><p class="muted" style="margin:6px 0 0;font-size:12px">النقاط بأرقامها نفسها على حرف الشعار. مرّر الفأرة على نقطة لترى أختها.</p></div>
+      <div class="card legend"><h3>المعنى</h3>
+        <span><i style="background:#e0a030"></i>اقترحها المحرك</span><span><i style="background:#1e8e3e"></i>صحّحتها أنت</span>
+        <p class="muted" style="margin:6px 0 0;font-size:12px">الخطوط المتقطعة الملوّنة: حرف الجدول كما وضعه المحرك فوق حرف الشعار (لونها دورها). اسحب كل نقطة إلى مكانها في حرف الشعار: بداية الضربة ونهايتها، وحيث يتغير دورها.</p></div>
+    </div>
+  </div>
+</div>
+<script src="match.js"></script>
+</body>
+</html>
