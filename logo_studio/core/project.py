@@ -4,7 +4,7 @@ from shapely.geometry import Point
 from shapely.ops import unary_union
 from .vectorize import vectorize, parts_svg
 from .geom import polys_of, centrelines
-from .measure import measure_mark, spans, unify, gate, CATS
+from .measure import suggest_cat, measure_cut, by_direction, cuts_table, measure_mark, spans, unify, gate, CATS
 from .reference import shape_word, to_logo, place
 from .build import build, polygon_svg, render_png
 from .fullmeasure import full_measure, sheet as full_sheet
@@ -24,8 +24,8 @@ ROOT = os.environ.get('LOGO_STUDIO_PROJECTS', os.path.join(os.path.dirname(os.pa
 def _np(o):
     if isinstance(o, np.ndarray):
         return o.tolist()
-    if isinstance(o, (np.floating,)):
-        return float(o)
+    if isinstance(o, (np.floating, float)):
+        return float(o) if np.isfinite(o) else None                    # nothing measured there (a cut edge has no width): null
     if isinstance(o, (np.integer,)):
         return int(o)
     if isinstance(o, np.bool_):
@@ -161,12 +161,25 @@ class Project:
             c = (np.asarray(m['p0'], float)+np.asarray(m['p1'], float))/2
             used.setdefault(min(polys, key=lambda k: polys[k].distance(Point(c))), True)
         cls = {p: self.cls(p) for p in used}
-        res = {m['id']: measure_mark(m, {k: polys[k] for k in used}, cls, U) for m in marks}
+        sub = {k: polys[k] for k in used}
+        marks = [dict(m) for m in marks]
+        for m in marks:                                                  # a line drawn without a category: the engine suggests one
+            if not m.get('cat'):
+                m['cat'] = suggest_cat(m, sub, cls, U); m['cat_suggested'] = True
+        res = {m['id']: (measure_cut(m, sub, cls, U) if m['cat'] == 'cut' else measure_mark(m, sub, cls, U)) for m in marks}
+        width_marks = [m for m in marks if m['cat'] != 'cut']
+        direction = by_direction(width_marks, res, U)                    # widths by the stroke's direction: the pen's law
+        for d in direction['doubtful']:
+            if d['too'] == 'wide':
+                res[d['mark']]['too_wide'] = True
         sp = spans(marks, res, polys, cls, U)
-        table, spec = unify(marks, res, sp, U, hairline_one=hairline_one, overrides=overrides)
+        table, spec = unify(width_marks, res, sp, U, hairline_one=hairline_one, overrides=overrides)
+        cuts = cuts_table(marks, res)                                    # cut edges by the family of stroke they cut
+        spec['PEN'] = direction['law']; spec['MONOLINE'] = direction['monoline']; spec['CUTS'] = {k: [f['edge_angle'] for f in v] for k, v in cuts['ends'].items()}
         g = gate(sp, spec, polys, res, marks, U)
         self.state['marks'] = marks
-        self.state['measure'] = dict(results=res, spans=sp, table=table, spec=spec, gate=g, overrides=overrides or {}, hairline_one=hairline_one)
+        self.state['measure'] = dict(results=res, spans=sp, table=table, spec=spec, gate=g, overrides=overrides or {}, hairline_one=hairline_one,
+                                     by_direction=direction, cuts=cuts)
         self.save()
         return self.state['measure']
 
