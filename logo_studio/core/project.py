@@ -18,6 +18,8 @@ from . import family as FAM
 from .bezier import smooth_geom
 from . import options as OPT
 from . import own as OWN
+from . import library as LIB
+from . import assemble as ASM
 from . import drawing as DRW
 
 ROOT = os.environ.get('LOGO_STUDIO_PROJECTS', os.path.join(os.path.dirname(os.path.dirname(__file__)), 'projects'))
@@ -210,6 +212,11 @@ class Project:
         fam = ((self.state.get('full') or {}).get('unified') or {}).get('edge_angles')
         base = self.baseline_for(list(polys.keys()))
         L, J = LT.letter_map(polys, P, self.state['U'], base, fam, names=names, dots=dots)
+        if names and all(names) and len(names) == len(L):
+            # the form of each letter from the word's spelling (certain), not from where its ink ends
+            from .forms import forms as word_forms
+            for l, (_, f) in zip(L, word_forms(''.join(names))):
+                l['form'] = f
         cv2.imwrite(self.f('letters.png'), LT.sheet(polys, L, J, self.state['U'], base))
         out = dict(paths=[q['points'] for q in P], names=names, dots=dots,
                    letters=[{k: v for k, v in l.items() if k != 'ink'} for l in L], joins=J, confirmed=True)
@@ -264,6 +271,17 @@ class Project:
         self.state['letters'].update(proposed=True, confirmed=False); self.save()
         return out
 
+    def library(self):
+        """the logo's letter library: what it has, letter by letter, with form and source; its picture"""
+        pool = LIB.entries(self)
+        cv2.imwrite(self.f('library.png'), LIB.sheet(pool, self.state['U']))
+        return [dict(n=i+1, char=e['char'], form=e.get('form'), source=e['source'], word=e.get('word')) for i, e in enumerate(pool)]
+
+    def library_add_word(self):
+        """the current word drawn by the designer into the library"""
+        added = LIB.add_drawn_word(self)
+        return dict(added=[dict(char=e['char'], form=e['form'], word=e['word']) for e in added], library=self.library())
+
     def letters_confirm(self):
         """the designer has looked at the letter map (and corrected it): its letters may now build new words"""
         if not self.state.get('letters'):
@@ -314,6 +332,8 @@ class Project:
     def _new_word_curved(self, text, logo_text=None, dot_parts=None):
         """a curved logo: the reference's centre-lines kept curved, drawn with the logo's thickness (by direction,
         swelling); the logo's own dot strokes by their count"""
+        if self.opt('library_assembly') and LIB.entries(self):
+            return self._assemble_word(text, logo_text, dot_parts)
         if self.opt('unified_recheck') or self.opt('own_letters'):
             # the same word drawn by the pieces machinery with every stroke the logo's pen: one complete measure-and-
             # apply (levels, lean held, dots, thickness), and any stroke can be swapped for a piece of the logo
@@ -444,12 +464,14 @@ class Project:
             sources, own_choice = None, {}
             lm_ = self.state.get('letters') or {}
             if pen_only and self.opt('own_letters'):
-                if lm_.get('confirmed'):
-                    logo = OWN.logo_letters(lm_, {k: self.polys[k] for k in full['parts']}, U, base)
-                    rp, own_choice, sources = OWN.apply(rp, L, lib, logo, U)
+                # the library: the logo's letters by its confirmed map (none from an unconfirmed one: a wrong map would
+                # transplant wrong ink) and the letters of the words the designer drew
+                pool = LIB.entries(self)
+                if pool:
+                    rp, own_choice, sources = OWN.apply(rp, L, lib, pool, U, text)
                 else:
-                    # no confirmed map: nothing is taken from the logo's letters (a wrong map would transplant wrong ink)
-                    sources = [dict(char=l['char'], source='reference', detail='من المرجع: لا خريطة حروف معتمدة بعد (الخطوة ٥)') for l in L if l['body'] is not None]
+                    sources = [dict(char=l['char'], source='reference', detail='من المرجع: لا خريطة حروف معتمدة ولا حروف من رسمك بعد (الخطوة ٥)')
+                               for l in L if l['body'] is not None]
             out.update(own_choice=own_choice, sources=sources)
             out.update(rp=rp, placed_by=None, dots=lambda rp_: CRV.place_dots(L, dps), gate=round(float(gate), 3), scale=round(s, 5), widen=round(widen, 3), logo_text=logo_text,
                        letter_fit=self.letter_fit(font, logo_text, body, word=text))
@@ -491,6 +513,7 @@ class Project:
         self.state['word'] = dict(text=text, style='pieces', source=source, placed_by=B['placed_by'], logo_text=B['logo_text'], dot_parts=dot_parts,
                                   scale=B['scale'], widen=B['widen'], gate=B['gate'], letter_fit=B.get('letter_fit'), recipe=recipe,
                                   letter_sources=B.get('sources'),
+                                  missing=[[x['char'], x.get('form')] for x in (B.get('sources') or []) if x['source'] == 'reference'],
                                   pieces=[{k: v for k, v in q.items() if k not in ('P', 'W', 'ink')} for q in lib],
                                   choice=choice or {}, pressure=bool(pressure), pen_only=bool(pen_only), path=geom_path(g), odd={})
         self.state['word_check'] = None
@@ -629,6 +652,65 @@ class Project:
         self.state['word_check'] = out; self.save()
         return out
 
+    def _assemble_word(self, text, logo_text=None, dot_parts=None):
+        """the new word from the letter library, each letter joined where its source word joined it; the reference
+        only for what the library has not got"""
+        full = self.state['full']; U = self.state['U']; base = self.baseline_for(full['parts'])
+        lm = self.state.get('letters') or {}
+        logo_text = logo_text or ''.join(n for n in (lm.get('names') or []) if n)
+        dot_names = set((dot_parts or {}).values()) | set((lm.get('dots') or {}).keys())
+        body = unary_union([self.polys[k] for k in full['parts'] if k not in dot_names])
+        font = open(self.f(self.state['font']), 'rb').read()
+        s, widen = CRV.placement(font, logo_text, body, U, base)
+        L = CRV.ref_letters(font, text, U, base, s, widen, x_right=body.bounds[2])
+        dps = {int(n): self.polys[k] for n, k in (dot_parts or {}).items() if k in self.polys}
+        pool = LIB.entries(self)
+        g, placed, sources, missing = ASM.assemble(text, pool, L, full['curves'], U, base, body.bounds[2], dot_parts=dps)
+        g = smooth_geom(g, U)
+        open(self.f('word.wkt'), 'w').write(g.wkt); self._word_files(g, 'word')
+        own = unary_union([p['ink'] for p, s_ in zip(placed, [x for x in sources if x['source'] != 'none']) if s_['source'] != 'reference'] or [g.buffer(-1e9)])
+        open(self.f('word_own.wkt'), 'w').write(own.wkt)
+        self.state['word'] = dict(text=text, style='library', logo_text=logo_text, dot_parts=dot_parts, letter_sources=sources, missing=missing,
+                                  letter_fit=self.letter_fit(font, logo_text, body, word=text), gate=None, widen=None, path=geom_path(g), odd={})
+        self.state['word_check'] = None; self.save()
+        return self.state['word']
+
+    def _recheck_library(self):
+        """a word assembled from the library measured against the logo and reported: its letters are the logo's own or
+        the designer's approved ones, so nothing in them is redrawn; the thickness rules are checked on what the
+        program drew from the reference (if anything), the levels and the dots on the whole word"""
+        from shapely import wkt
+        U = self.state['U']; full = self.state['full']; base = self.baseline_for(full['parts']); m = full['curves']
+        g = wkt.loads(open(self.f('word.wkt')).read())
+        body, dots = RCK.split_dots(g, U)
+        parts = {'w%d' % i: q for i, q in enumerate(getattr(body, 'geoms', [body]))}
+        polys, _, _ = self._pieces_setup(self.state['word'].get('dot_parts'))
+        logo_full = CRV.full(CRV.measure(polys, U), U, base, m['table'], geom=unary_union(list(polys.values())))
+        logo_full = dict(m, extremes=logo_full['extremes'], slant=logo_full['slant'])
+        nm = CRV.full(CRV.measure(parts, U), U, base, m['table'], geom=body)
+        own = wkt.loads(open(self.f('word_own.wkt')).read()) if os.path.exists(self.f('word_own.wkt')) else None
+        drawn = body.difference(own.buffer(0.03*U)) if own is not None and not own.is_empty else None
+        rows = CRV.full_compare(logo_full, nm, px=1.0/U)
+        thick = lambda r: r['what'].startswith('thickness at') or r['what'] in ('pen angle', 'median thickness', 'swelling along the stroke (ends / middle)')
+        dp = {'d%d' % i: q for i, q in enumerate(getattr(drawn, 'geoms', [drawn])) if q.area > 0.02*U*U} if drawn is not None and not drawn.is_empty else {}
+        if dp:
+            nt = CRV.measure(dp, U); rows_t = [r for r in CRV.full_compare(logo_full, dict(nt, extremes=[], slant=None), px=1.0/U) if thick(r)]
+            rows = rows_t+[r for r in rows if not thick(r)]
+        elif own is not None and not own.is_empty:
+            for r in rows:
+                if thick(r):
+                    r['info'] = True; r['ok'] = True                          # every letter is the logo's own or the designer's
+        for r in rows:
+            if r['what'] == 'lean of the uprights':
+                r['info'] = True; r['ok'] = True
+        clean = lambda rows: [{k: v for k, v in r.items() if k != 'at'} for r in rows]
+        open(self.f('word_final.wkt'), 'w').write(g.wkt); self._word_files(g, 'word_final')
+        cv2.imwrite(self.f('word_recheck_table.png'), RCK.table_image(rows, rows, 'new word', 'reported (not redrawn)'))
+        cv2.imwrite(self.f('word_measures_before.png'), self._curve_sheet(parts, nm)); cv2.imwrite(self.f('word_measures_after.png'), self._curve_sheet(parts, nm))
+        out = dict(rounds=[dict(off=sum(not r['ok'] for r in rows), rows=clean(rows))], path=geom_path(g), moved_iou=1.0, style='library')
+        self.state['word_check'] = out; self.save()
+        return out
+
     def _word_files(self, g, name):
         b = g.bounds; pad = 0.2*self.state['U']
         cv2.imwrite(self.f(name+'.png'), render_png([(g, (25, 25, 25))], (b[0]-pad, b[1]-pad, b[2]+pad, b[3]+pad), scale=4))
@@ -641,6 +723,8 @@ class Project:
     def recheck(self, rounds=3, apply_lean=False):
         from shapely import wkt
         from .fullmeasure import sheet as fsheet
+        if (self.state.get('word') or {}).get('style') == 'library':
+            return self._recheck_library()
         if (self.state.get('word') or {}).get('style') == 'pieces':
             return self._recheck_pieces(max(rounds, 6), apply_lean=apply_lean)
         if (self.state.get('word') or {}).get('style') == 'curved':

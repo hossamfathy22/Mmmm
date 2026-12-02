@@ -380,10 +380,24 @@ const STEPS = {
       // the whole word's ink overlap is kept for information: it is harsh on thin strokes (half a stroke off halves it),
       // the letter-by-letter test above is the verdict
       const gateH = gt == null ? '' : `<p class="muted">تطابق حبر كلمة الشعار كلها حين تُرسم بالمرجع: ${Math.round(100 * gt)}% (للعلم: هذا المقياس يقسو على الضربات الرفيعة، فانحراف نصف ضربة يُنقصه كثيراً؛ الحكم بالاختبار حرفاً حرفاً).</p>`;
-      const SRC = { logo: 'good', reference: 'muted', kin: 'good' };
+      const SRC = { logo: 'good', drawing: 'good', reference: 'muted', kin: 'good' };
       const srcH = (S.state.word.letter_sources || []).length ? `<p>من أين جاء كل حرف: ${S.state.word.letter_sources.map(x => `<span class="${SRC[x.source] || ''}"><b>${x.char}</b> ${x.detail}</span>`).join(' · ')}</p>` : '';
-      $('#nwRes').innerHTML = srcH + fitH(S.state.word.letter_fit) + gateH + `<p><img src="/api/projects/${S.id}/file/word.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
+      const FA = { isolated: 'منفصل', initial: 'أول', medial: 'وسط', final: 'آخر' };
+      const miss = S.state.word.missing || [];
+      const libH = `<div class="card" style="display:block"><b>مكتبة حروف الشعار</b>
+        ${S.state.word.style === 'library' ? `<p>${miss.length ? `<span class="bad">ناقص في المكتبة (ارسمه ليُضاف): ${miss.map(x => `<b>${x[0]}</b> ${FA[x[1]] || ''}`).join('، ')}</span> — أُخذ من المرجع بقلم الشعار مؤقتاً.` : '<span class="good">كل حروف الكلمة من المكتبة.</span>'}</p>` : ''}
+        <p>${S.state.word.source === 'drawing' ? '<button id="bLibAdd">أضف هذه الكلمة إلى المكتبة</button> ' : ''}<button id="bLibShow">اعرض المكتبة</button></p><div id="libRes"></div></div>`;
+      $('#nwRes').innerHTML = srcH + libH + fitH(S.state.word.letter_fit) + gateH + `<p><img src="/api/projects/${S.id}/file/word.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
       ${S.state.word.widen == null ? '' : `<p class="muted">نسبة العرض من الشعار: ${S.state.word.widen}. ما ليس له عائلة في الشعار: ${Object.values(S.state.word.odd || {}).reduce((a, b) => a + b, 0)}.</p>`}` + showPieces();
+      // kept, so the page drawn again (when the logo's parts arrive) still shows it
+      const libShow = lib => { S.lib = lib; $('#libRes').innerHTML = !lib.length ? '<p class="muted">المكتبة فارغة: أكّد خريطة حروف الشعار (الخطوة ٥) أو أضف كلمة من رسمك.</p>'
+          : `<p>${lib.map(e => `<span class="${e.source === 'logo' ? 'good' : ''}">${e.n}. <b>${e.char}</b> ${FA[e.form] || '؟'} <span class="muted">(${e.source === 'logo' ? 'الشعار' : 'رسمك لـ«' + e.word + '»'})</span></span>`).join(' · ')}</p>
+            <p><img src="/api/projects/${S.id}/file/library.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
+            <p class="muted">لتُبنى الكلمات من المكتبة: شغّل «${'بناء الكلمة من مكتبة الحروف'}» في مفاتيح التجربة (الخطوة ٢).</p>`; };
+      if ($('#bLibShow')) $('#bLibShow').onclick = async () => { try { libShow(await api(`/api/projects/${S.id}/library`)); } catch (e) { fail(e); } };
+      if ($('#bLibAdd')) $('#bLibAdd').onclick = async () => { try { hint('يضيف حروف الكلمة إلى المكتبة…'); const r = await post(`/api/projects/${S.id}/library_add_word`, {}); hint('');
+        libShow(r.library); } catch (e) { fail(e); } };
+      if (S.lib) libShow(S.lib);
       const rb = $('#bRecompose'); if (rb) rb.onclick = () => { const ch = {}; document.querySelectorAll('[data-rc]').forEach(x => { const r = S.state.word.recipe.find(y => y.ref === x.dataset.rc);
         ch[x.dataset.rc] = x.value; }); compose(ch, S.state.word.source, S.state.word.pen_only); }; };   // every row as it stands
     const WHAT = t => t.replace('edge direction', 'اتجاه حافة').replace('stroke width', 'عرض ضربة').replace('height level', 'مستوى ارتفاع').replace('counter height', 'ارتفاع فراغ داخلي')

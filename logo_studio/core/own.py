@@ -59,33 +59,49 @@ def _end_dir(P, at_end, k=4):
     return v/max(np.linalg.norm(v), 1e-9)
 
 
-def apply(rp, letters, lib, logo, U):
+def apply(rp, letters, lib, logo, U, text=None):
     """rp: the reference's pieces (pieces.ref_pieces, whole strokes); letters: the reference letters (curves.ref_letters);
     lib: the logo's pieces; logo: logo_letters(). Returns the new pieces list, the designer-style choice for the pieces
     built from kin pieces, and the source of every letter."""
+    from .library import pick
+    from .forms import forms as word_forms, FORM_AR
     out, choice, sources = [], {}, []
     whole = {}                                           # reference letter index -> the logo letter placed for it
+    # each reference letter's form in the new word, from the spelling (the reference's glyphs in reading order)
+    fm = word_forms(text or ''.join(l['char'] for l in letters if l['body'] is not None))
+    # the shaped glyphs come in visual order (left to right), the spelling in reading order: matched from the end
+    want, k = {}, 0
+    for li in reversed(range(len(letters))):
+        l = letters[li]
+        if l['body'] is None:
+            continue
+        while k < len(fm) and fm[k][0] != l['char']:
+            k += 1
+        want[li] = fm[k][1] if k < len(fm) else None; k += 1
     for li, l in enumerate(letters):
         if l['body'] is None:
             continue
         mine = [r for r in rp if r.get('letter') == li and len(r['char']) == 1]
         R = np.vstack([r['P'] for r in mine]) if mine else None
-        same = [g for g in logo if g['char'] == l['char']]
-        if same and R is not None:
-            # 1. the logo's own letter (the same position in the word first: its joins are the ones it needs)
-            g = same[0]
+        g, exact = pick(logo, l['char'], want.get(li))
+        if g is not None and R is not None:
+            # 1. the library's letter: the same letter in the same form first (its joins are the ones it needs)
             S = np.vstack(g['skel']) if g['skel'] else np.asarray(g['ink'].exterior.coords)
             t = _shift(S, R)
             whole[li] = dict(ink=affinity.translate(g['ink'], t[0], t[1]), skel=[s+t for s in g['skel']], char=l['char'])
-            sources.append(dict(char=l['char'], source='logo', detail='حرف الشعار نفسه'))
+            where = 'حرف الشعار نفسه' if g.get('source', 'logo') == 'logo' else 'من رسمك لـ«%s»' % g.get('word', '')
+            if not exact:
+                where += ' (بشكل %s، والمطلوب %s)' % (FORM_AR.get(g.get('form'), '؟'), FORM_AR.get(want.get(li), '؟'))
+            sources.append(dict(char=l['char'], source='logo' if g.get('source', 'logo') == 'logo' else 'drawing', detail=where,
+                                form=want.get(li), exact=exact))
             continue
-        kin = sorted({g['char'] for g in logo} & (FAM.kin(l['char'])-{l['char']}))
+        kin = sorted({e['char'] for e in logo} & (FAM.kin(l['char'])-{l['char']}))
         if kin:
             # a kin letter is in the logo (ف's head is و's): taking that shared part needs to know which part of the
             # reference letter it replaces; until then the letter is the reference's, and the designer is told
-            sources.append(dict(char=l['char'], source='reference', detail='من المرجع بقلم الشعار (له قريب في الشعار: %s، لم يُؤخذ منه بعد)' % '، '.join(kin)))
+            sources.append(dict(char=l['char'], source='reference', form=want.get(li), detail='من المرجع بقلم الشعار (له قريب في الشعار: %s، لم يُؤخذ منه بعد)' % '، '.join(kin)))
             continue
-        sources.append(dict(char=l['char'], source='reference', detail='من المرجع بقلم الشعار'))
+        sources.append(dict(char=l['char'], source='reference', form=want.get(li), detail='من المرجع بقلم الشعار'))
     # the pieces: those of letters taken whole are replaced by the logo letter; joins that reached them are redrawn to it
     for r in rp:
         if len(r['char']) == 1 and r.get('letter') in whole:

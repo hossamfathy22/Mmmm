@@ -128,6 +128,18 @@ def letters_propose(pid: str, body: dict):
     except ValueError as e:
         raise HTTPException(400, str(e))
 
+@app.get('/api/projects/{pid}/library')
+def library(pid: str):
+    return J(P(pid).library())
+
+@app.post('/api/projects/{pid}/library_add_word')
+def library_add_word(pid: str):
+    p = P(pid)
+    try:
+        return J(p.library_add_word())
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
 @app.post('/api/projects/{pid}/letters_confirm')
 def letters_confirm(pid: str):
     p = P(pid)
@@ -192,7 +204,7 @@ def recheck(pid: str, body: dict):
 
 @app.get('/api/projects/{pid}/file/{name}')
 def project_file(pid: str, name: str):
-    allowed = {'curves_check.png', 'pieces.png', 'word_pieces.png', 'word.png', 'word.svg', 'word_final.png', 'word_final.svg', 'word_measures_before.png', 'word_measures_after.png', 'word_recheck_table.png'}
+    allowed = {'curves_check.png', 'library.png', 'pieces.png', 'word_pieces.png', 'word.png', 'word.svg', 'word_final.png', 'word_final.svg', 'word_measures_before.png', 'word_measures_after.png', 'word_recheck_table.png'}
     if name not in allowed:
         raise HTTPException(404, 'لا يوجد ملف بهذا الاسم')
     return FileResponse(P(pid).f(name), filename=name)
