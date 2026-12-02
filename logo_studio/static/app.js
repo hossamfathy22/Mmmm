@@ -65,7 +65,7 @@ const TOOLS = {
       const r = S.rowPick != null ? S.rowPick : (ins.length === 1 ? ins[0].dataset.rowbase : null);
       if (r == null) { hint('في الشعار أكثر من سطر: اضغط «انقر عليه في الشعار» بجانب السطر الذي تريده أولاً.'); return; }
       document.querySelector(`[data-rowbase="${r}"]`).value = b[1].toFixed(2); S.rowPick = null; drawSettings(+$('#inU').value, rowBases()); hint('احفظ.'); } },
-  mark: { move: (a, b) => tempLine(a, b, S.cats[S.cat].color, U() * 0.08), up: (a, b) => {
+  mark: { move: (a, b) => tempLine(a, b, (S.cats[S.cat] || { color: '#888' }).color, U() * 0.08), up: (a, b) => {
       clear('#L-temp'); if (Math.hypot(b[0] - a[0], b[1] - a[1]) < U() * 0.05) return;
       const id = String(1 + Math.max(0, ...S.marks.map(m => +m.id || 0)));
       S.marks.push({ id, cat: S.cat, p0: a, p1: b }); drawMarks(); renderMarkList(); } },
@@ -213,6 +213,7 @@ const STEPS = {
       <p class="muted">التكبير بعجلة الفأرة، والتحريك بالزر الأيمن أو بـ Shift مع السحب.</p>
       <div id="markList"></div>`;
     const pal = $('#palette');
+    { const b = document.createElement('span'); b.className = 'chip' + (S.cat === '' ? ' on' : ''); b.innerHTML = `<span class="sw" style="background:#888"></span>بلا نوع: يقترحه المحرك`; b.onclick = () => { S.cat = ''; pal.querySelectorAll('.chip').forEach(c => c.classList.remove('on')); b.classList.add('on'); setTool('mark', 'ارسم خطاً عبر الضربة أو على حافة الطرف؛ المحرك يقترح نوعه.'); }; pal.appendChild(b); }
     for (const k in S.cats) { const b = document.createElement('span'); b.className = 'chip' + (k === S.cat ? ' on' : ''); b.innerHTML = `<span class="sw" style="background:${S.cats[k].color}"></span>${S.cats[k].ar}`; b.onclick = () => { S.cat = k; pal.querySelectorAll('.chip').forEach(c => c.classList.remove('on')); b.classList.add('on'); setTool('mark', 'ارسم خطاً عبر الضربة: ' + S.cats[k].ar); }; pal.appendChild(b); }
     tool('علّم', 'mark', 'ارسم خطاً عبر الضربة.');
     btn('تراجع', () => { S.marks.pop(); drawMarks(); renderMarkList(); });
@@ -376,13 +377,26 @@ const STEPS = {
       ${lf.word_mean != null ? `<br>لحروف هذه الكلمة: <b class="${lf.word_mean <= 0.5 * lf.stroke ? 'good' : 'bad'}">${(+lf.word_mean).toFixed(3)}</b>` : ''}
       ${lf.letters.some(l => l.relevant !== false && !l.close) ? `<br><b class="bad">المرجع لا يقرب من: ${lf.letters.filter(l => l.relevant !== false && !l.close).map(l => l.char).join('، ')}</b>` : ''}
       ${lf.unjudged && lf.unjudged.length ? `<br><b>لا قريب لها في الشعار:</b> ${lf.unjudged.join('، ')} — شكلها من المرجع وحده، تحتاج نظرك.` : ''}</p>`;
+    // what the logo did to each role of the reference's strokes (switch learned_roles): the rules, and the honest test
+    const rolesH = ro => { if (!ro) return ''; const R = ro.rules || {}; const pc = v => Math.round(100 * v) + '%';
+      const tv = ((R.tops || {}).v || []).map(p => `${(+p[0]).toFixed(2)} ← ${(+p[1]).toFixed(2)}`).join('، ');
+      let h = `<h3>أدوار الضربات: ما فعله الشعار بضربات المرجع</h3><ul>
+        <li>قمم القوائم والأسنان (ارتفاع المرجع ← ارتفاع الشعار): ${tv || '—'}</li>
+        <li>ميل الضربة الصاعدة ذات الطرف الحر: ${R.slant == null ? '—' : (+R.slant).toFixed(1) + '°'}${ro.shown && ro.shown.slant < 2 ? ' <span class="muted">(في حرف واحد فقط: لا يمكن اختباره على حرف آخر)</span>' : ''}</li>
+        <li>عرض الحرف ذي الصندوق المغلق (الميم، الفاء) إلى عرضه في المرجع: ${(R.widths || {}).counter == null ? '—' : (+R.widths.counter).toFixed(2)}؛
+          وذي الصندوق المفتوح من جهة (الكاف): ${(R.widths || {}).bar == null ? '—' : (+R.widths.bar).toFixed(2)}</li></ul>
+        <table><tr><th>الحرف</th><th>قبل</th><th>بعد (بقواعد الحروف الأخرى)</th><th class="muted">بكل القواعد (ليس اختباراً)</th></tr>`;
+      for (const l of ro.letters) h += `<tr><td>${l.name || ''} <span class="muted">${l.form || ''}</span></td><td>${pc(l.before)}</td><td class="${l.after > l.before + 0.005 ? 'good' : (l.after < l.before - 0.005 ? 'bad' : '')}">${pc(l.after)}</td><td class="muted">${pc(l.own)}</td></tr>`;
+      h += `<tr><td><b>المتوسط</b></td><td><b>${pc(ro.mean_before)}</b></td><td><b>${pc(ro.mean_after)}</b></td><td class="muted">${pc(ro.mean_own)}</td></tr></table>
+        <p><img src="/api/projects/${S.id}/file/roles.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>`;
+      return h; };
     const showWord = () => { if (!S.state.word) return; const gt = S.state.word.gate;
       // the whole word's ink overlap is kept for information: it is harsh on thin strokes (half a stroke off halves it),
       // the letter-by-letter test above is the verdict
       const gateH = gt == null ? '' : `<p class="muted">تطابق حبر كلمة الشعار كلها حين تُرسم بالمرجع: ${Math.round(100 * gt)}% (للعلم: هذا المقياس يقسو على الضربات الرفيعة، فانحراف نصف ضربة يُنقصه كثيراً؛ الحكم بالاختبار حرفاً حرفاً).</p>`;
       const SRC = { logo: 'good', reference: 'muted', kin: 'good' };
       const srcH = (S.state.word.letter_sources || []).length ? `<p>من أين جاء كل حرف: ${S.state.word.letter_sources.map(x => `<span class="${SRC[x.source] || ''}"><b>${x.char}</b> ${x.detail}</span>`).join(' · ')}</p>` : '';
-      $('#nwRes').innerHTML = srcH + fitH(S.state.word.letter_fit) + gateH + `<p><img src="/api/projects/${S.id}/file/word.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
+      $('#nwRes').innerHTML = srcH + fitH(S.state.word.letter_fit) + gateH + rolesH(S.state.word.roles) + `<p><img src="/api/projects/${S.id}/file/word.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
       ${S.state.word.widen == null ? '' : `<p class="muted">نسبة العرض من الشعار: ${S.state.word.widen}. ما ليس له عائلة في الشعار: ${Object.values(S.state.word.odd || {}).reduce((a, b) => a + b, 0)}.</p>`}` + showPieces();
       const rb = $('#bRecompose'); if (rb) rb.onclick = () => { const ch = {}; document.querySelectorAll('[data-rc]').forEach(x => { const r = S.state.word.recipe.find(y => y.ref === x.dataset.rc);
         ch[x.dataset.rc] = x.value; }); compose(ch, S.state.word.source, S.state.word.pen_only); }; };   // every row as it stands
@@ -538,23 +552,43 @@ function renderMarkList() {
   const by = {}; S.marks.forEach(m => (by[m.cat] = by[m.cat] || []).push(m));
   let h = `<p>${S.marks.length} علامة.</p><table><tr><th>النوع</th><th>العلامات (انقر لحذف)</th></tr>`;
   for (const k in S.cats) h += `<tr><td><span class="sw" style="background:${S.cats[k].color}"></span>${S.cats[k].ar}</td><td>${(by[k] || []).map(m => `<span class="chip" data-del="${m.id}">${m.id}</span>`).join('')}</td></tr>`;
+  if (by['']) h += `<tr><td><span class="sw" style="background:#888"></span>بلا نوع (يقترحه المحرك عند القياس)</td><td>${by[''].map(m => `<span class="chip" data-del="${m.id}">${m.id}</span>`).join('')}</td></tr>`;
   $('#markList').innerHTML = h + '</table>';
   $('#markList').querySelectorAll('[data-del]').forEach(c => c.onclick = () => { S.marks = S.marks.filter(m => m.id !== c.dataset.del); drawMarks(); renderMarkList(); });
 }
 async function runMeasure(overrides) {
   try {
     S.measure = await post(`/api/projects/${S.id}/measure`, { marks: S.marks, overrides: overrides || (S.measure && S.measure.overrides) || null, hairline_one: $('#hair1') ? $('#hair1').checked : true });
-    S.state.measure = S.measure; S.state.step = Math.max(S.state.step, 5); drawMarks(S.measure.results); renderMeasure();
+    const st = await api(`/api/projects/${S.id}`); if (st.marks) S.marks = st.marks;            // with the categories the engine suggested
+    S.state.measure = S.measure; S.state.step = Math.max(S.state.step, 5); drawMarks(S.measure.results); renderMeasure(); renderMarkList();
   } catch (e) { fail(e); }
 }
 const SPEC_NAMES = { H_MID: 'أتخن الخط العرضي', H_HAIR: 'الشعيرة (طرف عرضي، أسفل عمودي، وصلة)', H_STEM: 'طرف عرضي عند جذع', HEAD_TOP: 'أعلى الرأس', V_TOP: 'أعلى عمودي (قمة مقطوعة)', V_MID: 'وسط عمودي', V_BOT: 'أسفل عمودي', JOINT: 'وصلة', THICK_POS: 'موضع الأتخن إن لم تكن للضربة نقطة أخفض (نسبة من الطول)' };
 function renderMeasure() {
   const m = S.measure; if (!m) return;
   let h = `<h3>عند كل علامة</h3><table><tr><th>علامة</th><th>النوع</th><th>العرض (وحدة)</th><th>كيف قيست</th></tr>`;
-  for (const mk of S.marks) { const r = m.results[mk.id]; if (!r) continue; h += `<tr><td>${mk.id}</td><td>${(S.cats[mk.cat] || {}).ar || mk.cat}</td><td class="num">${fmt(r.width)}</td><td>${r.how === 'across the stroke' ? 'عمودياً على الضربة' : r.how === 'along your line' ? 'على امتداد خطك' : 'خارج الشعار'}</td></tr>`; }
+  const PLACE = { 'top end': 'قمة الضربة', end: 'طرف الضربة', side: 'جانب الضربة' };
+  for (const mk of S.marks) { const r = m.results[mk.id]; if (!r) continue;
+    const val = mk.cat === 'cut' ? `${fmt(r.edge_angle)}° ${PLACE[r.place] || ''}` : fmt(r.width);
+    const how = r.how === 'across the stroke' ? 'عمودياً على الضربة' : r.how === 'along your line' ? 'على امتداد خطك' : r.how === 'along the edge' ? 'على الحافة' : 'خارج الشعار';
+    h += `<tr><td>${mk.id}</td><td>${(S.cats[mk.cat] || {}).ar || mk.cat}${mk.cat_suggested ? ' <span class="muted">(مقترح)</span>' : ''}</td><td class="num">${val}</td><td>${how}${r.too_wide ? ' — <b>مشكوك فيها: قيست بطول الضربة</b>' : ''}</td></tr>`; }
   h += `</table><h3>التوحيد بالمتوسط</h3><table><tr><th>المكان</th><th>المتوسط</th><th>العدد</th><th>من – إلى</th><th>أبعد قياس عن المتوسط</th></tr>`;
   for (const k in m.table) { const t = m.table[k]; const name = k === 'hair' ? 'الشعيرة (كل الأماكن الرفيعة)' : (S.cats[k] || {}).ar || k;
     h += `<tr><td>${name}</td><td class="num"><b>${fmt(t.value)}</b></td><td>${t.n}</td><td class="num">${fmt(t.min)} – ${fmt(t.max)}</td><td>${t.farthest ? t.farthest + ' (' + (t.farthest_gap > 0 ? '+' : '') + fmt(t.farthest_gap) + ')' : ''}</td></tr>`; }
+  if (m.by_direction && Object.keys(m.by_direction.families).length) {
+    const d = m.by_direction; const FAM = { H: 'أفقية', S: 'عرضية مائلة', D: 'قطرية', V: 'عمودية' };
+    h += `</table><h3>التوحيد حسب اتجاه الضربة (قانون القلم)</h3><p>${d.monoline ? 'العرض واحد في كل الاتجاهات: خط أحادي السُمك.' : `العرض يتبع الاتجاه: أثخن ضربة ${fmt(d.contrast)} مرة أرفعها (قلم عريض).`}</p><table><tr><th>الضربات</th><th>زاويتها</th><th>العرض</th><th>العدد</th><th>من – إلى</th></tr>`;
+    for (const k in d.families) { const f = d.families[k]; h += `<tr><td>${FAM[k] || k}</td><td class="num">${fmt(f.angle)}°</td><td class="num"><b>${fmt(f.width)}</b></td><td>${f.n}</td><td class="num">${fmt(f.min)} – ${fmt(f.max)}</td></tr>`; }
+    h += `</table><p>العرض عند كل زاوية: ${Object.keys(d.law).map(a => `${a}° = <b>${fmt(d.law[a])}</b>`).join('، ')}</p>`;
+    if (d.doubtful.length) h += `<p>علامات مشكوك فيها، خارج المتوسط: ${d.doubtful.map(x => `${x.mark} (${fmt(x.width)}، ${x.too === 'wide' ? 'أعرض' : 'أرفع'} من عائلتها ${fmt(x.family_median)})`).join('، ')}</p>`;
+    h += '<table>';
+  }
+  if (m.cuts && Object.keys(m.cuts.ends || {}).length) {
+    const FAM = { H: 'ضربات أفقية', D: 'ضربات قطرية', V: 'ضربات عمودية' };
+    h += `</table><h3>حواف القطع (عائلات)</h3><table><tr><th>تقطع</th><th>زاوية الحافة</th><th>انحرافها عن القطع المستقيم</th><th>العلامات</th></tr>`;
+    for (const k in m.cuts.ends) for (const f of m.cuts.ends[k]) h += `<tr><td>${FAM[k] || k}</td><td class="num"><b>${fmt(f.edge_angle)}°</b></td><td class="num">${fmt(f.cut_vs_square)}°</td><td>${f.marks.join('، ')}</td></tr>`;
+    h += '<table>';
+  }
   const sp = m.spec; const lr = sp.lowest_point_rule;
   h += `</table><p>دقة الصورة: البكسل = <b>${fmt(sp.pixel)}</b> وحدة. قاعدة «الأتخن عند أخفض نقطة» صحيحة في <b>${lr.holds} من ${lr.of}</b> خطوط عرضية.</p>
     <h3>الأرقام الموحّدة التي سيُرسم بها (يمكنك تعديلها)</h3><table>`;
@@ -653,6 +687,7 @@ async function openProject(id, step) {
   S.design = Object.assign({ strokes: [], connections: [], erase: [], hide: [], copies: [] }, st.design || {});
   if (S.ref) { S.sel.target = S.ref.target_index; S.sel.match = S.ref.match_index; }
   $('#pid').textContent = id;
+  const ml = document.getElementById('matchLink'); if (ml) ml.href = 'match.html?pid=' + encodeURIComponent(id);
   if (st.size) { fit(...st.size); S.vbFor = 'logo'; } else if (st.picture) fit(...st.picture);
   setStep(step || Math.min(st.step || 1, 9)); listProjects();
 }

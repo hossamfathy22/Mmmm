@@ -4,7 +4,7 @@ from shapely.geometry import Point
 from shapely.ops import unary_union
 from .vectorize import vectorize, parts_svg
 from .geom import polys_of, centrelines
-from .measure import measure_mark, spans, unify, gate, CATS
+from .measure import suggest_cat, measure_cut, by_direction, cuts_table, measure_mark, spans, unify, gate, CATS
 from .reference import shape_word, to_logo, place
 from .build import build, polygon_svg, render_png
 from .fullmeasure import full_measure, sheet as full_sheet
@@ -25,8 +25,8 @@ ROOT = os.environ.get('LOGO_STUDIO_PROJECTS', os.path.join(os.path.dirname(os.pa
 def _np(o):
     if isinstance(o, np.ndarray):
         return o.tolist()
-    if isinstance(o, (np.floating,)):
-        return float(o)
+    if isinstance(o, (np.floating, float)):
+        return float(o) if np.isfinite(o) else None                    # nothing measured there (a cut edge has no width): null
     if isinstance(o, (np.integer,)):
         return int(o)
     if isinstance(o, np.bool_):
@@ -162,12 +162,25 @@ class Project:
             c = (np.asarray(m['p0'], float)+np.asarray(m['p1'], float))/2
             used.setdefault(min(polys, key=lambda k: polys[k].distance(Point(c))), True)
         cls = {p: self.cls(p) for p in used}
-        res = {m['id']: measure_mark(m, {k: polys[k] for k in used}, cls, U) for m in marks}
+        sub = {k: polys[k] for k in used}
+        marks = [dict(m) for m in marks]
+        for m in marks:                                                  # a line drawn without a category: the engine suggests one
+            if not m.get('cat'):
+                m['cat'] = suggest_cat(m, sub, cls, U); m['cat_suggested'] = True
+        res = {m['id']: (measure_cut(m, sub, cls, U) if m['cat'] == 'cut' else measure_mark(m, sub, cls, U)) for m in marks}
+        width_marks = [m for m in marks if m['cat'] != 'cut']
+        direction = by_direction(width_marks, res, U)                    # widths by the stroke's direction: the pen's law
+        for d in direction['doubtful']:
+            if d['too'] == 'wide':
+                res[d['mark']]['too_wide'] = True
         sp = spans(marks, res, polys, cls, U)
-        table, spec = unify(marks, res, sp, U, hairline_one=hairline_one, overrides=overrides)
+        table, spec = unify(width_marks, res, sp, U, hairline_one=hairline_one, overrides=overrides)
+        cuts = cuts_table(marks, res)                                    # cut edges by the family of stroke they cut
+        spec['PEN'] = direction['law']; spec['MONOLINE'] = direction['monoline']; spec['CUTS'] = {k: [f['edge_angle'] for f in v] for k, v in cuts['ends'].items()}
         g = gate(sp, spec, polys, res, marks, U)
         self.state['marks'] = marks
-        self.state['measure'] = dict(results=res, spans=sp, table=table, spec=spec, gate=g, overrides=overrides or {}, hairline_one=hairline_one)
+        self.state['measure'] = dict(results=res, spans=sp, table=table, spec=spec, gate=g, overrides=overrides or {}, hairline_one=hairline_one,
+                                     by_direction=direction, cuts=cuts)
         self.save()
         return self.state['measure']
 
@@ -295,21 +308,49 @@ class Project:
                 gaps[d['where']].append(d['gap'])
         ga = float(np.mean(gaps['above'])) if gaps['above'] else 0.085; gb = float(np.mean(gaps['below'])) if gaps['below'] else 0.04
         font = open(self.f(self.state['font']), 'rb').read()
+        roles = self._learn_roles(font, logo_text, body, U, base, joins, minor) if (self.opt('learned_roles') and logo_text) else None
+        rules = roles['rules'] if roles else None
         r = TRL.make_word(font, text, body, U, base, logo_text=logo_text, dot_parts=dot_parts, gap_above=ga, gap_below=gb,
-                          join_levels=[float(np.mean(joins))] if joins else None, minor=minor)
+                          join_levels=[float(np.mean(joins))] if joins else None, minor=minor, rules=rules)
         gate = None
         if logo_text:                                                           # the logo's own word, rebuilt the same way
             from shapely import affinity
             lb = unary_union(list(body.values()))
-            g0 = TRL.make_word(font, logo_text, body, U, base, logo_text=logo_text, join_levels=[float(np.mean(joins))] if joins else None, minor=minor)['geom']
+            g0 = TRL.make_word(font, logo_text, body, U, base, logo_text=logo_text, join_levels=[float(np.mean(joins))] if joins else None, minor=minor,
+                               rules=rules)['geom']
             gate = round(float(max(affinity.translate(g0, dx, 0).intersection(lb).area/max(affinity.translate(g0, dx, 0).union(lb).area, 1e-9)
                                    for dx in np.arange(-0.6*U, 0.6*U, 2.0))), 3)
         open(self.f('word.wkt'), 'w').write(r['geom'].wkt)
         self._word_files(r['geom'], 'word')
         self.state['word'] = dict(text=text, minor=minor, widen=round(r['widen'], 3), gap_above=ga, gap_below=gb, path=geom_path(r['geom']), gate=gate,
                                   letter_fit=self.letter_fit(font, logo_text, unary_union(list(body.values())), word=text),
-                                  odd={k: len(v) for k, v in r['odd'].items()}); self.save()
+                                  odd={k: len(v) for k, v in r['odd'].items()})
+        if roles:
+            self.state['word']['roles'] = roles
+        self.save()
         return self.state['word']
+
+    def _learn_roles(self, font, logo_text, body, U, base, joins, minor):
+        """what the logo did to each role of the reference's strokes, from the logo's own word, and the test letter by
+        letter (core/learn.py). None when there is no letter map or the reference does not write the word letter for letter"""
+        from . import learn as LRN
+        lm = self.state.get('letters') or {}
+        if not lm.get('paths'):
+            return None
+        dots = {k: int(v) for k, v in (lm.get('dots') or {}).items() if k in self.polys}
+        fam = ((self.state.get('full') or {}).get('unified') or {}).get('edge_angles')
+        LM, _ = LT.letter_map(dict(body, **{k: self.polys[k] for k in dots}), [dict(points=q) for q in lm['paths']], U, base, fam,
+                              names=lm.get('names'), dots=dots)
+        voc = TRL.vocabulary(body, U, base)
+        if joins:
+            voc['join_levels'] = [float(np.mean(joins))]
+        if minor is not None:
+            voc['minor'] = list(minor)
+        res = LRN.learn(font, logo_text, body, LM, U, base, voc)
+        if res is None:
+            return None
+        cv2.imwrite(self.f('roles.png'), LRN.sheet(LM, res, U, base))
+        return _np({k: v for k, v in res.items() if not k.startswith('_')})
 
     def _new_word_curved(self, text, logo_text=None, dot_parts=None):
         """a curved logo: the reference's centre-lines kept curved, drawn with the logo's thickness (by direction,
