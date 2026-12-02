@@ -23,41 +23,87 @@
   "median_error": 0.0089
  },
  "contrast": 3.2,
+ "letter_map": [
+  [
+   "م",
+   "initial"
+  ],
+  [
+   "و",
+   "final"
+  ],
+  [
+   "ت",
+   "isolated"
+  ],
+  [
+   "ن",
+   "initial"
+  ],
+  [
+   "ر",
+   "final"
+  ],
+  [
+   "و",
+   "isolated"
+  ]
+ ],
  "reference": {
   "word_parts": 2,
-  "word_curves_per_U": 3.8,
+  "word_curves_per_U": 3.6,
   "word_final_parts": 2,
-  "word_final_curves_per_U": 3.6,
+  "word_final_curves_per_U": 3.5,
   "off_per_round": [
-   0,
+   9,
+   1,
    0
   ],
-  "checked": 15,
+  "checked": 33,
   "off_last": [],
   "letter_fit_word": 0.067,
-  "letter_fit_all": 0.125
+  "letter_fit_all": 0.125,
+  "sources": [
+   [
+    "ة",
+    "reference"
+   ],
+   [
+    "م",
+    "logo"
+   ],
+   [
+    "ط",
+    "reference"
+   ],
+   [
+    "ا",
+    "reference"
+   ],
+   [
+    "ف",
+    "reference"
+   ]
+  ]
  },
  "pieces": {
   "word_parts": 2,
-  "word_curves_per_U": 7.6,
+  "word_curves_per_U": 7.4,
   "word_final_parts": 2,
-  "word_final_curves_per_U": 7.8,
+  "word_final_curves_per_U": 7.9,
   "off_per_round": [
-   17,
-   11,
-   9,
-   8,
-   7
+   16,
+   12,
+   6
   ],
-  "checked": 36,
+  "checked": 39,
   "off_last": [
-   "thickness at 105-120 deg",
-   "pen angle",
-   "bottom level",
-   "bottom level",
+   "thickness at 60-75 deg",
+   "median thickness",
+   "top level",
    "top level",
    "bottom level",
-   "bottom level"
+   "top level"
   ],
   "letter_fit_word": 0.067,
   "letter_fit_all": 0.125

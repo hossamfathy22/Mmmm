@@ -25,28 +25,53 @@
  "contrast": 2.01,
  "reference": {
   "word_parts": 2,
-  "word_curves_per_U": 4.0,
+  "word_curves_per_U": 3.7,
   "word_final_parts": 2,
-  "word_final_curves_per_U": 4.5,
+  "word_final_curves_per_U": 3.4,
   "off_per_round": [
-   0,
+   4,
+   2,
    0
   ],
-  "checked": 15,
+  "checked": 31,
   "off_last": [],
   "letter_fit_word": 0.182,
-  "letter_fit_all": 0.148
+  "letter_fit_all": 0.148,
+  "sources": [
+   [
+    "ة",
+    "reference"
+   ],
+   [
+    "م",
+    "reference"
+   ],
+   [
+    "ط",
+    "reference"
+   ],
+   [
+    "ا",
+    "reference"
+   ],
+   [
+    "ف",
+    "reference"
+   ]
+  ]
  },
  "pieces": {
   "word_parts": 2,
   "word_curves_per_U": 4.6,
   "word_final_parts": 2,
-  "word_final_curves_per_U": 4.4,
+  "word_final_curves_per_U": 4.7,
   "off_per_round": [
    4,
+   2,
+   1,
    0
   ],
-  "checked": 31,
+  "checked": 30,
   "off_last": [],
   "letter_fit_word": 0.182,
   "letter_fit_all": 0.148

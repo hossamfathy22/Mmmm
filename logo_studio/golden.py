@@ -153,7 +153,8 @@ def mootanroo(out, on):
              centre_redraw=[l['iou'] for l in fm['curves_check']], pen=fm['curves']['pen'], contrast=fm['curves']['contrast'])
     imgs['curves_check'] = _keep(c, pid, 'curves_check.png', out, 'curves_check')
     c.post(f'/api/projects/{pid}/font', files={'file': ('Kufam.ttf', open(os.path.join(DATA, 'Kufam.ttf'), 'rb'), 'font/ttf')})
-    if 'own_letters' in on:
+    from logo_studio.core.options import DEFAULTS
+    if 'own_letters' in on or DEFAULTS.get('own_letters'):
         # the proposed letter map, confirmed: its م and و (the letters فاطمة takes from the logo) were checked by eye;
         # its ن/ر boundary is wrong, which فاطمة does not use
         r = c.post(f'/api/projects/{pid}/letters_propose', json={'logo_text': 'موتنرو'}).json()

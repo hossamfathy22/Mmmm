@@ -5,14 +5,14 @@ default becomes True only once the designer has approved it on every logo. Nothi
 DEFAULTS = {
     # one complete measure-and-apply for the curved reference route (levels, lean held, dots, thickness), as the
     # pieces route has: the reference's centre-lines drawn with the logo's pen as whole strokes
-    'unified_recheck': False,
+    'unified_recheck': True,                     # approved by the designer (2 December)
     # where strokes meet: a stroke drawn with the logo's pen keeps its full thickness where it meets another (the
     # swelling only at its free ends), and the join between two letters is a curve continuing both strokes' directions
     # (else the join closures bulge, the bridges leave a waist, and a straight bridge kinks)
-    'joint_ends': False,
+    'joint_ends': True,                     # approved by the designer (2 December)
     # a new word's letters from the logo's own letters where it has them (whole letter), or from a kin letter's pieces
     # (ف's head from و's), by the designer's confirmed letter map; the rest from the reference with the logo's pen
-    'own_letters': False,
+    'own_letters': True,                     # approved by the designer (2 December)
 }
 
 NAMES = {

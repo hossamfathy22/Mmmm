@@ -47,7 +47,11 @@ def run(verbose=True):
     for r in rc['rounds'][-1]['rows']:
         say('   ', r['what'], r['logo'], r['new'], 'ok' if r['ok'] else 'OFF')
     say('gate: يشم rebuilt from Marhey with the logo numbers', w['gate'])
-    assert w['style'] == 'curved' and rc['rounds'][-1]['off'] == 0
+    # approved (2 December): the reference route is drawn by the pieces machinery, every stroke with the logo's pen,
+    # and measured and applied completely (levels, lean held, dots, thickness)
+    assert w['style'] == 'pieces' and w.get('pen_only') and rc['rounds'][-1]['off'] == 0
+    assert len(rc['rounds'][0]['rows']) > 25                                  # the whole measurement, not the thickness alone
+    assert all(x['source'] == 'reference' for x in w['letter_sources'])       # no confirmed letter map: nothing from the logo's letters
     assert w['gate'] is not None and w['gate'] < 0.4                       # no font has this lettering's structure: the gate says so
     for f in ('word.png', 'word_final.svg', 'word_measures_after.png', 'word_recheck_table.png'):
         assert c.get(f'/api/projects/{pid}/file/{f}').status_code == 200
