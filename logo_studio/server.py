@@ -120,6 +120,22 @@ def letters(pid: str, body: dict):
         raise HTTPException(400, 'ارسم مساراً واحداً داخل كل حرف أولاً')
     return J(p.letters(body['paths'], body.get('names'), body.get('dots'), body.get('parts')))
 
+@app.post('/api/projects/{pid}/letters_propose')
+def letters_propose(pid: str, body: dict):
+    p = P(pid)
+    try:
+        return J(p.letters_propose(body.get('logo_text')))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+@app.post('/api/projects/{pid}/letters_confirm')
+def letters_confirm(pid: str):
+    p = P(pid)
+    try:
+        return J(p.letters_confirm())
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
 @app.get('/api/projects/{pid}/letters.png')
 def letters_png(pid: str):
     return FileResponse(P(pid).f('letters.png'), media_type='image/png', filename='letters.png')

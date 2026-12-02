@@ -352,12 +352,22 @@ def place(q, r, U, keep=0.5, n=200, m=None, pressure=False, gain=1.0):
         across = np.clip(gain*tgt/np.maximum(Wr, 1e-6), 0.5, 2.0)
     return warp(q['ink'], P, P2, across), P2, dict(rev=bool(rev), fit=round(res/U, 3), keep=round(kp, 2), stretch=round(float(np.sum(np.linalg.norm(np.diff(R, axis=0), axis=1))/max(np.sum(np.linalg.norm(np.diff(P, axis=0), axis=1)), 1e-9)), 2))
 
+def own_ink(r):
+    """a letter of the logo itself in the new word: its own ink, carried by whatever moved its centre-line (shift, lean,
+    levels: the least-squares affine move of its centre-line)"""
+    from shapely import affinity
+    P0, P1 = np.asarray(r['P0'], float), np.asarray(r['P'], float)
+    X = np.c_[P0, np.ones(len(P0))]; A, *_ = np.linalg.lstsq(X, P1, rcond=None)
+    return affinity.affine_transform(r['ink0'], [A[0, 0], A[1, 0], A[0, 1], A[1, 1], A[2, 0], A[2, 1]])
+
 def compose(rp, lib, m, U, choice, seam=0.15, pressure=False, keep=0.5, gain=1.0, joint_ends=False):
     """the word: every reference piece replaced by its logo piece (its own ink and curve, laid along the reference's
     piece and bent to meet its ends), the pieces with no stand-in (joins) drawn with the logo's thickness rules"""
     by = {q['id']: q for q in lib}
     ink, placed = [], []
     for r in rp:
+        if r.get('ink0') is not None:
+            ink.append(own_ink(r)); placed.append(dict(ref=r['id'], piece='own')); continue
         c = choice.get(r['id'])
         if c == 'skip':
             placed.append(dict(ref=r['id'], piece='skip')); continue               # the designer dropped this piece

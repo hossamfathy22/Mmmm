@@ -242,13 +242,21 @@ const STEPS = {
     S.letterPaths = S.letterPaths || (lm.paths || []).map(P => P);
     $('#panel').insertAdjacentHTML('beforeend', `<h2>خريطة الحروف</h2>
       <p>ارسم مساراً واحداً داخل كل حرف (اسحب بالفأرة)، بترتيب القراءة من اليمين إلى اليسار. يعرف البرنامج منها حبر كل حرف، وشكله (منفصل، أول، وسط، آخر)، وأين يتصل بما حوله وعلى أي ارتفاع وبأي عرض واتجاه. النقاط: اختر لكل جزء منها حرفه.</p>
-      <div id="lpaths"></div><div id="ldots"></div><div class="row"><button class="btn" id="bLetters">ارسم خريطة الحروف</button> <button class="btn" id="bLClear">امسح المسارات</button></div><div id="lres"></div>`);
+      <div class="row">أو دع البرنامج يقترحها: نص كلمة الشعار <input type="text" id="lpText" value="${(lm.names || []).join('') || ((S.state.word || {}).logo_text || '')}" style="width:120px">
+        <button class="btn" id="bLPropose">اقترح الخريطة</button> <span class="muted">(من الخط المرجعي في الخطوة ٧؛ صحّح ما أخطأ فيه ثم اعتمدها)</span></div>
+      <div id="lpStatus">${lm.paths ? (lm.confirmed === false ? '<p class="bad">الخريطة مقترحة ولم تُعتمد: لن يُبنى منها حرف حتى تصحّحها وتعتمدها.</p>' : '<p class="good">الخريطة معتمدة.</p>') : ''}</div>
+      <div id="lpaths"></div><div id="ldots"></div><div class="row"><button class="btn" id="bLetters">ارسم خريطة الحروف</button> <button class="btn" id="bLConfirm">اعتمد الخريطة كما هي</button> <button class="btn" id="bLClear">امسح المسارات</button></div><div id="lres"></div>`);
+    const lpStatus = () => { const m = S.state.letters || {}; $('#lpStatus').innerHTML = m.paths ? (m.confirmed === false ? '<p class="bad">الخريطة مقترحة ولم تُعتمد: لن يُبنى منها حرف حتى تصحّحها وتعتمدها.</p>' : '<p class="good">الخريطة معتمدة.</p>') : ''; };
+    $('#bLPropose').onclick = async () => { try { hint('يقترح الخريطة…');
+      S.state.letters = await post(`/api/projects/${S.id}/letters_propose`, { logo_text: $('#lpText').value }); hint('');
+      S.letterPaths = S.state.letters.paths.map(P => P); drawLetterPaths(); renderLetterList(); renderLetters(); lpStatus(); } catch (e) { fail(e); } };
+    $('#bLConfirm').onclick = async () => { try { S.state.letters = await post(`/api/projects/${S.id}/letters_confirm`, {}); lpStatus(); } catch (e) { fail(e); } };
     tool('ارسم مسار حرف', 'letter', 'اسحب داخل الحرف من بدايته إلى نهايته. حرف واحد في كل سحبة.');
     $('#bLClear').onclick = () => { S.letterPaths = []; drawLetterPaths(); renderLetterList(); };
     $('#bLetters').onclick = async () => { try {
       const names = [...document.querySelectorAll('[data-lname]')].map(i => i.value);
       const dots = {}; document.querySelectorAll('[data-ldot]').forEach(sel => { if (sel.value !== '') dots[sel.dataset.ldot] = +sel.value; });
-      S.state.letters = await post(`/api/projects/${S.id}/letters`, { paths: S.letterPaths, names, dots }); renderLetters(); } catch (e) { fail(e); } };
+      S.state.letters = await post(`/api/projects/${S.id}/letters`, { paths: S.letterPaths, names, dots }); renderLetters(); lpStatus(); } catch (e) { fail(e); } };
     drawLetterPaths(); renderLetterList(); if (S.state.letters) renderLetters();
   },
   6() {
@@ -372,7 +380,9 @@ const STEPS = {
       // the whole word's ink overlap is kept for information: it is harsh on thin strokes (half a stroke off halves it),
       // the letter-by-letter test above is the verdict
       const gateH = gt == null ? '' : `<p class="muted">تطابق حبر كلمة الشعار كلها حين تُرسم بالمرجع: ${Math.round(100 * gt)}% (للعلم: هذا المقياس يقسو على الضربات الرفيعة، فانحراف نصف ضربة يُنقصه كثيراً؛ الحكم بالاختبار حرفاً حرفاً).</p>`;
-      $('#nwRes').innerHTML = fitH(S.state.word.letter_fit) + gateH + `<p><img src="/api/projects/${S.id}/file/word.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
+      const SRC = { logo: 'good', reference: 'muted', kin: 'good' };
+      const srcH = (S.state.word.letter_sources || []).length ? `<p>من أين جاء كل حرف: ${S.state.word.letter_sources.map(x => `<span class="${SRC[x.source] || ''}"><b>${x.char}</b> ${x.detail}</span>`).join(' · ')}</p>` : '';
+      $('#nwRes').innerHTML = srcH + fitH(S.state.word.letter_fit) + gateH + `<p><img src="/api/projects/${S.id}/file/word.png?${Date.now()}" style="max-width:100%;border:1px solid #ddd"></p>
       ${S.state.word.widen == null ? '' : `<p class="muted">نسبة العرض من الشعار: ${S.state.word.widen}. ما ليس له عائلة في الشعار: ${Object.values(S.state.word.odd || {}).reduce((a, b) => a + b, 0)}.</p>`}` + showPieces();
       const rb = $('#bRecompose'); if (rb) rb.onclick = () => { const ch = {}; document.querySelectorAll('[data-rc]').forEach(x => { const r = S.state.word.recipe.find(y => y.ref === x.dataset.rc);
         ch[x.dataset.rc] = x.value; }); compose(ch, S.state.word.source, S.state.word.pen_only); }; };   // every row as it stands

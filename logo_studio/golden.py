@@ -120,6 +120,9 @@ def _curved_routes(c, pid, U, text, logo_text, dots, out, imgs, n, drawing=None)
             n[tag] = {'error': r.text[:200]}; continue
         c.post(f'/api/projects/{pid}/recheck', json={})
         n[tag] = _word_numbers(pid, U)
+        src = (r.json() or {}).get('letter_sources')
+        if src:
+            n[tag]['sources'] = [[x['char'], x['source']] for x in src]
         for k in ('word', 'word_final', 'word_recheck_table'):
             imgs['%s_%s' % (tag, k)] = _keep(c, pid, k+'.png', out, '%s_%s' % (tag, k))
 
@@ -150,6 +153,13 @@ def mootanroo(out, on):
              centre_redraw=[l['iou'] for l in fm['curves_check']], pen=fm['curves']['pen'], contrast=fm['curves']['contrast'])
     imgs['curves_check'] = _keep(c, pid, 'curves_check.png', out, 'curves_check')
     c.post(f'/api/projects/{pid}/font', files={'file': ('Kufam.ttf', open(os.path.join(DATA, 'Kufam.ttf'), 'rb'), 'font/ttf')})
+    if 'own_letters' in on:
+        # the proposed letter map, confirmed: its م and و (the letters فاطمة takes from the logo) were checked by eye;
+        # its ن/ر boundary is wrong, which فاطمة does not use
+        r = c.post(f'/api/projects/{pid}/letters_propose', json={'logo_text': 'موتنرو'}).json()
+        c.post(f'/api/projects/{pid}/letters_confirm')
+        n['letter_map'] = [[l['name'], l['form']] for l in r['letters']]
+        imgs['letter_map'] = _keep(c, pid, 'letters.png', out, 'letter_map')
     _curved_routes(c, pid, 52.875, 'فاطمة', 'موتنرو', {'2': 'part_02'}, out, imgs, n)
     return n, imgs
 

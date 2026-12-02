@@ -17,6 +17,7 @@ from . import pieces as PC
 from . import family as FAM
 from .bezier import smooth_geom
 from . import options as OPT
+from . import own as OWN
 from . import drawing as DRW
 
 ROOT = os.environ.get('LOGO_STUDIO_PROJECTS', os.path.join(os.path.dirname(os.path.dirname(__file__)), 'projects'))
@@ -211,9 +212,64 @@ class Project:
         L, J = LT.letter_map(polys, P, self.state['U'], base, fam, names=names, dots=dots)
         cv2.imwrite(self.f('letters.png'), LT.sheet(polys, L, J, self.state['U'], base))
         out = dict(paths=[q['points'] for q in P], names=names, dots=dots,
-                   letters=[{k: v for k, v in l.items() if k != 'ink'} for l in L], joins=J)
+                   letters=[{k: v for k, v in l.items() if k != 'ink'} for l in L], joins=J, confirmed=True)
         self.state['letters'] = out; self.save()
         return out
+
+    def letters_propose(self, logo_text):
+        """a letter map proposed for any logo, for the designer to correct: the logo's word set in the reference and
+        laid on the logo (as in the letter-by-letter test), each of the logo's centre-line points given to the letter
+        of the nearest reference point, one path per letter through its points; the dots to the letter they sit over;
+        then the letter map as from the designer's own paths"""
+        from scipy.spatial import cKDTree
+        if not self.state.get('font'):
+            raise ValueError('حمّل الخط المرجعي أولاً (الخطوة ٧): منه يُقترح مكان كل حرف')
+        full = self.state.get('full') or {}
+        if not full.get('parts'):
+            raise ValueError('قِس الشعار أولاً (الخطوة ٥)')
+        if not logo_text:
+            raise ValueError('اكتب نص كلمة الشعار نفسها')
+        U = self.state['U']; base = self.baseline_for(full['parts']); body = self.letter_body()
+        font = open(self.f(self.state['font']), 'rb').read()
+        s, widen = CRV.placement(font, logo_text, body, U, base)
+        L = CRV.ref_letters(font, logo_text, U, base, s, widen, x_right=body.bounds[2])
+        pts, lab = [], []
+        for i, l in enumerate(L):
+            for st in l['strokes']:
+                P = np.asarray(st['P'], float)[::2]; pts.append(P); lab += [i]*len(P)
+        if not pts:
+            raise ValueError('لم تُقرأ حروف المرجع')
+        A = np.vstack(pts); lab = np.array(lab)
+        LB = FAM.skeleton_points(body, U)
+        M, _, _ = FAM.align(A, LB)
+        own = lab[cKDTree(M).query(LB)[1]]
+        paths, names = [], []
+        for i in sorted(set(own.tolist())):
+            Q = LB[own == i]
+            if len(Q) < 5:
+                continue
+            paths.append(LT._order(Q)[::3].round(2).tolist()); names.append(L[i]['char'])
+        order = sorted(range(len(paths)), key=lambda k: -float(np.mean(np.asarray(paths[k])[:, 0])))
+        paths = [paths[k] for k in order]; names = [names[k] for k in order]
+        # the dots: the parts left out of the letters' body, each to the letter whose path passes nearest under/over it
+        dots = {}
+        for k in full['parts']:
+            q = self.polys[k]
+            if q.area >= 0.15*max(self.polys[n].area for n in full['parts']):
+                continue
+            cx = q.centroid.x
+            dots[k] = int(min(range(len(paths)), key=lambda j: float(np.min(np.abs(np.asarray(paths[j])[:, 0]-cx)))))
+        out = self.letters(paths, names, dots, parts=full['parts'])
+        out['proposed'] = True; out['confirmed'] = False
+        self.state['letters'].update(proposed=True, confirmed=False); self.save()
+        return out
+
+    def letters_confirm(self):
+        """the designer has looked at the letter map (and corrected it): its letters may now build new words"""
+        if not self.state.get('letters'):
+            raise ValueError('لا خريطة حروف بعد')
+        self.state['letters']['confirmed'] = True; self.save()
+        return self.state['letters']
 
     # ---------- a whole new word: the reference's structure, the logo's numbers, joins and dots by the letter map
     def logo_body(self):
@@ -258,7 +314,7 @@ class Project:
     def _new_word_curved(self, text, logo_text=None, dot_parts=None):
         """a curved logo: the reference's centre-lines kept curved, drawn with the logo's thickness (by direction,
         swelling); the logo's own dot strokes by their count"""
-        if self.opt('unified_recheck'):
+        if self.opt('unified_recheck') or self.opt('own_letters'):
             # the same word drawn by the pieces machinery with every stroke the logo's pen: one complete measure-and-
             # apply (levels, lean held, dots, thickness), and any stroke can be swapped for a piece of the logo
             return self.compose_word(text, logo_text, dot_parts, source='font', pen_only=True)
@@ -385,6 +441,16 @@ class Project:
             from shapely import affinity
             gate = max(affinity.translate(gy, dx, 0).intersection(body).area/max(affinity.translate(gy, dx, 0).union(body).area, 1e-9)
                        for dx in np.arange(-0.6*U, 0.6*U, 2.0))
+            sources, own_choice = None, {}
+            lm_ = self.state.get('letters') or {}
+            if pen_only and self.opt('own_letters'):
+                if lm_.get('confirmed'):
+                    logo = OWN.logo_letters(lm_, {k: self.polys[k] for k in full['parts']}, U, base)
+                    rp, own_choice, sources = OWN.apply(rp, L, lib, logo, U)
+                else:
+                    # no confirmed map: nothing is taken from the logo's letters (a wrong map would transplant wrong ink)
+                    sources = [dict(char=l['char'], source='reference', detail='من المرجع: لا خريطة حروف معتمدة بعد (الخطوة ٥)') for l in L if l['body'] is not None]
+            out.update(own_choice=own_choice, sources=sources)
             out.update(rp=rp, placed_by=None, dots=lambda rp_: CRV.place_dots(L, dps), gate=round(float(gate), 3), scale=round(s, 5), widen=round(widen, 3), logo_text=logo_text,
                        letter_fit=self.letter_fit(font, logo_text, body, word=text))
         return out
@@ -395,6 +461,7 @@ class Project:
         gain = B.get('gain', 1.0)
         proposal = PC.propose(B['rp'], B['lib'], B['U'])
         ch = {k: None for k in proposal} if B.get('pen_only') else dict(proposal)
+        ch.update(B.get('own_choice') or {})                                   # pieces from a kin letter of the logo
         for k, v in (choice or {}).items():
             if k in ch:
                 ch[k] = v or None
@@ -423,6 +490,7 @@ class Project:
                   for r, pl in zip(rp, placed)]
         self.state['word'] = dict(text=text, style='pieces', source=source, placed_by=B['placed_by'], logo_text=B['logo_text'], dot_parts=dot_parts,
                                   scale=B['scale'], widen=B['widen'], gate=B['gate'], letter_fit=B.get('letter_fit'), recipe=recipe,
+                                  letter_sources=B.get('sources'),
                                   pieces=[{k: v for k, v in q.items() if k not in ('P', 'W', 'ink')} for q in lib],
                                   choice=choice or {}, pressure=bool(pressure), pen_only=bool(pen_only), path=geom_path(g), odd={})
         self.state['word_check'] = None
@@ -457,6 +525,15 @@ class Project:
             body, dots = RCK.split_dots(g, U)
             parts = {'w%d' % i: q for i, q in enumerate(getattr(body, 'geoms', [body]))}
             nm = CRV.full(CRV.measure(parts, U), U, base, m['table'], geom=body)
+            own = [PC.own_ink(r) for r in B['rp'] if r.get('ink0') is not None]
+            if own:
+                # the logo's own letters are the logo: its thickness rules are checked on what the program drew
+                drawn = body.difference(unary_union(own).buffer(0.03*U))
+                dp = {'d%d' % i: q for i, q in enumerate(getattr(drawn, 'geoms', [drawn])) if q.area > 0.02*U*U}
+                if dp:
+                    nt = CRV.measure(dp, U)
+                    nm = dict(nm, table=nt['table'], pen=nt['pen'], width=nt['width'], strokes=nt['strokes'], swell=nt['swell'], contrast=nt['contrast'],
+                              extremes=nm['extremes'], slant=nm['slant'])
             rows = CRV.full_compare(logo_full, nm, px=1.0/U, level_fn=level_fn)
             for r in rows:
                 if r['what'] == 'lean of the uprights' and not apply_lean:
