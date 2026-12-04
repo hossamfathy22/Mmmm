@@ -294,7 +294,8 @@ function strokeD(samp,br,press,upto){
     const ex=.35,ax=o.x-dx*ex,ay=o.y-dy*ex,bx=q.x+dx*ex,by=q.y+dy*ex,Q=[[ax+s0[0],ay+s0[1]],[bx+s1[0],by+s1[1]],[bx-s1[0],by-s1[1]],[ax-s0[0],ay-s0[1]]];
     let ar=0;for(let j=0;j<4;j++){const a=Q[j],b=Q[(j+1)%4];ar+=a[0]*b[1]-b[0]*a[1];}if(ar<0)Q.reverse();
     d+='M'+Q.map(p=>f(p[0])+' '+f(p[1])).join('L')+'Z';
-    if(ld&&dx*ld[0]+dy*ld[1]<.9994)ell(o);ld=[dx,dy];
+    /* where the support point jumps (a thin nib turning through its own axis) the quads leave a wedge: the ellipse at the joint fills it */
+    if(ld&&(dx*ld[0]+dy*ld[1]<.9994||Math.hypot(s0[0]-ld[2],s0[1]-ld[3])>.35))ell(o);ld=[dx,dy,s1[0],s1[1]];
   }
   ell(samp[n-1]);return d;
 }
@@ -590,40 +591,36 @@ function renode(s){
   ax[0]='';ax[ax.length-1]='';
   return{pts:pts.map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]),pp:s.pp.slice(),ang:s.ang,ax,v:0};
 }
+/* a calligraphic line must stay smooth: bending energy of the spine (≈1 for a full circle, 0 for a straight line) and ripples in the pressure */
+function bend(t){const g=sampleStroke(t,2);if(g.length<3)return 0;let E=0;
+  for(let i=1;i<g.length-1;i++){const a=Math.atan2(g[i].y-g[i-1].y,g[i].x-g[i-1].x),b=Math.atan2(g[i+1].y-g[i].y,g[i+1].x-g[i].x);let d=b-a;d=(d+3*Math.PI)%(2*Math.PI)-Math.PI;const ds=Math.max(.5,(Math.hypot(g[i].x-g[i-1].x,g[i].y-g[i-1].y)+Math.hypot(g[i+1].x-g[i].x,g[i+1].y-g[i].y))/2);E+=d*d/ds;}
+  return E*g[g.length-1].s/(4*Math.PI*Math.PI);}
+const ripple=pp=>{let R=0;for(let i=1;i<pp.length-1;i++)R+=(pp[i-1]-2*pp[i]+pp[i+1])**2;return R;};
+const LAM=6e-4,MU=.03;
 async function optStroke(k,pass,perAng,tick){
-  let s=cl(st.strokes[k]);const sc=scorer(k);let cur=sc(s);if(cur<0)return;
-  const take=t=>{const v=sc(t);if(v>cur+1e-6){cur=v;s=t;return true;}return false;};
+  let s=cl(st.strokes[k]);const sc=scorer(k),J=t=>{const v=sc(t);return v<0?-1:v-LAM*bend(t)-MU*ripple(t.pp);};let cur=J(s);if(cur<0)return;
+  const take=t=>{const v=J(t);if(v>cur+1e-6){cur=v;s=t;return true;}return false;};
   if(perAng){const a0=s.ang??st.brush.ang;if(pass===0)for(let d=-24;d<=24;d+=4){if(d){const t=cl(s);t.ang=a0+d;take(t);}}
     for(const sg of[1,-1]){const t=cl(s);t.ang=+((s.ang??st.brush.ang)+sg*[2,1,.5][pass]).toFixed(2);take(t);}}
-  const dl=[2.5,1.2,.6][pass],hf=[1.2,1.1,1.05][pass];
-  for(let a=0;a<s.pts.length;a+=3){
-    for(const[dx,dy]of[[dl,0],[-dl,0],[0,dl],[0,-dl]]){const t=cl(s);for(const i of[a-1,a,a+1])if(t.pts[i]){t.pts[i][0]+=dx;t.pts[i][1]+=dy;}take(t);}
-    if(!(s.ax||[])[a/3]){let hl=0,c=0;for(const i of[a-1,a+1])if(s.pts[i]){hl+=V.len(V.sub(s.pts[i],s.pts[a]));c++;}hl=hl/(c||1);
-      for(const sg of[1,-1]){const t=cl(s),th=sg*Math.max(1.5*D2R,dl/Math.max(8,hl));for(const i of[a-1,a+1])if(t.pts[i])t.pts[i]=rotAbout(t.pts[i],t.pts[a],th);take(t);}}
-    for(const i of[a-1,a+1]){if(!s.pts[i])continue;for(const f of[hf,1/hf]){const t=cl(s),A=t.pts[a];t.pts[i]=[A[0]+(t.pts[i][0]-A[0])*f,A[1]+(t.pts[i][1]-A[1])*f];take(t);}}
+  const dl=[2.5,1.2,.6][pass],hf=[1.2,1.1,1.05][pass],mark=strokeLen(s)<=1.6*st.brush.size;
+  if(mark){/* dots and small marks stay straight pen strokes: only move, turn, lengthen */
+    const c=V.mul(V.add(s.pts[0],s.pts[s.pts.length-1]),.5),xf=(t,f)=>{t.pts=t.pts.map(f);return t;};
+    for(const[dx,dy]of[[dl,0],[-dl,0],[0,dl],[0,-dl]])take(xf(cl(s),p=>[p[0]+dx,p[1]+dy]));
+    for(const sg of[1,-1])take(xf(cl(s),p=>rotAbout(p,c,sg*[6,3,1.5][pass]*D2R)));
+    for(const f of[hf,1/hf])take(xf(cl(s),p=>[c[0]+(p[0]-c[0])*f,c[1]+(p[1]-c[1])*f]));
+    for(const f of[1.06,1/1.06]){const t=cl(s);t.pp=t.pp.map(v=>Math.min(1.8,v*f));take(t);}
+  }else{
+    for(let a=0;a<s.pts.length;a+=3){
+      for(const[dx,dy]of[[dl,0],[-dl,0],[0,dl],[0,-dl]]){const t=cl(s);for(const i of[a-1,a,a+1])if(t.pts[i]){t.pts[i][0]+=dx;t.pts[i][1]+=dy;}take(t);}
+      if(!(s.ax||[])[a/3]){let hl=0,c=0;for(const i of[a-1,a+1])if(s.pts[i]){hl+=V.len(V.sub(s.pts[i],s.pts[a]));c++;}hl=hl/(c||1);
+        for(const sg of[1,-1]){const t=cl(s),th=sg*Math.max(1.5*D2R,dl/Math.max(8,hl));for(const i of[a-1,a+1])if(t.pts[i])t.pts[i]=rotAbout(t.pts[i],t.pts[a],th);take(t);}}
+      for(const i of[a-1,a+1]){if(!s.pts[i])continue;for(const f of[hf,1/hf]){const t=cl(s),A=t.pts[a];t.pts[i]=[A[0]+(t.pts[i][0]-A[0])*f,A[1]+(t.pts[i][1]-A[1])*f];take(t);}}
+    }
+    await tick();
+    if(pass<2){const f=[1.1,1.04][pass];
+      for(let j=0;j<NP;j+=2)for(const gg of[f,1/f]){const t=cl(s);for(let q=-3;q<=3;q++){const i=j+q;if(i>=0&&i<NP)t.pp[i]=Math.min(1.8,Math.max(.04,s.pp[i]*gg**Math.cos(q*Math.PI/8)));}take(t);}}
   }
-  await tick();
-  if(pass<2&&strokeLen(s)>1.6*st.brush.size){const f=[1.1,1.04][pass];
-    for(let j=0;j<NP;j+=2)for(const gg of[f,1/f]){const t=cl(s);for(let q=-2;q<=2;q++){const i=j+q;if(i>=0&&i<NP)t.pp[i]=Math.min(1.8,Math.max(.04,s.pp[i]*gg**(1-Math.abs(q)/3)));}take(t);}
-    s.pp=s.pp.map((v,i,a)=>+((a[Math.max(0,i-1)]+2*v+a[Math.min(NP-1,i+1)])/4).toFixed(3));}
-  const o=st.strokes[k];o.pts=s.pts.map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]);o.pp=s.pp;o.ang=s.ang;o.ax=s.ax;o.v++;
-}
-/* areas of the logo no stroke reaches (a solid waw head, a hamza's curl): try one more short pen stroke there */
-async function patchMissing(tick){
-  const W=st.W,H=st.H,d=renderMask(1,1),miss=new Uint8Array(W*H);for(let i=0;i<W*H;i++)miss[i]=st.mask[i]&&!(d[i*4+3]>127)?1:0;
-  const nb=nib(st.brush),e=Math.PI*nb.A*nb.B,C=comps(miss,W,H,1),order=C.size.map((a,i)=>[a,i]).filter(([a])=>a>Math.max(60,.3*e)).sort((a,b)=>b[0]-a[0]).slice(0,5);let added=0;
-  for(const[area,id]of order){if(st.cancel)break;let cx=0,cy=0,xx=0,yy=0,xy=0;
-    for(let i=0;i<W*H;i++)if(C.lab[i]===id){const x=i%W,y=i/W|0;cx+=x;cy+=y;xx+=x*x;yy+=y*y;xy+=x*y;}
-    cx/=area;cy/=area;const vx=xx/area-cx*cx,vy=yy/area-cy*cy,cv=xy/area-cx*cy,mainDeg=-.5*Math.atan2(2*cv,vx-vy)/D2R;cx+=.5;cy+=.5;
-    const line=(dg,L,k)=>{const dx=Math.cos(dg*D2R),dy=-Math.sin(dg*D2R);return{pts:[[cx-dx*L/2,cy-dy*L/2],[cx-dx*L/6,cy-dy*L/6],[cx+dx*L/6,cy+dy*L/6],[cx+dx*L/2,cy+dy*L/2]],pp:Array(NP).fill(k),ang:null,ax:[],v:0};};
-    const[I0,U0]=counts(1),base=I0/U0;st.strokes.push(line(mainDeg,4,.5));const k=st.strokes.length-1,sc=scorer(k);let best={v:-1};
-    for(let dg=0;dg<180;dg+=10)for(const kk of[.5,.75,1]){const L=Math.max(2,(area-e*kk*kk)/(wModel(nb,dg*D2R)*kk));const t=line(dg,Math.min(L,4*nb.A),kk),v=sc(t);if(v>best.v)best={v,t};}
-    if(best.v<0){st.strokes.pop();continue;}Object.assign(st.strokes[k],best.t);st.strokes[k].v++;
-    for(let pass=0;pass<3;pass++){await tick();await optStroke(k,pass,false,tick);}
-    const[I1,U1]=counts(1);if(I1/U1>base+.002){added++;const ns=st.strokes.pop();let bi=0,bd=1e9;
-      st.strokes.forEach((s,i)=>{for(const o of geo(s).samp){const dd=Math.hypot(o.x-cx,o.y-cy);if(dd<bd){bd=dd;bi=i;}}});st.strokes.splice(bi+1,0,ns);}
-    else st.strokes.pop();}
-  return added;
+  const o=st.strokes[k];o.pts=s.pts.map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]);o.pp=s.pp.map(v=>+v.toFixed(3));o.ang=s.ang;o.ax=s.ax;o.v++;
 }
 async function refine(rounds){
   if(st.busy){st.cancel=true;return;}
@@ -645,10 +642,9 @@ async function refine(rounds){
   const n=st.strokes.length,perAng=$('#perAng').checked;
   for(let pass=0;pass<3&&!st.cancel;pass++)for(let k=0;k<n&&!st.cancel;k++){
     status(`ضبط نقاط المسارات والضغط${perAng?' والزاوية':''}… الجولة ${pass+1} من 3 · الضربة ${k+1} من ${n}`);await tick();await optStroke(k,pass,perAng,tick);if(k===st.sel)selUI();}
-  let added=0;if(!st.cancel&&rounds>1){status('البحث عن مناطق لم تصلها أي ضربة…');await tick();added=await patchMissing(tick);}
   b.ang=+b.ang.toFixed(2);b.size=+b.size.toFixed(2);b.round=+b.round.toFixed(3);
   for(const s of st.strokes)s.v++;bump();st.busy=false;const cx=st.cancel;st.cancel=false;$('#refine').textContent='تحسين الدقة';syncBrush();selUI();measure();draw();save();
-  status(`${cx?'أُوقف التحسين':'جاهز'}: ${st.strokes.length} ضربة${added?` (منها ${added} مضافة للمناطق الناقصة)`:''} (${((performance.now()-t0)/1000).toFixed(1)} ث). اضغط «ارسم» لمشاهدة الرسم، أو اضغط على ضربة لتعديلها.`);
+  status(`${cx?'أُوقف التحسين':'جاهز'}: ${st.strokes.length} ضربة (${((performance.now()-t0)/1000).toFixed(1)} ث). اضغط «ارسم» لمشاهدة الرسم، أو اضغط على ضربة لتعديلها.`);
 }
 
 /* ---------- drawing ---------- */
