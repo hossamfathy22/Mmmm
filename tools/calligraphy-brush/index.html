@@ -190,7 +190,7 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
       </article>
       <article>
         <h3>كيف يمشي بالقلم</h3>
-        <p>لكل ضربة مسار واحد بأقل عدد من النقاط: عند بداية المنحنى ونهايته وحيث يتغير الاتجاه، والمقابض تضبط الانسياب. الضربة المتصلة تُرسم مرة واحدة دون رفع القلم.</p>
+        <p>لكل ضربة مسار واحد بثلاث إلى خمس نقاط فقط: عند بداية المنحنى ونهايته وحيث يتغير الاتجاه، والمقابض تضبط الانسياب. الأداة تدمج النقاط الزائدة حتى تبلغ هذا العدد. الضربة المتصلة تُرسم مرة واحدة دون رفع القلم.</p>
         <p>الاتجاه من اليمين إلى اليسار ومن الأعلى إلى الأسفل. الألف تبدأ من رأسها نازلة. والأطراف ترقّ لأن الضغط يخف عند البداية والنهاية.</p>
       </article>
       <article>
@@ -203,6 +203,11 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
           <li>معاينة بالأسود، ثم تحويل الضربات إلى أشكال ودمجها.</li>
         </ol>
         <p>فيديو برادا وأوسان المفرّغ رُسما بأداة القلم مباشرة، وجلمود بفرشاة دائرية أحادية السمك، أي استدارة 100% هنا.</p>
+      </article>
+      <article>
+        <h3>فيديو «كالا»: فرشاة مستديرة تنتفخ</h3>
+        <p>أسلوب آخر: رسم المصمم كل حرف بخط رفيع واحد يبدأ من الأعلى وينزل ثم يلتفّ إلى الداخل حلزونًا، ثم أعطاه سُمكًا متغيرًا: رأس كالقطرة، وخصر رفيع، وبطن ممتلئة في اللفّة.</p>
+        <p>هنا السُّمك من الضغط لا من ميل السن، فالفرشاة شبه مستديرة (الأداة تجد استدارة نحو <span class="num">58%</span>) ومنحنى الضغط هو الذي يرسم القطرة والخصر. أربع ضربات فقط تكفي للشعار كله.</p>
       </article>
       <article>
         <h3>النقل إلى Illustrator</h3>
@@ -281,23 +286,32 @@ function sampleStroke(s,step){
   const L=s0||1;for(const o of out)o.p=profAt(s.pp,o.s/L);
   return out;
 }
-/* union of: nib ellipses at the ends and turns + hull quads between neighbouring samples; all wound the same way */
+/* union of: nib ellipses at the ends and sharp turns + outline polygons (left edge forward, right edge back) for the runs between them; all wound the same way */
 function strokeD(samp,br,press,upto){
   const nb=nib(br),n=Math.min(upto??samp.length,samp.length);if(n<1)return'';
-  const f=v=>v.toFixed(1),rot=f(-br.ang);let d='';
+  const f=v=>v.toFixed(1),rot=f(-br.ang),ex=.35;let d='';
   const ell=o=>{const k=press?o.p:1,a=nb.A*k,b=nb.B*k,x1=o.x+nb.ux*a,y1=o.y+nb.uy*a,x2=o.x-nb.ux*a,y2=o.y-nb.uy*a;
     d+=`M${f(x1)} ${f(y1)}A${f(a)} ${f(b)} ${rot} 0 1 ${f(x2)} ${f(y2)}A${f(a)} ${f(b)} ${rot} 0 1 ${f(x1)} ${f(y1)}Z`;};
-  ell(samp[0]);let ld=null;
+  let L=[],R=[],ld=null,cnt=0;
+  const flush=()=>{if(L.length>1&&R.length>1){const k=L.length-1,k2=R.length-1,e=[ld[0]*ex,ld[1]*ex];L[k]=[L[k][0]+e[0],L[k][1]+e[1]];R[k2]=[R[k2][0]+e[0],R[k2][1]+e[1]];
+      const Q=L.concat(R.reverse());let ar=0;for(let j=0;j<Q.length;j++){const u=Q[j],v=Q[(j+1)%Q.length];ar+=u[0]*v[1]-v[0]*u[1];}if(ar<0)Q.reverse();
+      d+='M'+Q.map(p=>f(p[0])+' '+f(p[1])).join('L')+'Z';}L=[];R=[];cnt=0;};
+  const tri=(o,u,v)=>{for(const g of[1,-1]){const T=[[o.x,o.y],[o.x+g*u[0],o.y+g*u[1]],[o.x+g*v[0],o.y+g*v[1]]];
+    if((T[1][0]-T[0][0])*(T[2][1]-T[0][1])-(T[2][0]-T[0][0])*(T[1][1]-T[0][1])<0)T.reverse();d+='M'+T.map(p=>f(p[0])+' '+f(p[1])).join('L')+'Z';}};
+  ell(samp[0]);
   for(let i=0;i+1<n;i++){
     const o=samp[i],q=samp[i+1];let dx=q.x-o.x,dy=q.y-o.y;const l=Math.hypot(dx,dy);if(l<1e-6)continue;dx/=l;dy/=l;
     const s0=sup(nb,-dy,dx,press?o.p:1),s1=sup(nb,-dy,dx,press?q.p:1);
-    const ex=.35,ax=o.x-dx*ex,ay=o.y-dy*ex,bx=q.x+dx*ex,by=q.y+dy*ex,Q=[[ax+s0[0],ay+s0[1]],[bx+s1[0],by+s1[1]],[bx-s1[0],by-s1[1]],[ax-s0[0],ay-s0[1]]];
-    let ar=0;for(let j=0;j<4;j++){const a=Q[j],b=Q[(j+1)%4];ar+=a[0]*b[1]-b[0]*a[1];}if(ar<0)Q.reverse();
-    d+='M'+Q.map(p=>f(p[0])+' '+f(p[1])).join('L')+'Z';
-    /* where the support point jumps (a thin nib turning through its own axis) the quads leave a wedge: the ellipse at the joint fills it */
-    if(ld&&(dx*ld[0]+dy*ld[1]<.9994||Math.hypot(s0[0]-ld[2],s0[1]-ld[3])>.35))ell(o);ld=[dx,dy,s1[0],s1[1]];
+    if(ld&&dx*ld[0]+dy*ld[1]<.9994){flush();ell(o);}
+    else if(ld&&L.length){const zl=L[L.length-1],zr=R[R.length-1],bl=L[Math.max(0,L.length-2)],br=R[Math.max(0,R.length-2)];
+      /* inside a tight curve the edge would run backwards and fold into a loop that cuts a hole: end the piece there and fill the joint with two thin wedges */
+      if((o.x+s0[0]-bl[0])*dx+(o.y+s0[1]-bl[1])*dy<0||(o.x-s0[0]-br[0])*dx+(o.y-s0[1]-br[1])*dy<0){flush();tri(o,ld[2],s0);}
+      else if(cnt>=40){flush();L=[zl];R=[zr];}/* a long piece is cut on its last edge, so no wedge opens */}
+    const ax=L.length?0:ex,A=[o.x-dx*ax,o.y-dy*ax];
+    L.push([A[0]+s0[0],A[1]+s0[1]],[q.x+s1[0],q.y+s1[1]]);R.push([A[0]-s0[0],A[1]-s0[1]],[q.x-s1[0],q.y-s1[1]]);
+    ld=[dx,dy,s1];cnt++;
   }
-  ell(samp[n-1]);return d;
+  flush();ell(samp[n-1]);return d;
 }
 const spineD=s=>{const P=s.pts,f=v=>v.toFixed(1);let d=`M${f(P[0][0])} ${f(P[0][1])}`;for(let i=1;i+2<P.length;i+=3)d+=`C${[P[i],P[i+1],P[i+2]].map(p=>f(p[0])+' '+f(p[1])).join(' ')}`;return d;};
 

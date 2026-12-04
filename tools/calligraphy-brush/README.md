@@ -19,4 +19,6 @@ Single-file tool (`index.html`, no build, runs in the browser).
    - optional: a separate nib angle per stroke.
 5. Export: filled SVG outline, spine paths only (paste into Illustrator and apply the brush), or JSON project.
 
+Rendering: each stroke is drawn as outline polygons (left edge forward, right edge back) between nib ellipses, split where the inner edge would fold on a tight curve, so wide strokes show no seams.
+
 Built-in demo «أوسان» is drawn with a known brush (35°, 12%) so extraction can be verified.
