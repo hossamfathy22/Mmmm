@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>فرشاة الشعار الخطية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Readex+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday craft tool: calm, exact, like a calligrapher's desk
+   IDEA a FontLab / Illustrator brush workspace: white paper canvas with the nib dialog beside it
+   PICTURE the live canvas re-drawing the logo stroke by stroke, nib at the pen tip, match score on top
+   COLOUR white paper; deep plum ink from the Maghzal work; brass accent; same idea at night on plum-black
+   TYPE Aref Ruqaa for the title, Readex Pro for every control
+   LAYOUT laptop: canvas two-thirds, brush dialog column beside; phone: title, canvas, transport, panels */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#150b14);--ink:light-dark(#1d1219,#f3e9f0);--mut:light-dark(#6b5865,#b9a6b4);--pan:light-dark(#f7f2f6,#221420);--line:light-dark(#e3d7e0,#3b2638);--plum:light-dark(#4f1f47,#e3b6d9);--brass:light-dark(#9a6326,#e2ad6b);--on:light-dark(#ffffff,#1a0f18)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Readex Pro",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1320px;margin:auto;padding-inline:max(4vw,16px)}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding-block:22px 14px}
+h1{font:700 clamp(34px,5vw,50px)/1.05 "Aref Ruqaa",serif;margin:0;color:var(--plum)}
+.lede{margin:6px 0 0;color:var(--mut);max-width:64ch}
+.acts,.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,.btn,select{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--pan);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button:hover,.btn:hover{border-color:var(--plum)}
+button:focus-visible,.btn:focus-within,select:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.pri{background:var(--plum);color:var(--on);border-color:var(--plum)}
+button[aria-pressed=true]{background:color-mix(in srgb,var(--plum) 18%,var(--pan));border-color:var(--plum)}
+.work{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:18px;padding-bottom:28px}
+.stage{display:flex;flex-direction:column;gap:10px}
+.cv{position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;height:clamp(260px,50vh,620px);touch-action:none}
+.cv canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.hud{position:absolute;top:10px;inset-inline-start:10px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.chip{background:#ffffffe6;color:#2a1d26;border:1px solid #e6dde3;border-radius:9px;padding:3px 10px;font-size:14px}
+.chip b{font-size:20px;color:#4f1f47}
+.legend{position:absolute;bottom:10px;inset-inline-start:10px;font-size:13px;color:#3a2b35;background:#ffffffe6;border-radius:8px;padding:3px 10px;display:none}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-inline:8px 4px;vertical-align:-1px}
+.status{color:var(--mut);font-size:14px;min-height:22px}
+.side{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{font-size:17px;margin:0 0 8px;font-weight:600}
+.row{display:grid;grid-template-columns:5.6em minmax(0,1fr) 5em;gap:8px;align-items:center;margin:4px 0}
+.row label{font-size:14px}
+input[type=range]{accent-color:var(--plum);width:100%;height:32px;margin:0}
+input[type=number]{width:100%;min-height:38px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 6px;font:16px "Readex Pro",sans-serif;direction:ltr;text-align:center}
+.nib{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center}
+.nib svg{width:150px;height:150px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.fitline{font-size:14px;color:var(--mut);margin:0}
+.fitline b{color:var(--ink);font-weight:600}
+.chk{display:flex;gap:8px;align-items:center;min-height:36px;font-size:15px}
+.chk input{width:20px;height:20px;accent-color:var(--plum)}
+.toggles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px}
+.pp{width:100%;height:84px;background:var(--bg);border:1px solid var(--line);border-radius:10px;touch-action:none;display:block}
+.small{font-size:13px;color:var(--mut)}
+.num{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+textarea{width:100%;min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace;direction:ltr;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:8px}
+.ill{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0;text-align:center}
+.ill div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 4px}
+.ill b{display:block;font-size:20px;color:var(--plum);direction:ltr}
+.ill span{font-size:13px;color:var(--mut)}
+.learn{background:var(--plum);color:var(--on);padding-block:clamp(28px,4vw,56px)}
+.learn h2{font:700 clamp(30px,4vw,44px)/1.1 "Aref Ruqaa",serif;margin:0 0 6px}
+.learn .lede{color:color-mix(in srgb,var(--on) 78%,transparent)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:20px}
+.cols article{background:color-mix(in srgb,var(--on) 8%,transparent);border:1px solid color-mix(in srgb,var(--on) 18%,transparent);border-radius:14px;padding:16px}
+.cols h3{margin:0 0 6px;font-size:18px}
+.cols p,.cols li{font-size:15px;margin:0 0 6px}
+.cols ol{padding-inline-start:20px;margin:0}
+.f{direction:ltr;display:block;text-align:center;font:15px ui-monospace,Menlo,monospace;background:color-mix(in srgb,var(--on) 12%,transparent);border-radius:8px;padding:6px;margin:8px 0;overflow-wrap:anywhere}
+footer{padding-block:18px;color:var(--mut);font-size:13px}
+@media(max-width:940px){.work{grid-template-columns:minmax(0,1fr)}.side{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}}
+@media(max-width:600px){.nib{grid-template-columns:120px minmax(0,1fr)}.nib svg{width:120px;height:120px}button,.btn,select{padding:0 11px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div>
+    <h1>فرشاة الشعار الخطية</h1>
+    <p class="lede">ارفع شعارًا مكتوبًا بالقلم، فتستخرج الأداة سنّ الفرشاة الخطية (الزاوية والاستدارة والحجم) ومسار كل ضربة، ثم تعيد رسمه ضربةً ضربة كما في FontLab وIllustrator.</p>
+  </div>
+  <div class="acts">
+    <label class="btn pri" for="file">ارفع شعارًا<input id="file" type="file" accept="image/*" hidden></label>
+    <button id="demo" type="button">الشعار التجريبي</button>
+  </div>
+</header>
+
+<main class="wrap work">
+  <section class="stage" aria-label="لوحة الرسم">
+    <div class="cv" id="cvbox">
+      <canvas id="cv" aria-label="الشعار مرسومًا بالفرشاة"></canvas>
+      <div class="hud"><span class="chip">التطابق <b id="iou" class="num">—</b></span><span class="chip">ضمن 1px <b id="tol" class="num">—</b></span><span class="chip" id="cnt">—</span></div>
+      <div class="legend" id="legend"><i style="background:#1c1c1c"></i>متطابق<i style="background:#d8432b"></i>ناقص من الرسم<i style="background:#2b6ed8"></i>زائد عن الأصل</div>
+    </div>
+    <div class="bar">
+      <button id="play" type="button" class="pri">▶ ارسم</button>
+      <button id="prev" type="button" aria-label="الضربة السابقة">→ السابقة</button>
+      <button id="next" type="button" aria-label="الضربة التالية">التالية ←</button>
+      <select id="speed" aria-label="سرعة الرسم"><option value=".5">بطيء</option><option value="1" selected>عادي</option><option value="2">سريع</option><option value="4">سريع جدًا</option></select>
+      <span style="flex:1"></span>
+      <button id="mEdit" type="button" aria-pressed="true">تحريك النقاط</button>
+      <button id="mPen" type="button" aria-pressed="false">قلم: ضربة جديدة</button>
+      <button id="undo" type="button" aria-label="تراجع">↶</button>
+      <button id="redo" type="button" aria-label="إعادة">↷</button>
+    </div>
+    <div class="status" id="status" role="status"></div>
+  </section>
+
+  <aside class="side">
+    <section class="card">
+      <h2>إعدادات الفرشاة الخطية</h2>
+      <div class="nib">
+        <svg id="nibsvg" viewBox="0 0 160 160" aria-label="شكل السن ومخطط السُّمك حسب اتجاه الحركة"></svg>
+        <div>
+          <p class="fitline">المستخرج من الشعار:<br><b id="fitv" class="num">—</b></p>
+          <p class="fitline" id="gtline" hidden>الفرشاة الحقيقية للشعار التجريبي:<br><b id="gtv" class="num"></b></p>
+        </div>
+      </div>
+      <div class="row"><label for="ang">الزاوية</label><input type="range" id="ang" min="-90" max="90" step=".5"><input type="number" id="angN" min="-90" max="90" step=".5" aria-label="الزاوية بالدرجات"></div>
+      <div class="row"><label for="rnd">الاستدارة %</label><input type="range" id="rnd" min="2" max="100" step="1"><input type="number" id="rndN" min="2" max="100" step="1" aria-label="الاستدارة بالمئة"></div>
+      <div class="row"><label for="siz">الحجم px</label><input type="range" id="siz" min="2" max="160" step=".5"><input type="number" id="sizN" min="1" max="400" step=".5" aria-label="الحجم بالبكسل"></div>
+      <label class="chk"><input type="checkbox" id="press" checked> الضغط: ترقيق الأطراف لكل ضربة</label>
+      <div class="bar"><button id="refine" type="button">تحسين الدقة</button><button id="reanal" type="button">إعادة التحليل</button></div>
+    </section>
+
+    <section class="card">
+      <h2>العرض</h2>
+      <div class="toggles">
+        <label class="chk"><input type="checkbox" id="vOrig" checked> الأصل تحت الرسم</label>
+        <label class="chk"><input type="checkbox" id="vSpine" checked> المسار والنقاط</label>
+        <label class="chk"><input type="checkbox" id="vInk"> تعبئة نهائية</label>
+        <label class="chk"><input type="checkbox" id="vDiff"> مقارنة بالأصل</label>
+      </div>
+    </section>
+
+    <section class="card" id="selcard">
+      <h2 id="selh">الضربة المحددة</h2>
+      <div id="selbody">
+        <p class="small" id="selhint">اضغط على ضربة في اللوحة لتحديدها وسحب نقاطها ومقابضها، أو اختر «قلم» وارسم ضربة جديدة بإصبعك أو بالفأرة.</p>
+        <div id="seltools" hidden>
+          <p class="small" style="margin:0 0 4px">الضغط على طول الضربة (اسحب الأعمدة):</p>
+          <svg class="pp" id="pp" viewBox="0 0 200 64" preserveAspectRatio="none"></svg>
+          <div class="small" style="display:flex;justify-content:space-between"><span>البداية</span><span>النهاية</span></div>
+          <div class="bar" style="margin-top:8px"><button id="sUp" type="button">تقديم</button><button id="sDown" type="button">تأخير</button><button id="sRev" type="button">عكس الاتجاه</button><button id="sDel" type="button">حذف</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>القيم لنافذة Calligraphic Brush</h2>
+      <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="mm">عرض الشعار عند التنفيذ (مم)</label><input type="number" id="mm" value="100" min="1" step="1"></div>
+      <div class="ill"><div><b id="iA">—</b><span>Angle</span></div><div><b id="iR">—</b><span>Roundness</span></div><div><b id="iS">—</b><span>Size</span></div></div>
+      <div class="bar">
+        <button id="cOut" type="button">نسخ SVG المُعبّأ</button>
+        <button id="cSpn" type="button">نسخ المسارات فقط</button>
+        <button id="cJson" type="button">نسخ المشروع</button>
+        <button id="lJson" type="button">تحميل مشروع ملصق</button>
+      </div>
+      <p class="small" id="outmsg">المسارات فقط تُلصق في Illustrator ثم تُطبَّق عليها الفرشاة بالقيم أعلاه، كما في الفيديو.</p>
+      <textarea id="out" aria-label="النص المنسوخ أو مشروع للتحميل" placeholder="يظهر هنا ما تنسخه، ويمكنك لصق مشروع JSON هنا ثم الضغط على «تحميل مشروع ملصق»."></textarea>
+    </section>
+  </aside>
+</main>
+
+<section class="learn">
+  <div class="wrap">
+    <h2>ما تعلّمته الأداة من الفيديوهات</h2>
+    <p class="lede">الخط في هذه الشعارات لا يُرسم كأشكال مغلقة، بل كمسار رفيع واحد لكل ضربة يمشي عليه سنّ قلم مائل. السُّمك يأتي من اتجاه الحركة وحده.</p>
+    <div class="cols">
+      <article>
+        <h3>نافذة الفرشاة في Illustrator</h3>
+        <p>في فيديو «مغزل»: <span class="num">Angle 70°</span>، <span class="num">Roundness 13%</span>، <span class="num">Size 15 pt</span>، والتباين صفر، أي فرشاة ثابتة.</p>
+        <p>الزاوية: ميل حدّ السن عن الأفق. الاستدارة: نسبة عرض السن إلى طوله، و13% تعني سنًّا مسطحًا كالقصبة المبريّة. الحجم: طول السن، وهو أغلظ خط ممكن.</p>
+        <p>في FontLab استخدم الفكرة نفسها بفرشاة عرضها <span class="num">120.4</span> وحدة.</p>
+      </article>
+      <article>
+        <h3>لماذا يغلظ الخط ويرقّ</h3>
+        <p>السن قطع ناقص نصف قطريه a وb ومائل بزاوية φ. إذا تحرك القلم باتجاه θ فعرض الأثر:</p>
+        <span class="f">w(θ) = 2·√(a²·sin²(θ−φ) + b²·cos²(θ−φ))</span>
+        <p>يكون شعرةً حين يمشي القلم موازيًا لحدّ السن، ويبلغ أقصاه عموديًا عليه. الأداة تقيس العرض والاتجاه في آلاف النقاط على هيكل الشعار، ثم تحلّ هذه المعادلة لتستخرج الزاوية والاستدارة والحجم.</p>
+      </article>
+      <article>
+        <h3>كيف يمشي بالقلم</h3>
+        <p>لكل ضربة مسار واحد بأقل عدد من النقاط: عند بداية المنحنى ونهايته وحيث يتغير الاتجاه، والمقابض تضبط الانسياب. الضربة المتصلة تُرسم مرة واحدة دون رفع القلم.</p>
+        <p>الاتجاه من اليمين إلى اليسار ومن الأعلى إلى الأسفل. الألف تبدأ من رأسها نازلة. والأطراف ترقّ لأن الضغط يخف عند البداية والنهاية.</p>
+      </article>
+      <article>
+        <h3>ترتيب الرسم في فيديو «أوسان»</h3>
+        <ol>
+          <li>الألف، ثم الواو برأسها وذيلها.</li>
+          <li>«سا» في ضربة واحدة: من الكأس الطويلة صعودًا إلى الألف.</li>
+          <li>النون، ثم المدّة الرفيعة المائلة.</li>
+          <li>نقطة النون والهمزة.</li>
+          <li>معاينة بالأسود، ثم تحويل الضربات إلى أشكال ودمجها.</li>
+        </ol>
+        <p>فيديو برادا وأوسان المفرّغ رُسما بأداة القلم مباشرة، وجلمود بفرشاة دائرية أحادية السمك، أي استدارة 100% هنا.</p>
+      </article>
+      <article>
+        <h3>النقل إلى Illustrator</h3>
+        <ol>
+          <li>اضغط «نسخ المسارات فقط» واحفظ النص كملف ‎.svg‎ أو الصقه في Illustrator.</li>
+          <li>من لوحة Brushes اختر New Brush ثم Calligraphic Brush، وأدخل القيم الثلاث أعلاه.</li>
+          <li>حدّد المسارات وطبّق عليها الفرشاة.</li>
+          <li>Object ← Expand Appearance ثم Pathfinder ← Unite.</li>
+        </ol>
+        <p>ترقيق الأطراف بالضغط يحتاج قلم رسم في Illustrator، فإن أردت الشكل كما هو تمامًا فاستخدم «نسخ SVG المُعبّأ».</p>
+      </article>
+    </div>
+  </div>
+</section>
+<footer class="wrap">الشعار التجريبي مرسوم بفرشاة معروفة القيم لاختبار دقة الاستخراج؛ ارفع شعارك بدلًا منه. كل المعالجة تجري في متصفحك.</footer>
+
+<script>
+{
+'use strict';
+const $=s=>document.querySelector(s);
+const D2R=Math.PI/180,NP=20;
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
+const ctx2=c=>c.getContext('2d',{willReadFrequently:true});
+const st={W:0,H:0,mask:null,maskH:null,origC:null,diffC:null,bw:1,brush:{ang:35,round:.12,size:40,press:true},fit:null,gt:null,
+  strokes:[],sel:-1,mode:'edit',view:{orig:true,spine:true,ink:false,diff:false},anim:{on:false,playing:false,k:0,u:1,last:0,hold:0,speed:1},
+  undo:[],redo:[],iou:null,busy:false,vt:{sc:1,ox:0,oy:0}};
+const status=t=>{$('#status').textContent=t;};
+
+/* ---------- vectors & bezier ---------- */
+const V={add:(a,b)=>[a[0]+b[0],a[1]+b[1]],sub:(a,b)=>[a[0]-b[0],a[1]-b[1]],mul:(a,k)=>[a[0]*k,a[1]*k],dot:(a,b)=>a[0]*b[0]+a[1]*b[1],len:a=>Math.hypot(a[0],a[1]),nrm:a=>{const l=Math.hypot(a[0],a[1])||1;return[a[0]/l,a[1]/l];}};
+function bq(b,t){const m=1-t,A=m*m*m,B=3*m*m*t,C=3*m*t*t,D=t*t*t;return[A*b[0][0]+B*b[1][0]+C*b[2][0]+D*b[3][0],A*b[0][1]+B*b[1][1]+C*b[2][1]+D*b[3][1]];}
+function bq1(b,t){const m=1-t,A=3*m*m,B=6*m*t,C=3*t*t;return[A*(b[1][0]-b[0][0])+B*(b[2][0]-b[1][0])+C*(b[3][0]-b[2][0]),A*(b[1][1]-b[0][1])+B*(b[2][1]-b[1][1])+C*(b[3][1]-b[2][1])];}
+function bq2(b,t){const m=1-t;return[6*m*(b[2][0]-2*b[1][0]+b[0][0])+6*t*(b[3][0]-2*b[2][0]+b[1][0]),6*m*(b[2][1]-2*b[1][1]+b[0][1])+6*t*(b[3][1]-2*b[2][1]+b[1][1])];}
+function segs(s){const P=s.pts,o=[];for(let i=0;i+3<P.length;i+=3)o.push([P[i],P[i+1],P[i+2],P[i+3]]);return o;}
+
+/* ---------- Schneider curve fitting: few smooth nodes, like a hand-placed pen path ---------- */
+function chord(d,f,l){const u=[0];for(let i=f+1;i<=l;i++)u.push(u[u.length-1]+V.len(V.sub(d[i],d[i-1])));const L=u[u.length-1]||1;return u.map(v=>v/L);}
+function genBez(d,f,l,u,t1,t2){
+  const p0=d[f],p3=d[l];let c00=0,c01=0,c11=0,x0=0,x1=0;
+  for(let i=0;i<u.length;i++){const t=u[i],m=1-t,b0=m*m*m,b1=3*m*m*t,b2=3*m*t*t,b3=t*t*t;
+    const a0=V.mul(t1,b1),a1=V.mul(t2,b2);c00+=V.dot(a0,a0);c01+=V.dot(a0,a1);c11+=V.dot(a1,a1);
+    const tmp=V.sub(d[f+i],V.add(V.mul(p0,b0+b1),V.mul(p3,b2+b3)));x0+=V.dot(a0,tmp);x1+=V.dot(a1,tmp);}
+  const det=c00*c11-c01*c01;let al=det?(x0*c11-x1*c01)/det:0,ar=det?(c00*x1-c01*x0)/det:0;
+  const seg=V.len(V.sub(p3,p0)),eps=1e-6*seg;
+  if(al<eps||ar<eps||al>seg*2||ar>seg*2){al=ar=seg/3;}
+  return[p0,V.add(p0,V.mul(t1,al)),V.add(p3,V.mul(t2,ar)),p3];
+}
+function maxErr(d,f,l,b,u){let mx=0,sp=Math.floor((f+l)/2);for(let i=1;i<u.length-1;i++){const p=bq(b,u[i]),e=(p[0]-d[f+i][0])**2+(p[1]-d[f+i][1])**2;if(e>=mx){mx=e;sp=f+i;}}return[mx,sp];}
+function reparam(b,d,f,u){return u.map((t,i)=>{const p=bq(b,t),q1=bq1(b,t),q2=bq2(b,t),df=V.sub(p,d[f+i]);const den=V.dot(q1,q1)+V.dot(df,q2);if(!den)return t;return Math.min(1,Math.max(0,t-V.dot(df,q1)/den));});}
+function fitCubic(d,f,l,t1,t2,e2,dep){
+  if(l-f===1){const L=V.len(V.sub(d[l],d[f]))/3;return[[d[f],V.add(d[f],V.mul(t1,L)),V.add(d[l],V.mul(t2,L)),d[l]]];}
+  let u=chord(d,f,l),b=genBez(d,f,l,u,t1,t2),[mx,sp]=maxErr(d,f,l,b,u);
+  if(mx<e2||dep>14)return[b];
+  if(mx<e2*16){for(let k=0;k<10;k++){u=reparam(b,d,f,u);b=genBez(d,f,l,u,t1,t2);[mx,sp]=maxErr(d,f,l,b,u);if(mx<e2)return[b];}}
+  if(sp<=f)sp=f+1;if(sp>=l)sp=l-1;
+  const tc=V.nrm(V.sub(d[sp-1],d[sp+1]));
+  return fitCubic(d,f,sp,t1,tc,e2,dep+1).concat(fitCubic(d,sp,l,V.mul(tc,-1),t2,e2,dep+1));
+}
+function fitCurve(d,tol){
+  const n=d.length;if(n<2)return[];
+  const t1=V.nrm(V.sub(d[Math.min(3,n-1)],d[0])),t2=V.nrm(V.sub(d[Math.max(0,n-4)],d[n-1]));
+  const bz=fitCubic(d,0,n-1,t1,t2,tol*tol,0),pts=[bz[0][0]];
+  for(const b of bz)pts.push(b[1],b[2],b[3]);
+  return pts.map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]);
+}
+
+/* ---------- the nib: an ellipse swept along the spine ---------- */
+function nib(br){const a=br.ang*D2R;return{ux:Math.cos(a),uy:-Math.sin(a),vx:Math.sin(a),vy:Math.cos(a),A:br.size/2,B:br.size/2*Math.max(.02,br.round)};}
+function sup(nb,nx,ny,k){const nu=nx*nb.ux+ny*nb.uy,nv=nx*nb.vx+ny*nb.vy,a=nb.A*k,b=nb.B*k,den=Math.sqrt(a*a*nu*nu+b*b*nv*nv)||1e-9;return[(a*a*nu*nb.ux+b*b*nv*nb.vx)/den,(a*a*nu*nb.uy+b*b*nv*nb.vy)/den];}
+function wModel(nb,th){const d=th-Math.atan2(-nb.uy,nb.ux);return 2*Math.sqrt((nb.A*Math.sin(d))**2+(nb.B*Math.cos(d))**2);}
+const profAt=(pp,u)=>{const k=Math.min(1,Math.max(0,u))*(pp.length-1),i=Math.min(pp.length-2,Math.floor(k)),f=k-i;return pp[i]*(1-f)+pp[i+1]*f;};
+function sampleStroke(s,step){
+  const out=[];segs(s).forEach((b,i)=>{const L=V.len(V.sub(b[1],b[0]))+V.len(V.sub(b[2],b[1]))+V.len(V.sub(b[3],b[2]));const n=Math.max(2,Math.ceil(L/step));
+    for(let j=i?1:0;j<=n;j++){const q=bq(b,j/n);out.push({x:q[0],y:q[1]});}});
+  let s0=0;out.forEach((o,i)=>{if(i)s0+=Math.hypot(o.x-out[i-1].x,o.y-out[i-1].y);o.s=s0;});
+  const L=s0||1;for(const o of out)o.p=profAt(s.pp,o.s/L);
+  return out;
+}
+/* union of: nib ellipses at the ends and turns + hull quads between neighbouring samples; all wound the same way */
+function strokeD(samp,br,press,upto){
+  const nb=nib(br),n=Math.min(upto??samp.length,samp.length);if(n<1)return'';
+  const f=v=>v.toFixed(1),rot=f(-br.ang);let d='';
+  const ell=o=>{const k=press?o.p:1,a=nb.A*k,b=nb.B*k,x1=o.x+nb.ux*a,y1=o.y+nb.uy*a,x2=o.x-nb.ux*a,y2=o.y-nb.uy*a;
+    d+=`M${f(x1)} ${f(y1)}A${f(a)} ${f(b)} ${rot} 0 1 ${f(x2)} ${f(y2)}A${f(a)} ${f(b)} ${rot} 0 1 ${f(x1)} ${f(y1)}Z`;};
+  ell(samp[0]);let ld=null;
+  for(let i=0;i+1<n;i++){
+    const o=samp[i],q=samp[i+1];let dx=q.x-o.x,dy=q.y-o.y;const l=Math.hypot(dx,dy);if(l<1e-6)continue;dx/=l;dy/=l;
+    const s0=sup(nb,-dy,dx,press?o.p:1),s1=sup(nb,-dy,dx,press?q.p:1);
+    const ex=.35,ax=o.x-dx*ex,ay=o.y-dy*ex,bx=q.x+dx*ex,by=q.y+dy*ex,Q=[[ax+s0[0],ay+s0[1]],[bx+s1[0],by+s1[1]],[bx-s1[0],by-s1[1]],[ax-s0[0],ay-s0[1]]];
+    let ar=0;for(let j=0;j<4;j++){const a=Q[j],b=Q[(j+1)%4];ar+=a[0]*b[1]-b[0]*a[1];}if(ar<0)Q.reverse();
+    d+='M'+Q.map(p=>f(p[0])+' '+f(p[1])).join('L')+'Z';
+    if(ld&&dx*ld[0]+dy*ld[1]<.9994)ell(o);ld=[dx,dy];
+  }
+  ell(samp[n-1]);return d;
+}
+const spineD=s=>{const P=s.pts,f=v=>v.toFixed(1);let d=`M${f(P[0][0])} ${f(P[0][1])}`;for(let i=1;i+2<P.length;i+=3)d+=`C${[P[i],P[i+1],P[i+2]].map(p=>f(p[0])+' '+f(p[1])).join(' ')}`;return d;};
+
+/* ---------- image → mask ---------- */
+function binarize(data,w,h,opt){
+  const n=w*h,m=new Uint8Array(n);let tr=0;for(let i=0;i<n;i++)if(data[i*4+3]<128)tr++;
+  const alpha=opt?opt.alpha:tr>n*.05;
+  if(alpha){for(let i=0;i<n;i++)m[i]=data[i*4+3]>=128?1:0;return{m,alpha,dark:true,bg:'rgba(0,0,0,0)'};}
+  let g=new Float32Array(n);for(let i=0;i<n;i++)g[i]=.299*data[i*4]+.587*data[i*4+1]+.114*data[i*4+2];
+  const t=new Float32Array(n);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0,c=0;for(let k=-1;k<=1;k++){const xx=x+k;if(xx>=0&&xx<w){s+=g[y*w+xx];c++;}}t[y*w+x]=s/c;}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0,c=0;for(let k=-1;k<=1;k++){const yy=y+k;if(yy>=0&&yy<h){s+=t[yy*w+x];c++;}}g[y*w+x]=s/c;}
+  const hist=new Float64Array(256);for(let i=0;i<n;i++)hist[Math.max(0,Math.min(255,g[i]|0))]++;
+  let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sb=0,wb=0,best=0,thr=128;
+  for(let i=0;i<256;i++){wb+=hist[i];if(!wb)continue;const wf=n-wb;if(!wf)break;sb+=i*hist[i];const mb=sb/wb,mf=(sum-sb)/wf,v=wb*wf*(mb-mf)**2;if(v>best){best=v;thr=i+.5;}}
+  let bd=0,bn=0,r=0,gg=0,bb=0;const edge=i=>{bn++;if(g[i]<thr)bd++;r+=data[i*4];gg+=data[i*4+1];bb+=data[i*4+2];};
+  for(let x=0;x<w;x++){edge(x);edge((h-1)*w+x);}for(let y=0;y<h;y++){edge(y*w);edge(y*w+w-1);}
+  const dark=opt?opt.dark:bd<bn/2;
+  for(let i=0;i<n;i++)m[i]=dark?(g[i]<thr?1:0):(g[i]>thr?1:0);
+  return{m,alpha,dark,bg:`rgb(${r/bn|0},${gg/bn|0},${bb/bn|0})`};
+}
+function comps(m,w,h,val){
+  const lab=new Int32Array(w*h).fill(-1),size=[],touch=[],q=new Int32Array(w*h);
+  for(let i=0;i<w*h;i++){if(m[i]!==val||lab[i]>=0)continue;const id=size.length;let qh=0,qt=0,c=0,tb=false;q[qt++]=i;lab[i]=id;
+    while(qh<qt){const j=q[qh++];c++;const x=j%w,y=j/w|0;if(!x||!y||x===w-1||y===h-1)tb=true;
+      if(x>0&&m[j-1]===val&&lab[j-1]<0){lab[j-1]=id;q[qt++]=j-1;}if(x<w-1&&m[j+1]===val&&lab[j+1]<0){lab[j+1]=id;q[qt++]=j+1;}
+      if(y>0&&m[j-w]===val&&lab[j-w]<0){lab[j-w]=id;q[qt++]=j-w;}if(y<h-1&&m[j+w]===val&&lab[j+w]<0){lab[j+w]=id;q[qt++]=j+w;}}
+    size.push(c);touch.push(tb);}
+  return{lab,size,touch};
+}
+function prep(src){
+  const w0=src.naturalWidth||src.width,h0=src.naturalHeight||src.height;
+  const s0=Math.min(1,700/Math.max(w0,h0)),w1=Math.max(1,Math.round(w0*s0)),h1=Math.max(1,Math.round(h0*s0));
+  const c1=mk(w1,h1),x1=ctx2(c1);x1.drawImage(src,0,0,w1,h1);
+  const b1=binarize(x1.getImageData(0,0,w1,h1).data,w1,h1);
+  let mnx=w1,mny=h1,mxx=-1,mxy=-1;
+  for(let y=0;y<h1;y++)for(let x=0;x<w1;x++)if(b1.m[y*w1+x]){if(x<mnx)mnx=x;if(x>mxx)mxx=x;if(y<mny)mny=y;if(y>mxy)mxy=y;}
+  if(mxx<0||(mxx-mnx)*(mxy-mny)>w1*h1*.97)throw new Error('لم أجد شكلًا واضحًا على خلفية سادة');
+  const bw=(mxx-mnx+1)/s0,bh=(mxy-mny+1)/s0,pad=Math.max(bw,bh)*.05+4/s0;
+  const sx=mnx/s0-pad,sy=mny/s0-pad,sw=bw+2*pad,sh=bh+2*pad,T=900/Math.max(sw,sh);
+  const W=Math.round(sw*T),H=Math.round(sh*T),c2=mk(W,H),x2=ctx2(c2);
+  x2.fillStyle=b1.bg;x2.fillRect(0,0,W,H);x2.drawImage(src,sx,sy,sw,sh,0,0,W,H);
+  const m=binarize(x2.getImageData(0,0,W,H).data,W,H,b1).m;
+  const fg=comps(m,W,H,1),minA=Math.max(12,W*H*2e-5);for(let i=0;i<W*H;i++)if(fg.lab[i]>=0&&fg.size[fg.lab[i]]<minA)m[i]=0;
+  const bgc=comps(m,W,H,0),minH=Math.max(20,W*H*6e-5);for(let i=0;i<W*H;i++){const l=bgc.lab[i];if(l>=0&&!bgc.touch[l]&&bgc.size[l]<minH)m[i]=1;}
+  for(let x=0;x<W;x++){m[x]=0;m[(H-1)*W+x]=0;}for(let y=0;y<H;y++){m[y*W]=0;m[y*W+W-1]=0;}
+  setMask(m,W,H);st.T=T;
+}
+function setMask(m,W,H){
+  st.W=W;st.H=H;st.mask=m;
+  const Wh=Math.ceil(W/2),Hh=Math.ceil(H/2),mh=new Uint8Array(Wh*Hh);
+  for(let y=0;y<Hh;y++)for(let x=0;x<Wh;x++){let c=0;for(let k=0;k<4;k++){const xx=2*x+(k&1),yy=2*y+(k>>1);if(xx<W&&yy<H&&m[yy*W+xx])c++;}mh[y*Wh+x]=c>=2?1:0;}
+  st.maskH=mh;st.Wh=Wh;st.Hh=Hh;
+  const oc=mk(W,H),ox=ctx2(oc),id=ox.createImageData(W,H);for(let i=0;i<W*H;i++)if(m[i]){id.data[i*4+3]=255;}ox.putImageData(id,0,0);st.origC=oc;
+  let mnx=W,mxx=0;for(let i=0;i<W*H;i++)if(m[i]){const x=i%W;if(x<mnx)mnx=x;if(x>mxx)mxx=x;}st.bw=Math.max(1,mxx-mnx+1);
+}
+
+/* ---------- distance transform & skeleton ---------- */
+function edt(mask,W,H){
+  const INF=1e20,M=Math.max(W,H),f=new Float64Array(M),d=new Float64Array(M),v=new Int32Array(M),z=new Float64Array(M+1),g=new Float32Array(W*H);
+  const one=n=>{let k=0;v[0]=0;z[0]=-INF;z[1]=INF;for(let q=1;q<n;q++){let s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);while(s<=z[k]){k--;s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);}k++;v[k]=q;z[k]=s;z[k+1]=INF;}
+    k=0;for(let q=0;q<n;q++){while(z[k+1]<q)k++;d[q]=(q-v[k])*(q-v[k])+f[v[k]];}};
+  for(let x=0;x<W;x++){for(let y=0;y<H;y++)f[y]=mask[y*W+x]?INF:0;one(H);for(let y=0;y<H;y++)g[y*W+x]=d[y];}
+  for(let y=0;y<H;y++){for(let x=0;x<W;x++)f[x]=g[y*W+x];one(W);for(let x=0;x<W;x++)g[y*W+x]=Math.sqrt(d[x]);}
+  return g;
+}
+function thin(mask,W,H){
+  const im=new Uint8Array(mask);let cand=[];for(let i=0;i<W*H;i++)if(im[i])cand.push(i);let ch=true;const del=[];
+  while(ch){ch=false;
+    for(let pass=0;pass<2;pass++){del.length=0;
+      for(const i of cand){if(!im[i])continue;
+        const p2=im[i-W],p3=im[i-W+1],p4=im[i+1],p5=im[i+W+1],p6=im[i+W],p7=im[i+W-1],p8=im[i-1],p9=im[i-W-1];
+        const B=p2+p3+p4+p5+p6+p7+p8+p9;if(B<2||B>6)continue;
+        const A=(!p2&&p3?1:0)+(!p3&&p4?1:0)+(!p4&&p5?1:0)+(!p5&&p6?1:0)+(!p6&&p7?1:0)+(!p7&&p8?1:0)+(!p8&&p9?1:0)+(!p9&&p2?1:0);if(A!==1)continue;
+        if(pass===0){if(p2&&p4&&p6)continue;if(p4&&p6&&p8)continue;}else{if(p2&&p4&&p8)continue;if(p2&&p6&&p8)continue;}
+        del.push(i);}
+      for(const i of del)im[i]=0;if(del.length)ch=true;}
+    cand=cand.filter(i=>im[i]);}
+  return im;
+}
+function buildGraph(sk,dt,W,H){
+  const N8=[-W-1,-W,-W+1,1,W+1,W,W-1,-1],ty=new Uint8Array(W*H);
+  for(let i=0;i<W*H;i++){if(!sk[i])continue;let c=0,t=0;for(let k=0;k<8;k++){const a=sk[i+N8[k]],b=sk[i+N8[(k+1)&7]];if(a)c++;if(!a&&b)t++;}
+    ty[i]=c<=1?2:t>=3?3:(t===1&&c===2)?2:1;}
+  const nid=new Int32Array(W*H).fill(-1),nodes=[];
+  for(let i=0;i<W*H;i++){if(ty[i]<2||nid[i]>=0)continue;const id=nodes.length;nid[i]=id;let sx=0,sy=0,c=0;
+    if(ty[i]===3){const q=[i];while(q.length){const j=q.pop();sx+=j%W;sy+=j/W|0;c++;for(const o of N8){const k=j+o;if(ty[k]===3&&nid[k]<0){nid[k]=id;q.push(k);}}}}
+    else{sx=i%W;sy=i/W|0;c=1;}
+    const x=sx/c,y=sy/c;nodes.push({x,y,r:Math.max(1,dt[Math.round(y)*W+Math.round(x)]||dt[i]),j:ty[i]===3,ends:[]});}
+  const vis=new Uint8Array(W*H),edges=[],seen=new Set(),xy=i=>[i%W,i/W|0],ORD=[-W,1,W,-1,-W-1,-W+1,W+1,W-1];
+  const walk=(s0,first)=>{const a=nid[s0],pts=[xy(s0)];let prev=s0,cur=first;
+    for(let g=0;g<W*H;g++){pts.push(xy(cur));if(nid[cur]>=0)return{pts,a,b:nid[cur]};vis[cur]=1;let nx=-1;
+      for(const o of N8){const k=cur+o;if(k!==prev&&sk[k]&&nid[k]>=0&&(nid[k]!==a||pts.length>3)){nx=k;break;}}
+      if(nx<0)for(const o of ORD){const k=cur+o;if(sk[k]&&!vis[k]&&nid[k]<0){nx=k;break;}}
+      if(nx<0){const id=nodes.length;nodes.push({x:cur%W,y:cur/W|0,r:Math.max(1,dt[cur]),j:false,ends:[]});nid[cur]=id;return{pts,a,b:id};}
+      prev=cur;cur=nx;}
+    return{pts,a,b:a};};
+  for(let i=0;i<W*H;i++){if(nid[i]<0)continue;for(const o of N8){const k=i+o;if(!sk[k])continue;
+    if(nid[k]>=0){if(nid[k]!==nid[i]){const key=Math.min(i,k)+','+Math.max(i,k);if(!seen.has(key)){seen.add(key);edges.push({pts:[xy(i),xy(k)],a:nid[i],b:nid[k]});}}continue;}
+    if(!vis[k])edges.push(walk(i,k));}}
+  for(let i=0;i<W*H;i++){if(!sk[i]||vis[i]||nid[i]>=0)continue;
+    const q=[i],cc=[i];vis[i]=2;while(q.length){const j=q.pop();for(const o of N8){const k=j+o;if(sk[k]&&!vis[k]&&nid[k]<0){vis[k]=2;q.push(k);cc.push(k);}}}
+    if(cc.length<8)continue;for(const k of cc)vis[k]=0;
+    const id=nodes.length;nodes.push({x:i%W,y:i/W|0,r:Math.max(1,dt[i]),j:true,ends:[]});nid[i]=id;
+    for(const o of N8){const k=i+o;if(sk[k]&&!vis[k]&&nid[k]<0){edges.push(walk(i,k));break;}}}
+  for(const e of edges){let L=0;for(let i=1;i<e.pts.length;i++)L+=Math.hypot(e.pts[i][0]-e.pts[i-1][0],e.pts[i][1]-e.pts[i-1][1]);e.len=L;e.alive=true;}
+  /* merge junctions joined by a very short edge (an X crossing becomes one node) */
+  const par=nodes.map((_,i)=>i),fd=i=>{while(par[i]!==i)i=par[i]=par[par[i]];return i;};
+  for(const e of edges){const A=nodes[fd(e.a)],B=nodes[fd(e.b)];if(e.a!==e.b&&A.j&&B.j&&fd(e.a)!==fd(e.b)&&e.len<.9*(A.r+B.r)){const ra=fd(e.a),rb=fd(e.b);par[rb]=ra;A.x=(A.x+B.x)/2;A.y=(A.y+B.y)/2;A.r=Math.max(A.r,B.r);e.alive=false;}}
+  for(const e of edges){e.a=fd(e.a);e.b=fd(e.b);if(e.alive&&e.a===e.b&&e.len<2.5*nodes[e.a].r)e.alive=false;}
+  const deg=n=>n.ends.filter(([ei])=>edges[ei].alive).length;
+  edges.forEach((e,i)=>{if(!e.alive)return;nodes[e.a].ends.push([i,0]);nodes[e.b].ends.push([i,1]);});
+  /* prune spurs: short twigs from a junction to a free tip */
+  for(let it=0;it<6;it++){let ch=false;
+    for(const e of edges){if(!e.alive||e.a===e.b)continue;const A=nodes[e.a],B=nodes[e.b],da=deg(A),db=deg(B);
+      const tip=da===1&&db>=3?A:db===1&&da>=3?B:null;if(!tip)continue;const jn=tip===A?B:A;
+      if(e.len<Math.max(3,1.3*jn.r+2)){e.alive=false;ch=true;}}
+    if(!ch)break;}
+  for(const n of nodes){n.ends=n.ends.filter(([ei])=>edges[ei].alive);n.deg=n.ends.length;}
+  return{nodes,edges};
+}
+function endDir(e,s,nd){
+  const P=s?e.pts.slice().reverse():e.pts;let acc=0,pA=null,pB=null;const r=nd.r,span=Math.max(6,1.5*r);
+  for(let i=1;i<P.length;i++){acc+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);if(!pA&&acc>=.8*r)pA=[P[i],acc];if(pA&&acc>=pA[1]+span){pB=P[i];break;}}
+  if(!pA||!pB)return V.nrm(V.sub(P[P.length-1],[nd.x,nd.y]));
+  return V.nrm(V.sub(pB,pA[0]));
+}
+function chainUp(G){
+  const{nodes,edges}=G,pair=new Map(),K=(e,s)=>e*2+s;
+  for(const nd of nodes){const E=nd.ends;if(E.length<2)continue;const D=E.map(([ei,s])=>endDir(edges[ei],s,nd)),c=[];
+    for(let i=0;i<E.length;i++)for(let j=i+1;j<E.length;j++)c.push([Math.acos(Math.max(-1,Math.min(1,-V.dot(D[i],D[j])))),i,j]);
+    c.sort((a,b)=>a[0]-b[0]);const used=new Set();
+    for(const[dev,i,j]of c){if(used.has(i)||used.has(j))continue;if(E.length===2||dev<60*D2R){pair.set(K(...E[i]),E[j]);pair.set(K(...E[j]),E[i]);used.add(i);used.add(j);}}}
+  const used=new Uint8Array(edges.length),chains=[];
+  const follow=(e,s)=>{const seq=[];let ce=e,cs=s,closed=false;
+    for(;;){used[ce]=1;seq.push([ce,cs]);const nx=pair.get(K(ce,1-cs));if(!nx)break;if(used[nx[0]]){closed=nx[0]===seq[0][0]&&nx[1]===seq[0][1];break;}ce=nx[0];cs=nx[1];}
+    return{seq,closed};};
+  edges.forEach((e,i)=>{if(!e.alive)return;for(const s of[0,1])if(!used[i]&&!pair.has(K(i,s)))chains.push(follow(i,s));});
+  edges.forEach((e,i)=>{if(e.alive&&!used[i])chains.push(follow(i,0));});
+  return chains;
+}
+function trim(P,nd,end){const r=nd.r;if(P.length<4)return P;const d=p=>Math.hypot(p[0]-nd.x,p[1]-nd.y);
+  if(end){let k=P.length-1;while(k>1&&d(P[k])<r)k--;return P.slice(0,k+1);}let k=0;while(k<P.length-2&&d(P[k])<r)k++;return P.slice(k);}
+function smooth(P,it){if(P.length<5)return P;let A=P;for(let t=0;t<it;t++){const B=A.map(p=>p.slice());for(let i=2;i<A.length-2;i++)for(const c of[0,1])B[i][c]=(A[i-2][c]+2*A[i-1][c]+3*A[i][c]+2*A[i+1][c]+A[i+2][c])/9;A=B;}return A;}
+function resample(P,step){if(P.length<2)return P.map(p=>p.slice());const o=[P[0].slice()];let carry=0;
+  for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);let t=step-carry;while(t<=L){o.push([a[0]+(b[0]-a[0])*t/L,a[1]+(b[1]-a[1])*t/L]);t+=step;}carry=L-(t-step);}
+  const l=P[P.length-1],q=o[o.length-1];if(Math.hypot(l[0]-q[0],l[1]-q[1])>step*.3)o.push(l.slice());return o;}
+function toPoly(ch,G){
+  const{nodes:N,edges:E}=G;let out=[];
+  ch.seq.forEach(([ei,s],k)=>{const e=E[ei];let P=s?e.pts.slice().reverse():e.pts.slice();if(k>0){const nd=N[s?e.b:e.a];P=trim(P,nd,false);out=trim(out,nd,true);}out=out.concat(P);});
+  const f=ch.seq[0],l=ch.seq[ch.seq.length-1],nA=N[f[1]?E[f[0]].b:E[f[0]].a],nB=N[l[1]?E[l[0]].a:E[l[0]].b];
+  if(ch.closed&&out.length>6){out=trim(trim(out,nA,false),nA,true);out.push(out[0].slice());}
+  return{pts:resample(smooth(out,3),2),freeA:!ch.closed&&nA.deg===1,freeB:!ch.closed&&nB.deg===1,closed:ch.closed};
+}
+function bil(g,W,x,y){const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,i=y0*W+x0;return(g[i]*(1-fx)+g[i+1]*fx)*(1-fy)+(g[i+W]*(1-fx)+g[i+W+1]*fx)*fy;}
+function occ(x,y){const W=st.W,m=st.mask;if(x<0||y<0||x>=W-1||y>=st.H-1)return 0;const x0=x|0,y0=y|0,fx=x-x0,fy=y-y0,i=y0*W+x0;return(m[i]*(1-fx)+m[i+1]*fx)*(1-fy)+(m[i+W]*(1-fx)+m[i+W+1]*fx)*fy;}
+function march(x,y,nx,ny,lim){let pv=occ(x,y);for(let d=.25;d<lim;d+=.25){const v=occ(x+nx*d,y+ny*d);if(v<.5)return d-.25+.25*(pv-.5)/((pv-v)||1);pv=v;}return lim;}
+/* width across the stroke, measured along the normal to both edges; the spine is moved to the midpoint */
+function widthSamples(L,dt,J){
+  const P=L.pts,n=P.length,out=[],off=[];let s=0;
+  for(let i=0;i<n;i++){if(i)s+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);const a=P[Math.max(0,i-3)],b=P[Math.min(n-1,i+3)],t=V.nrm(V.sub(b,a)),nx=-t[1],ny=t[0];
+    const d0=bil(dt,st.W,P[i][0],P[i][1]),lim=4*d0+6,dp=march(P[i][0],P[i][1],nx,ny,lim),dm=march(P[i][0],P[i][1],-nx,-ny,lim);let w=dp+dm,o=(dp-dm)/2;
+    const bad=w>Math.max(6,3.2*d0)||Math.abs(o)>.45*w;if(bad){w=2*d0-1;o=0;}
+    out.push({th:Math.atan2(-t[1],t[0]),w,s,nx,ny,bad,nearJ:J.some(j=>Math.hypot(P[i][0]-j.x,P[i][1]-j.y)<1.5*j.r+2)});off.push(o);}
+  for(let i=0;i<n;i++){const o=out[i];if(o.nearJ||o.bad)continue;const w=off.slice(Math.max(0,i-3),i+4).sort((a,b)=>a-b),m=w[w.length>>1];P[i]=[P[i][0]+o.nx*m,P[i][1]+o.ny*m];}
+  const ws=out.map(o=>o.w).sort((a,b)=>a-b),rm=(ws[ws.length>>1]||2)/2;
+  for(const o of out){o.end=(L.freeA&&o.s<1.5*rm)||(L.freeB&&s-o.s<1.5*rm);o.ok=!o.nearJ&&!o.end&&!o.bad&&o.w>1;}
+  return out;
+}
+function fitNib(S0){
+  const stp=Math.max(1,Math.floor(S0.length/3000)),S=S0.filter((_,i)=>i%stp===0),n=S.length;
+  if(n<6){const w=n?S.map(s=>s.w).sort((a,b)=>a-b)[n>>1]:12;return{ang:45,round:1,size:Math.max(2,w)};}
+  const w=S.map(s=>s.w),kk=w.map(v=>Math.max(1.2,.1*v)),s2=new Float64Array(n),c2=new Float64Array(n);
+  /* width-space fit: w = a·2√(sin²(θ−φ)+r²cos²(θ−φ)); a by weighted least squares, cost truncated so tapers and junctions can't pull it */
+  const ev=(ph,r,wt)=>{let num=0,den=0;for(let i=0;i<n;i++){const d=S[i].th-ph;s2[i]=Math.sin(d)**2;c2[i]=Math.cos(d)**2;}
+    const g=new Float64Array(n);for(let i=0;i<n;i++){g[i]=2*Math.sqrt(s2[i]+r*r*c2[i]);const o=wt?wt[i]:1;num+=o*w[i]*g[i];den+=o*g[i]*g[i];}
+    const a=num/(den||1e-9);let c=0;for(let i=0;i<n;i++)c+=Math.min(Math.abs(w[i]-a*g[i]),kk[i]);return{ph,r,a,c,g};};
+  const R=[];for(let r=.02;r<1;r*=1.1)R.push(r);R.push(1);
+  let best={c:Infinity};
+  for(let dg=0;dg<180;dg+=2)for(const r of R){const e=ev(dg*D2R,r);if(e.c<best.c)best=e;}
+  for(let it=0;it<3;it++){const wt=w.map((v,i)=>{const q=(v-best.a*best.g[i])/kk[i];return 1/(1+q*q);}),b0=best;
+    for(let dd=-2;dd<=2;dd+=.25)for(let k=-4;k<=4;k++){const r=Math.min(1,Math.max(.015,b0.r*1.035**k)),e=ev(b0.ph+dd*D2R,r,wt);if(e.c<best.c)best=e;}}
+  let ang=best.ph/D2R;ang=((ang+90)%180+180)%180-90;
+  return{ang:+ang.toFixed(1),round:best.r,size:2*best.a};
+}
+function extendEnd(P,p,nb){
+  const n=P.length;if(n<3)return;const e=P[n-1],t=V.nrm(V.sub(e,P[Math.max(0,n-4)])),k=p[n-1],h=Math.abs(V.dot(sup(nb,t[0],t[1],k),t));
+  let D=0;for(;D<nb.A*2.2;D+=.5){const x=Math.round(e[0]+t[0]*D),y=Math.round(e[1]+t[1]*D);if(x<0||y<0||x>=st.W||y>=st.H||!st.mask[y*st.W+x])break;}
+  const ext=D-h;if(ext>.8){const m=Math.ceil(ext/2);for(let i=1;i<=m;i++){P.push([e[0]+t[0]*ext*i/m,e[1]+t[1]*ext*i/m]);p.push(k);}}
+}
+function binPP(P,p){const s=[0];for(let i=1;i<P.length;i++)s.push(s[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));const L=s[s.length-1]||1,sum=new Float64Array(NP),cnt=new Float64Array(NP);
+  for(let i=0;i<P.length;i++){const b=Math.min(NP-1,Math.round(s[i]/L*(NP-1)));sum[b]+=p[i];cnt[b]++;}
+  const o=[];for(let b=0;b<NP;b++)o.push(cnt[b]?sum[b]/cnt[b]:NaN);fillNaN(o);return o.map((v,i,a)=>+((a[Math.max(0,i-1)]+2*v+a[Math.min(NP-1,i+1)])/4).toFixed(3));}
+function fillNaN(a){const idx=a.map((v,i)=>isNaN(v)?-1:i).filter(i=>i>=0);if(!idx.length){a.fill(1);return;}
+  for(let i=0;i<a.length;i++){if(!isNaN(a[i]))continue;let l=-1,r=-1;for(const j of idx){if(j<i)l=j;else{r=j;break;}}a[i]=l<0?a[r]:r<0?a[l]:a[l]+(a[r]-a[l])*(i-l)/(r-l);}}
+function makeStroke(L,nb,lab){
+  let P=L.pts.map(q=>q.slice());const smp=L.smp,len=smp.length?smp[smp.length-1].s:0;
+  if(len<4){const c0=P[Math.floor(P.length/2)]||P[0],li=lab.lab[Math.round(c0[1])*st.W+Math.round(c0[0])],c=[c0[0]+.5,c0[1]+.5],area=li>=0?lab.size[li]:0,e=Math.PI*nb.A*nb.B;
+    if(!area||area>6*e)return null;let k=1,Ld=(area-e)/(2*nb.A);if(Ld<1){k=Math.max(.2,Math.min(1,Math.sqrt(area/e)));Ld=1;}
+    return{pts:[[c[0]-nb.vx*Ld/2,c[1]-nb.vy*Ld/2],[c[0]-nb.vx*Ld/6,c[1]-nb.vy*Ld/6],[c[0]+nb.vx*Ld/6,c[1]+nb.vy*Ld/6],[c[0]+nb.vx*Ld/2,c[1]+nb.vy*Ld/2]],pp:Array(NP).fill(+k.toFixed(3)),v:0};}
+  let p=smp.map(o=>o.nearJ||o.w<=0?NaN:Math.min(1.6,Math.max(.06,o.w/wModel(nb,o.th))));fillNaN(p);
+  const q=p.slice();for(let i=0;i<p.length;i++){const w=q.slice(Math.max(0,i-4),i+5).sort((a,b)=>a-b);p[i]=w[w.length>>1];}
+  if(L.freeB)extendEnd(P,p,nb);
+  if(L.freeA){P.reverse();p.reverse();extendEnd(P,p,nb);P.reverse();p.reverse();}
+  const pts=fitCurve(P,1.3).map(q=>[+(q[0]+.5).toFixed(2),+(q[1]+.5).toFixed(2)]);if(pts.length<4)return null;
+  return{pts,pp:binPP(P,p),v:0};
+}
+/* small isolated marks (dots, hamza): try straight nib strokes in every direction, keep whichever matches its blob best */
+function fitMarks(S,lab,nb){
+  const mid=s=>{const g=sampleStroke(s,2),o=g[g.length>>1];return lab.lab[Math.round(o.y-.5)*st.W+Math.round(o.x-.5)];},ids=S.map(mid),cnt=new Map();
+  ids.forEach(i=>cnt.set(i,(cnt.get(i)||0)+1));
+  return S.map((s,k)=>{const id=ids[k];if(id==null||id<0||cnt.get(id)!==1)return s;const g=sampleStroke(s,1);if(g[g.length-1].s>1.6*st.brush.size)return s;
+    let x0=1e9,y0=1e9,x1=-1,y1=-1,cx=0,cy=0,area=0;
+    for(let i=0;i<lab.lab.length;i++)if(lab.lab[i]===id){const x=i%st.W,y=i/st.W|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);cx+=x;cy+=y;area++;}
+    cx=cx/area+.5;cy=cy/area+.5;const m=Math.ceil(nb.A)+4,w=x1-x0+1+2*m,h=y1-y0+1+2*m,c=mk(w,h),x=ctx2(c),loc=new Uint8Array(w*h);
+    for(let yy=y0;yy<=y1;yy++)for(let xx=x0;xx<=x1;xx++)if(lab.lab[yy*st.W+xx]===id)loc[(yy-y0+m)*w+xx-x0+m]=1;
+    const score=t=>{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);x.setTransform(1,0,0,1,m-x0,m-y0);x.fill(new Path2D(strokeD(sampleStroke(t,.7),st.brush,true)));
+      const d=x.getImageData(0,0,w,h).data;let I=0,U=0;for(let i=0;i<w*h;i++){const a=d[i*4+3]>127,b=loc[i];if(a&&b)I++;if(a||b)U++;}return U?I/U:0;};
+    const line=(dg,L,kk)=>{const dx=Math.cos(dg*D2R),dy=-Math.sin(dg*D2R);return{pts:[[cx-dx*L/2,cy-dy*L/2],[cx-dx*L/6,cy-dy*L/6],[cx+dx*L/6,cy+dy*L/6],[cx+dx*L/2,cy+dy*L/2]].map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]),pp:Array(NP).fill(+kk.toFixed(3)),v:0};};
+    let best={t:s,v:score(s)};const e=Math.PI*nb.A*nb.B;
+    for(let dg=0;dg<180;dg+=6){let L=(area-e)/wModel(nb,dg*D2R),kk=1;if(L<1){L=1;kk=Math.max(.2,Math.sqrt(area/e));}const t=line(dg,L,kk),v=score(t);if(v>best.v)best={t,v,dg,L,kk};}
+    if(best.dg!=null)for(let it=0;it<2;it++)for(const[dd,fl,fk]of[[3,1,1],[-3,1,1],[0,1.12,1],[0,.89,1],[0,1,1.08],[0,1,.93]]){const b=best,t=line(b.dg+dd,b.L*fl,Math.min(1.6,b.kk*fk)),v=score(t);if(v>b.v)best={t,v,dg:b.dg+dd,L:b.L*fl,kk:Math.min(1.6,b.kk*fk)};}
+    return best.t;});
+}
+function order(S){
+  const info=S.map(s=>{const P=s.pts;let mx=-1e9,len=0;for(const q of P)mx=Math.max(mx,q[0]);for(let i=3;i<P.length;i+=3)len+=V.len(V.sub(P[i],P[i-3]));return{s,mx,len};});
+  const big=Math.max(1,...info.map(o=>o.len));
+  for(const o of info){const P=o.s.pts,a=P[0],b=P[P.length-1];if(b[0]-1.2*b[1]>a[0]-1.2*a[1]+.5){P.reverse();o.s.pp.reverse();}}
+  info.sort((u,v)=>((u.len<.3*big)-(v.len<.3*big))||v.mx-u.mx);
+  return info.map(o=>o.s);
+}
+function analyze(){
+  const{W,H,mask}=st,dt=edt(mask,W,H),G=buildGraph(thin(mask,W,H),dt,W,H),J=G.nodes.filter(n=>n.deg>=3||n.j&&n.deg>=2);
+  const lines=chainUp(G).map(c=>toPoly(c,G)).filter(l=>l.pts.length);const all=[];
+  for(const L of lines){L.smp=widthSamples(L,dt,J);for(const o of L.smp)if(o.ok)all.push(o);}
+  const fit=fitNib(all);st.brush={ang:fit.ang,round:+fit.round.toFixed(3),size:+fit.size.toFixed(2),press:true};st.fit={...st.brush};
+  const nb=nib(st.brush),lab=comps(mask,W,H,1);
+  st.strokes=order(fitMarks(lines.map(L=>makeStroke(L,nb,lab)).filter(Boolean),lab,nb));
+}
+
+/* ---------- scoring & auto refinement ---------- */
+let evC=null;
+function renderMask(scale,step){const W=Math.ceil(st.W*scale),H=Math.ceil(st.H*scale);if(!evC||evC.width!==W||evC.height!==H)evC=mk(W,H);const x=ctx2(evC);
+  x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);x.setTransform(scale,0,0,scale,0,0);x.fillStyle='#000';
+  for(const s of st.strokes)x.fill(new Path2D(strokeD(sampleStroke(s,step),st.brush,st.brush.press)));return x.getImageData(0,0,W,H).data;}
+function iouHalf(){const d=renderMask(.5,2),m=st.maskH;let I=0,U=0;for(let i=0;i<m.length;i++){const a=d[i*4+3]>127,b=m[i];if(a&&b)I++;if(a||b)U++;}return U?I/U:0;}
+function measure(){
+  if(!st.mask||!st.strokes.length){st.iou=null;st.diffC=null;hud();return;}
+  const d=renderMask(1,1),m=st.mask,W=st.W,H=st.H,c=mk(W,H),x=ctx2(c),id=x.createImageData(W,H);let I=0,U=0;
+  for(let i=0;i<W*H;i++){const a=d[i*4+3]>127,b=m[i];if(a&&b)I++;if(a||b)U++;const o=i*4;
+    if(a&&b){id.data[o]=28;id.data[o+1]=28;id.data[o+2]=28;id.data[o+3]=255;}else if(b){id.data[o]=216;id.data[o+1]=67;id.data[o+2]=43;id.data[o+3]=255;}else if(a){id.data[o]=43;id.data[o+1]=110;id.data[o+2]=216;id.data[o+3]=255;}}
+  let far=0;for(let y=1;y<H-1;y++)for(let xx=1;xx<W-1;xx++){const i=y*W+xx,a=d[i*4+3]>127;if(a===!!m[i])continue;let near=false;
+    for(let k=-1;k<=1&&!near;k++)for(let j=-1;j<=1;j++){const q=i+k*W+j;if((d[q*4+3]>127)===!!m[q]){near=true;break;}}if(!near)far++;}
+  x.putImageData(id,0,0);st.diffC=c;st.iou=U?I/U:0;st.tol=U?1-far/U:0;hud();
+}
+let mT=0;const later=()=>{clearTimeout(mT);mT=setTimeout(()=>{measure();draw();save();},250);};
+function regionOf(s){const g=sampleStroke(s,3),m=st.brush.size*.6+4;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const o of g){x0=Math.min(x0,o.x);x1=Math.max(x1,o.x);y0=Math.min(y0,o.y);y1=Math.max(y1,o.y);}
+  const X=Math.max(0,Math.floor((x0-m)/2)),Y=Math.max(0,Math.floor((y0-m)/2));return{x:X,y:Y,w:Math.max(1,Math.min(st.Wh,Math.ceil((x1+m)/2))-X),h:Math.max(1,Math.min(st.Hh,Math.ceil((y1+m)/2))-Y)};}
+function evalRegion(k,alt,bx){const W=st.Wh,H=st.Hh;if(!evC||evC.width!==W||evC.height!==H)evC=mk(W,H);const x=ctx2(evC);x.setTransform(1,0,0,1,0,0);x.clearRect(bx.x,bx.y,bx.w,bx.h);
+  x.save();x.beginPath();x.rect(bx.x,bx.y,bx.w,bx.h);x.clip();x.setTransform(.5,0,0,.5,0,0);x.fillStyle='#000';
+  st.strokes.forEach((s,i)=>x.fill(i===k&&alt?new Path2D(strokeD(sampleStroke(alt,2),st.brush,st.brush.press)):geo(s).path));x.restore();
+  const d=x.getImageData(bx.x,bx.y,bx.w,bx.h).data,m=st.maskH;let I=0,U=0;
+  for(let yy=0;yy<bx.h;yy++)for(let xx=0;xx<bx.w;xx++){const a=d[(yy*bx.w+xx)*4+3]>127,b=m[(yy+bx.y)*W+xx+bx.x];if(a&&b)I++;if(a||b)U++;}return[I,U];}
+function tot(){const d=renderMask(.5,2),m=st.maskH;let I=0,U=0;for(let i=0;i<m.length;i++){const a=d[i*4+3]>127,b=m[i];if(a&&b)I++;if(a||b)U++;}return[I,U];}
+async function refine(rounds){
+  if(st.busy||!st.strokes.length||!st.mask)return;st.busy=true;$('#refine').disabled=true;
+  const tick=()=>new Promise(r=>setTimeout(r,0));let best=iouHalf();const b=st.brush;
+  const tries=[['ang',[2,.6,.2],'add'],['size',[.05,.02,.008],'mul'],['round',[.15,.06,.02],'mul']];
+  for(let r=0;r<rounds;r++){
+    status(`تحسين الدقة… الجولة ${r+1} من ${rounds} · التطابق ${(best*100).toFixed(1)}%`);await tick();
+    for(const[k,steps,mode]of tries){const sp=steps[Math.min(r,steps.length-1)];
+      for(const sg of[1,-1]){for(let rep=0;rep<4;rep++){const old=b[k];b[k]=mode==='add'?old+sg*sp:old*(1+sg*sp);if(k==='round')b[k]=Math.min(1,Math.max(.02,b[k]));
+        const v=iouHalf();if(v>best+1e-5)best=v;else{b[k]=old;break;}}}}
+    await tick();
+    const g=[1.06,1.02][Math.min(r,1)];
+    for(const s of st.strokes){for(const f of[g,1/g]){const old=s.pp.slice();s.pp=s.pp.map(v=>Math.min(1.8,v*f));const v=iouHalf();if(v>best+1e-5)best=v;else s.pp=old;}}
+    await tick();
+  }
+  for(const s of st.strokes)s.v++;bump();
+  for(let r=0;r<2;r++){const f=[1.1,1.035][r];
+    for(let k=0;k<st.strokes.length;k++){status(`ضبط الضغط على طول كل ضربة… ${k+1} من ${st.strokes.length}`);await tick();const s=st.strokes[k];
+      const bx=regionOf(s),base=evalRegion(k,null,bx);let[Ib,Ub]=tot(),Io=Ib-base[0],Uo=Ub-base[1],cur=(Io+base[0])/(Uo+base[1]);
+      const sl=sampleStroke(s,3);if(sl[sl.length-1].s>1.6*st.brush.size)
+      for(let j=0;j<NP;j++)for(const g of[f,1/f]){const old=s.pp.slice();for(let q=-2;q<=2;q++){const i=j+q;if(i<0||i>=NP)continue;s.pp[i]=Math.min(1.8,Math.max(.04,old[i]*g**(1-Math.abs(q)/3)));}
+        const t=evalRegion(k,s,bx),v=(Io+t[0])/(Uo+t[1]);if(v>cur+1e-6){cur=v;}else s.pp=old;}
+      s.pp=s.pp.map((v,i,a)=>+((a[Math.max(0,i-1)]+2*v+a[Math.min(NP-1,i+1)])/4).toFixed(3));s.v++;}}
+  b.ang=+b.ang.toFixed(2);b.size=+b.size.toFixed(2);b.round=+b.round.toFixed(3);
+  for(const s of st.strokes)s.v++;bump();st.busy=false;$('#refine').disabled=false;syncBrush();measure();draw();save();
+  status(`جاهز: ${st.strokes.length} ضربة. اضغط «ارسم» لمشاهدة الرسم، أو اضغط على ضربة لتعديلها.`);
+}
+
+/* ---------- drawing ---------- */
+let BV=0;const bump=()=>{BV++;st.diffC=null;};const cacheM=new WeakMap();
+function geo(s){let c=cacheM.get(s);if(c&&c.v===s.v&&c.bv===BV)return c;const samp=sampleStroke(s,1);
+  c={v:s.v,bv:BV,samp,path:new Path2D(strokeD(samp,st.brush,st.brush.press)),sp:new Path2D(spineD(s))};cacheM.set(s,c);return c;}
+const cv=$('#cv'),box=$('#cvbox');let penPts=null,drag=null;
+function fitBox(){if(!st.W)return;const w=box.clientWidth,h=Math.round(Math.min(innerHeight*.62,660,Math.max(260,w*st.H/st.W*1.06+64)));if(Math.abs(box.clientHeight-h)>2)box.style.height=h+'px';}
+function draw(){fitBox();
+  const x=cv.getContext('2d'),dpr=Math.min(2.5,window.devicePixelRatio||1),cw=cv.clientWidth,ch=cv.clientHeight;
+  if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);}
+  x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);if(!st.W)return;
+  const sc=Math.min(cw/st.W,ch/st.H)*.96,ox=(cw-st.W*sc)/2,oy=(ch-st.H*sc)/2;st.vt={sc,ox,oy};
+  x.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);const Vw=st.view,A=st.anim,px=1/sc,ink=Vw.ink&&!A.on;
+  $('#legend').style.display=Vw.diff&&!A.on?'block':'none';
+  if(Vw.diff&&!A.on){if(!st.diffC)measure();if(st.diffC)x.drawImage(st.diffC,0,0);}
+  else{
+    if(Vw.orig&&st.origC&&st.mask){x.globalAlpha=ink?.08:.16;x.drawImage(st.origC,0,0);x.globalAlpha=1;}
+    let tip=null,tipM=0;
+    st.strokes.forEach((s,i)=>{if(A.on&&i>A.k)return;const g=geo(s);let path=g.path;
+      if(A.on&&i===A.k){tipM=Math.max(1,Math.round(g.samp.length*A.u));path=new Path2D(strokeD(g.samp,st.brush,st.brush.press,tipM));tip=g.samp[tipM-1];}
+      if(ink){x.fillStyle=i===st.sel?'#4f1f47':'#141014';x.fill(path);return;}
+      x.lineJoin='round';x.lineWidth=2*px;x.strokeStyle=i===st.sel?'#4f1f47':'#7c7c7c';x.stroke(path);
+      x.fillStyle=i===st.sel?'#ead6e5':A.on&&i===A.k?'#cdcdcd':'#e3e3e3';x.fill(path);});
+    if(Vw.spine||st.sel>=0)st.strokes.forEach((s,i)=>{if(A.on&&i>A.k)return;if(ink&&i!==st.sel)return;if(!Vw.spine&&i!==st.sel)return;const g=geo(s);
+      x.lineWidth=(i===st.sel?1.4:.9)*px;x.strokeStyle=i===st.sel?'#4f1f47':'#333';
+      if(A.on&&i===A.k){x.beginPath();for(let j=0;j<tipM;j++){const o=g.samp[j];j?x.lineTo(o.x,o.y):x.moveTo(o.x,o.y);}x.stroke();return;}
+      x.stroke(g.sp);const P=s.pts,h=(i===st.sel?7:4.5)*px;
+      if(i===st.sel){x.lineWidth=px;x.strokeStyle='#9a6326';for(let k=0;k<P.length;k+=3){if(k)line(x,P[k],P[k-1]);if(k+1<P.length)line(x,P[k],P[k+1]);}
+        x.fillStyle='#9a6326';for(let k=0;k<P.length;k++)if(k%3){x.beginPath();x.arc(P[k][0],P[k][1],h*.5,0,7);x.fill();}}
+      x.fillStyle=i===st.sel?'#4f1f47':'#333';for(let k=0;k<P.length;k+=3)x.fillRect(P[k][0]-h/2,P[k][1]-h/2,h,h);
+      if(i===st.sel){x.fillStyle='#fff';x.fillRect(P[0][0]-h/4,P[0][1]-h/4,h/2,h/2);}});
+    if(tip)drawPen(x,tip,px);
+  }
+  if(penPts&&penPts.length>1){x.lineWidth=2*px;x.strokeStyle='#9a6326';x.beginPath();penPts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke();}
+}
+function line(x,a,b){x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();}
+function drawPen(x,o,px){const nb=nib(st.brush),k=st.brush.press?o.p:1;x.save();x.translate(o.x,o.y);
+  x.save();x.rotate(-st.brush.ang*D2R);x.beginPath();x.ellipse(0,0,Math.max(nb.A*k,1),Math.max(nb.B*k,.5),0,0,Math.PI*2);x.fillStyle='rgba(79,31,71,.35)';x.fill();x.lineWidth=1.5*px;x.strokeStyle='#4f1f47';x.stroke();x.restore();
+  x.rotate(-50*D2R);const L=70*px,w=7*px;x.beginPath();x.moveTo(0,0);x.lineTo(w*1.6,-w);x.lineTo(L,-w);x.lineTo(L,w);x.lineTo(w*1.6,w);x.closePath();x.fillStyle='#9a6326';x.fill();x.strokeStyle='#4a2c10';x.lineWidth=px;x.stroke();x.restore();}
+function hud(){$('#iou').textContent=st.iou==null?'—':(st.iou*100).toFixed(1)+'%';$('#tol').textContent=st.iou==null?'—':(st.tol*100).toFixed(1)+'%';
+  const n=st.strokes.length,A=st.anim;$('#cnt').textContent=A.on?`الضربة ${A.k+1} من ${n}`:`${n} ضربة`;
+  $('#play').textContent=A.playing?'❚❚ إيقاف':'▶ ارسم';$('#undo').disabled=!st.undo.length;$('#redo').disabled=!st.redo.length;}
+
+/* ---------- playback ---------- */
+function play(){const A=st.anim;if(A.playing){A.playing=false;hud();return;}if(!st.strokes.length)return;
+  if(!A.on||(A.k>=st.strokes.length-1&&A.u>=1)){A.k=0;A.u=0;}A.on=true;A.playing=true;A.hold=0;A.last=performance.now();st.sel=-1;selUI();hud();requestAnimationFrame(tick);}
+function tick(t){const A=st.anim;if(!A.playing)return;const dt=Math.min(.05,(t-A.last)/1000);A.last=t;
+  if(A.hold>0)A.hold-=dt;else{const g=geo(st.strokes[A.k]),len=g.samp[g.samp.length-1].s||1;A.u=Math.min(1,A.u+dt*A.speed*380/Math.max(len,140));
+    if(A.u>=1){if(A.k<st.strokes.length-1){A.k++;A.u=0;A.hold=.22/A.speed;}else{A.playing=false;A.on=false;st.view.ink=true;$('#vInk').checked=true;}}}
+  draw();hud();if(A.playing)requestAnimationFrame(tick);}
+function step(d){const A=st.anim,n=st.strokes.length;if(!n)return;A.playing=false;if(!A.on){A.on=true;A.k=d>0?-1:n;}A.k=Math.max(0,Math.min(n-1,A.k+d));A.u=1;draw();hud();}
+const stopAnim=()=>{const A=st.anim;if(A.on){A.on=false;A.playing=false;hud();}};
+
+/* ---------- undo, editing ---------- */
+const snap=()=>JSON.stringify({b:st.brush,s:st.strokes.map(s=>({pts:s.pts,pp:s.pp}))});
+function restore(j){const o=JSON.parse(j);st.brush=o.b;st.strokes=o.s.map(s=>({pts:s.pts,pp:s.pp,v:0}));st.sel=Math.min(st.sel,st.strokes.length-1);bump();syncBrush();selUI();draw();later();}
+function pushUndo(j){st.undo.push(j||snap());if(st.undo.length>60)st.undo.shift();st.redo=[];hud();}
+$('#undo').onclick=()=>{if(!st.undo.length)return;st.redo.push(snap());restore(st.undo.pop());hud();};
+$('#redo').onclick=()=>{if(!st.redo.length)return;st.undo.push(snap());restore(st.redo.pop());hud();};
+const toImg=e=>{const r=cv.getBoundingClientRect(),{sc,ox,oy}=st.vt;return[(e.clientX-r.left-ox)/sc,(e.clientY-r.top-oy)/sc];};
+let hitC=null;
+function hit(p){hitC=hitC||mk(4,4);const x=hitC.getContext('2d');for(let i=st.strokes.length-1;i>=0;i--)if(x.isPointInPath(geo(st.strokes[i]).path,p[0],p[1]))return i;
+  let best=-1,bd=12/st.vt.sc;st.strokes.forEach((s,i)=>{for(const o of geo(s).samp){const d=Math.hypot(o.x-p[0],o.y-p[1]);if(d<bd){bd=d;best=i;}}});return best;}
+cv.addEventListener('pointerdown',e=>{if(!st.W)return;stopAnim();const p=toImg(e);cv.setPointerCapture(e.pointerId);
+  if(st.mode==='pen'){penPts=[p];return;}
+  if(st.sel>=0){const P=st.strokes[st.sel].pts,r=14/st.vt.sc;let bi=-1,bd=r;P.forEach((q,k)=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<bd||(d===bd&&k%3===0)){bd=d;bi=k;}});
+    if(bi>=0){drag={k:bi,last:p,j:snap(),moved:false};return;}}
+  st.sel=hit(p);selUI();draw();});
+cv.addEventListener('pointermove',e=>{if(penPts){const p=toImg(e),l=penPts[penPts.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>1.5){penPts.push(p);draw();}return;}
+  if(!drag)return;const p=toImg(e),s=st.strokes[st.sel],P=s.pts,dx=p[0]-drag.last[0],dy=p[1]-drag.last[1];drag.last=p;
+  if(!drag.moved){pushUndo(drag.j);drag.moved=true;}
+  const mv=k=>{if(k>=0&&k<P.length){P[k]=[P[k][0]+dx,P[k][1]+dy];}};mv(drag.k);if(drag.k%3===0){mv(drag.k-1);mv(drag.k+1);}
+  s.v++;st.diffC=null;draw();});
+const up=()=>{if(penPts){const P=penPts;penPts=null;if(P.length>3){let L=0;for(let i=1;i<P.length;i++)L+=V.len(V.sub(P[i],P[i-1]));
+    if(L>6){pushUndo();const pts=fitCurve(resample(smooth(P,2),2),2);const pp=Array.from({length:NP},(_,i)=>{const u=i/(NP-1);return+Math.min(1,.45+u*4,.45+(1-u)*4).toFixed(3);});
+      st.strokes.push({pts,pp,v:0});st.sel=st.strokes.length-1;selUI();later();}}draw();return;}
+  if(drag){if(drag.moved)later();drag=null;}};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+const setMode=m=>{st.mode=m;$('#mEdit').setAttribute('aria-pressed',m==='edit');$('#mPen').setAttribute('aria-pressed',m==='pen');status(m==='pen'?'القلم: ارسم ضربة واحدة في اللوحة، وستتحول إلى مسار بنقاط قليلة.':'');};
+$('#mEdit').onclick=()=>setMode('edit');$('#mPen').onclick=()=>setMode('pen');
+
+/* ---------- selected stroke panel ---------- */
+const ppS=$('#pp');
+function selUI(){const s=st.strokes[st.sel];$('#seltools').hidden=!s;$('#selhint').hidden=!!s;$('#selh').textContent=s?`الضربة ${st.sel+1} من ${st.strokes.length}`:'الضربة المحددة';if(s)drawPP();}
+function drawPP(){const s=st.strokes[st.sel];if(!s)return;const w=200/NP,y1=64-64/1.6;
+  ppS.innerHTML=s.pp.map((v,i)=>{const h=Math.max(1,v/1.6*64);return`<rect x="${(200-(i+1)*w+1).toFixed(1)}" y="${(64-h).toFixed(1)}" width="${(w-2).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="currentColor"/>`;}).join('')+`<line x1="0" x2="200" y1="${y1}" y2="${y1}" stroke="#9a6326" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>`;
+  ppS.style.color='var(--plum)';}
+let ppDrag=null;
+function ppSet(e){const s=st.strokes[st.sel];if(!s)return;const r=ppS.getBoundingClientRect(),i=Math.max(0,Math.min(NP-1,NP-1-Math.floor((e.clientX-r.left)/r.width*NP))),v=Math.max(.05,Math.min(1.6,(1-(e.clientY-r.top)/r.height)*1.6));
+  s.pp[i]=+v.toFixed(3);s.v++;st.diffC=null;drawPP();draw();}
+ppS.addEventListener('pointerdown',e=>{if(st.sel<0)return;ppS.setPointerCapture(e.pointerId);pushUndo();ppDrag=true;ppSet(e);});
+ppS.addEventListener('pointermove',e=>{if(ppDrag)ppSet(e);});
+ppS.addEventListener('pointerup',()=>{if(ppDrag){ppDrag=null;later();}});
+const selAct=f=>()=>{if(st.sel<0)return;pushUndo();f(st.strokes[st.sel]);selUI();draw();later();};
+$('#sDel').onclick=selAct(()=>{st.strokes.splice(st.sel,1);st.sel=-1;});
+$('#sRev').onclick=selAct(s=>{s.pts.reverse();s.pp.reverse();s.v++;});
+$('#sUp').onclick=selAct(()=>{const i=st.sel;if(i>0){[st.strokes[i-1],st.strokes[i]]=[st.strokes[i],st.strokes[i-1]];st.sel--;}});
+$('#sDown').onclick=selAct(()=>{const i=st.sel;if(i<st.strokes.length-1){[st.strokes[i+1],st.strokes[i]]=[st.strokes[i],st.strokes[i+1]];st.sel++;}});
+
+/* ---------- brush controls ---------- */
+const ctl=[['ang','angN',v=>v,v=>v],['rnd','rndN',v=>v/100,v=>Math.round(v*100)],['siz','sizN',v=>v,v=>+v.toFixed(1)]],key={ang:'ang',rnd:'round',siz:'size'};
+let pend=null;
+for(const[r,n,to]of ctl){const on=e=>{if(!pend)pend=snap();const v=+e.target.value;if(isNaN(v))return;st.brush[key[r]]=to(v);bump();stopAnim();syncBrush(e.target);draw();};
+  for(const id of[r,n]){$('#'+id).addEventListener('input',on);$('#'+id).addEventListener('change',()=>{if(pend){pushUndo(pend);pend=null;}later();});}}
+$('#press').onchange=e=>{pushUndo();st.brush.press=e.target.checked;bump();draw();later();};
+function syncBrush(src){const b=st.brush;for(const[r,n,,from]of ctl){const v=from(b[key[r]]);for(const id of[r,n]){const el=$('#'+id);if(el!==src)el.value=v;}}$('#press').checked=b.press!==false;drawNib();ill();
+  const f=st.fit;$('#fitv').textContent=f?`${f.ang}° · ${Math.round(f.round*100)}% · ${f.size.toFixed(1)}px`:'—';
+  $('#gtline').hidden=!st.gt;if(st.gt)$('#gtv').textContent=`${st.gt.ang}° · ${Math.round(st.gt.round*100)}% · ${st.gt.size}px`;}
+function drawNib(){const nb=nib(st.brush),c=80,R=62,mw=Math.max(2*nb.A,1e-6);let d='';
+  for(let k=0;k<=120;k++){const th=k*3*D2R,r=R*wModel(nb,th)/mw;d+=(k?'L':'M')+(c+r*Math.cos(th)).toFixed(1)+' '+(c-r*Math.sin(th)).toFixed(1);}
+  const ea=32,eb=Math.max(1.5,32*st.brush.round);
+  $('#nibsvg').innerHTML=`<circle cx="80" cy="80" r="${R}" fill="none" stroke="var(--line)"/><line x1="18" x2="142" y1="80" y2="80" stroke="var(--line)"/>
+  <path d="${d}Z" fill="color-mix(in srgb,var(--plum) 14%,transparent)" stroke="var(--plum)" stroke-width="1.5"/>
+  <ellipse cx="80" cy="80" rx="${ea}" ry="${eb}" transform="rotate(${-st.brush.ang} 80 80)" fill="var(--brass)"/>
+  <text x="80" y="154" text-anchor="middle" font-size="11" fill="var(--mut)">السُّمك حسب اتجاه الحركة</text>`;}
+function ill(){const b=st.brush,mm=+$('#mm').value||100,pt=b.size*(mm*72/25.4)/(st.bw||1);
+  $('#iA').textContent=`${b.ang.toFixed(1)}°`;$('#iR').textContent=`${Math.round(b.round*100)}%`;$('#iS').textContent=`${pt.toFixed(pt<10?2:1)} pt`;}
+$('#mm').oninput=ill;
+$('#refine').onclick=()=>{pushUndo();refine(3);};
+$('#reanal').onclick=()=>{if(!st.mask)return;pushUndo();runAnalysis(st.gt);};
+for(const[id,k]of[['vOrig','orig'],['vSpine','spine'],['vInk','ink'],['vDiff','diff']])$('#'+id).onchange=e=>{st.view[k]=e.target.checked;stopAnim();draw();};
+$('#play').onclick=play;$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);$('#speed').onchange=e=>{st.anim.speed=+e.target.value;};
+
+/* ---------- export / import ---------- */
+const svgHead=()=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${st.W} ${st.H}" width="${st.W}" height="${st.H}">`;
+async function copy(t,msg){$('#out').value=t;try{await navigator.clipboard.writeText(t);$('#outmsg').textContent=msg+' نُسخ إلى الحافظة.';}catch(_){$('#out').select();$('#outmsg').textContent=msg+' حدّد النص في المربع وانسخه.';}}
+$('#cOut').onclick=()=>copy(`${svgHead()}<g fill="#000" fill-rule="nonzero">\n${st.strokes.map(s=>`<path d="${strokeD(sampleStroke(s,1.5),st.brush,st.brush.press)}"/>`).join('\n')}\n</g></svg>`,'الشكل المعبأ:');
+$('#cSpn').onclick=()=>{const b=st.brush;copy(`${svgHead()}\n<!-- Calligraphic Brush: Angle ${b.ang.toFixed(1)}deg, Roundness ${Math.round(b.round*100)}%, Size ${b.size.toFixed(1)}px (${$('#iS').textContent} at ${$('#mm').value} mm) -->\n<g fill="none" stroke="#000" stroke-width="1">\n${st.strokes.map(s=>`<path d="${spineD(s)}"/>`).join('\n')}\n</g></svg>`,'المسارات:');};
+const proj=()=>({v:1,W:st.W,H:st.H,bw:st.bw,brush:st.brush,fit:st.fit,strokes:st.strokes.map(s=>({pts:s.pts,pp:s.pp}))});
+$('#cJson').onclick=()=>copy(JSON.stringify(proj()),'المشروع:');
+$('#lJson').onclick=()=>{try{const o=JSON.parse($('#out').value);if(!o.strokes||!o.brush)throw 0;pushUndo();
+    if(o.W!==st.W||o.H!==st.H){st.mask=null;st.origC=null;st.W=o.W;st.H=o.H;st.gt=null;}
+    st.bw=o.bw||st.bw;st.brush=o.brush;st.fit=o.fit||null;st.strokes=o.strokes.map(s=>({pts:s.pts,pp:s.pp,v:0}));st.sel=-1;bump();syncBrush();selUI();draw();later();$('#outmsg').textContent='حُمّل المشروع.';}
+  catch(_){$('#outmsg').textContent='النص في المربع ليس مشروعًا صالحًا من هذه الأداة.';}};
+let sT=0;function save(){clearTimeout(sT);sT=setTimeout(()=>{try{localStorage.setItem('fsh-proj',JSON.stringify({p:proj(),gt:st.gt,m:st.origC&&st.mask?st.origC.toDataURL('image/png'):null}));}catch(_){}},600);}
+
+/* ---------- pipeline ---------- */
+function runAnalysis(gt){
+  status('جارٍ استخراج الهيكل وقياس السُّمك…');stopAnim();
+  setTimeout(()=>{try{const t0=performance.now();analyze();st.gt=gt||null;st.sel=-1;st.view.ink=false;$('#vInk').checked=false;bump();syncBrush();selUI();measure();draw();
+      status(`استُخرجت ${st.strokes.length} ضربة في ${Math.round(performance.now()-t0)} ms. جارٍ تحسين الدقة…`);refine(3);}
+    catch(err){console.error(err);status('تعذّر التحليل: '+err.message);}},30);
+}
+function loadImage(src,gt){status('جارٍ قراءة الصورة…');setTimeout(()=>{try{prep(src);if(gt)gt={...gt,size:+(gt.size*st.T).toFixed(1)};st.undo=[];st.redo=[];runAnalysis(gt);}catch(err){console.error(err);status('تعذّر التحليل: '+err.message);}},20);}
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>loadImage(img,null);img.onerror=()=>status('تعذّرت قراءة الصورة.');img.src=URL.createObjectURL(f);e.target.value='';};
+box.addEventListener('dragover',e=>e.preventDefault());
+box.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&f.type.startsWith('image/')){const img=new Image();img.onload=()=>loadImage(img,null);img.src=URL.createObjectURL(f);}});
+
+/* demo «أوسان»: spines drawn with a known nib, so the extraction can be checked against the truth */
+const DEMO={brush:{ang:35,round:.12,size:40},W:1000,H:500,s:[
+  [[[912,128],[907,230],[901,345]],[.5,1,.75]],
+  [[[858,262],[832,232],[808,250],[818,280],[850,276],[852,312],[822,362],[762,392]],[.8,1,.4]],
+  [[[748,302],[738,352],[690,392],[598,402],[520,388],[480,340],[472,250],[478,128]],[.55,1,.5]],
+  [[[392,258],[382,336],[336,388],[266,394],[212,362],[194,302],[204,244]],[.55,1,.45]],
+  [[[540,298],[738,170]],[.5,1,.5]],
+  [[[300,212],[310,232]],[.85,.85,.85]],
+  [[[930,72],[912,60],[900,72],[915,84],[894,98]],[.5,.7,.5]]]};
+function crPts(P){if(P.length===2){const a=P[0],b=P[1];return[a,[a[0]+(b[0]-a[0])/3,a[1]+(b[1]-a[1])/3],[a[0]+2*(b[0]-a[0])/3,a[1]+2*(b[1]-a[1])/3],b];}
+  const o=[P[0]];for(let i=0;i<P.length-1;i++){const p0=P[Math.max(0,i-1)],p1=P[i],p2=P[i+1],p3=P[Math.min(P.length-1,i+2)];o.push([p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6],[p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6],p2);}return o;}
+const taper=([a,m,b])=>Array.from({length:NP},(_,i)=>{const u=i/(NP-1);return u<.18?a+(m-a)*u/.18:u>.82?b+(m-b)*(1-u)/.18:m;});
+function demo(){const c=mk(DEMO.W,DEMO.H),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#111';
+  for(const[p,t]of DEMO.s)x.fill(new Path2D(strokeD(sampleStroke({pts:crPts(p),pp:taper(t)},1),DEMO.brush,true)));loadImage(c,DEMO.brush);}
+$('#demo').onclick=demo;
+window.__fsh=st;window.__fshF={renderMask,measure,analyze,sampleStroke,strokeD,nib,iouHalf};
+new ResizeObserver(()=>draw()).observe(box);
+drawNib();hud();
+(()=>{let o=null;try{o=JSON.parse(localStorage.getItem('fsh-proj')||'null');}catch(_){}
+  if(!o||!o.p||!o.p.strokes||!o.m){demo();return;}
+  const im=new Image();im.onload=()=>{const c=mk(o.p.W,o.p.H),x=ctx2(c);x.drawImage(im,0,0);const d=x.getImageData(0,0,o.p.W,o.p.H).data,m=new Uint8Array(o.p.W*o.p.H);
+    for(let i=0;i<m.length;i++)m[i]=d[i*4+3]>127?1:0;setMask(m,o.p.W,o.p.H);st.bw=o.p.bw||st.bw;st.brush=o.p.brush;st.fit=o.p.fit;st.gt=o.gt;
+    st.strokes=o.p.strokes.map(s=>({pts:s.pts,pp:s.pp,v:0}));bump();syncBrush();selUI();measure();draw();status('استُعيد آخر مشروع عملت عليه.');};
+  im.onerror=demo;im.src=o.m;})();
+}
+</script>
+</body>
+</html>
