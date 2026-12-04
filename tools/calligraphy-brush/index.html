@@ -125,6 +125,7 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
       <div class="row"><label for="rnd">الاستدارة %</label><input type="range" id="rnd" min="2" max="100" step="1"><input type="number" id="rndN" min="2" max="100" step="1" aria-label="الاستدارة بالمئة"></div>
       <div class="row"><label for="siz">الحجم px</label><input type="range" id="siz" min="2" max="160" step=".5"><input type="number" id="sizN" min="1" max="400" step=".5" aria-label="الحجم بالبكسل"></div>
       <label class="chk"><input type="checkbox" id="press" checked> الضغط: ترقيق الأطراف لكل ضربة</label>
+      <label class="chk"><input type="checkbox" id="perAng"> زاوية سنّ خاصة لكل ضربة (عند تحسين الدقة)</label>
       <div class="bar"><button id="refine" type="button">تحسين الدقة</button><button id="reanal" type="button">إعادة التحليل</button></div>
     </section>
 
@@ -146,6 +147,8 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
           <p class="small" style="margin:0 0 4px">الضغط على طول الضربة (اسحب الأعمدة):</p>
           <svg class="pp" id="pp" viewBox="0 0 200 64" preserveAspectRatio="none"></svg>
           <div class="small" style="display:flex;justify-content:space-between"><span>البداية</span><span>النهاية</span></div>
+          <div class="row" style="margin-top:8px"><label for="sAng">زاوية الضربة</label><input type="range" id="sAng" min="-90" max="90" step=".5"><input type="number" id="sAngN" min="-90" max="90" step=".5" aria-label="زاوية هذه الضربة بالدرجات"></div>
+          <div class="bar"><button id="sAngR" type="button">مثل الفرشاة</button><span class="small" id="sAngT"></span></div>
           <div class="bar" style="margin-top:8px"><button id="sUp" type="button">تقديم</button><button id="sDown" type="button">تأخير</button><button id="sRev" type="button">عكس الاتجاه</button><button id="sDel" type="button">حذف</button></div>
         </div>
       </div>
@@ -155,6 +158,7 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
       <h2>القيم لنافذة Calligraphic Brush</h2>
       <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="mm">عرض الشعار عند التنفيذ (مم)</label><input type="number" id="mm" value="100" min="1" step="1"></div>
       <div class="ill"><div><b id="iA">—</b><span>Angle</span></div><div><b id="iR">—</b><span>Roundness</span></div><div><b id="iS">—</b><span>Size</span></div></div>
+      <p class="small" id="angs" hidden></p>
       <div class="bar">
         <button id="cOut" type="button">نسخ SVG المُعبّأ</button>
         <button id="cSpn" type="button">نسخ المسارات فقط</button>
@@ -337,7 +341,7 @@ function prep(src){
   x2.fillStyle=b1.bg;x2.fillRect(0,0,W,H);x2.drawImage(src,sx,sy,sw,sh,0,0,W,H);
   const m=binarize(x2.getImageData(0,0,W,H).data,W,H,b1).m;
   const fg=comps(m,W,H,1),minA=Math.max(12,W*H*2e-5);for(let i=0;i<W*H;i++)if(fg.lab[i]>=0&&fg.size[fg.lab[i]]<minA)m[i]=0;
-  const bgc=comps(m,W,H,0),minH=Math.max(20,W*H*6e-5);for(let i=0;i<W*H;i++){const l=bgc.lab[i];if(l>=0&&!bgc.touch[l]&&bgc.size[l]<minH)m[i]=1;}
+  const bgc=comps(m,W,H,0),minH=Math.max(10,W*H*1.5e-5);for(let i=0;i<W*H;i++){const l=bgc.lab[i];if(l>=0&&!bgc.touch[l]&&bgc.size[l]<minH)m[i]=1;}
   for(let x=0;x<W;x++){m[x]=0;m[(H-1)*W+x]=0;}for(let y=0;y<H;y++){m[y*W]=0;m[y*W+W-1]=0;}
   setMask(m,W,H);st.T=T;
 }
@@ -511,7 +515,7 @@ function fitMarks(S,lab,nb){
     for(let yy=y0;yy<=y1;yy++)for(let xx=x0;xx<=x1;xx++)if(lab.lab[yy*st.W+xx]===id)loc[(yy-y0+m)*w+xx-x0+m]=1;
     const score=t=>{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);x.setTransform(1,0,0,1,m-x0,m-y0);x.fill(new Path2D(strokeD(sampleStroke(t,.7),st.brush,true)));
       const d=x.getImageData(0,0,w,h).data;let I=0,U=0;for(let i=0;i<w*h;i++){const a=d[i*4+3]>127,b=loc[i];if(a&&b)I++;if(a||b)U++;}return U?I/U:0;};
-    const line=(dg,L,kk)=>{const dx=Math.cos(dg*D2R),dy=-Math.sin(dg*D2R);return{pts:[[cx-dx*L/2,cy-dy*L/2],[cx-dx*L/6,cy-dy*L/6],[cx+dx*L/6,cy+dy*L/6],[cx+dx*L/2,cy+dy*L/2]].map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]),pp:Array(NP).fill(+kk.toFixed(3)),v:0};};
+    const line=(dg,L,kk)=>{const dx=Math.cos(dg*D2R),dy=-Math.sin(dg*D2R);return{pts:[[cx-dx*L/2,cy-dy*L/2],[cx-dx*L/6,cy-dy*L/6],[cx+dx*L/6,cy+dy*L/6],[cx+dx*L/2,cy+dy*L/2]].map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]),pp:Array(NP).fill(+kk.toFixed(3)),ax:[],v:0};};
     let best={t:s,v:score(s)};const e=Math.PI*nb.A*nb.B;
     for(let dg=0;dg<180;dg+=6){let L=(area-e)/wModel(nb,dg*D2R),kk=1;if(L<1){L=1;kk=Math.max(.2,Math.sqrt(area/e));}const t=line(dg,L,kk),v=score(t);if(v>best.v)best={t,v,dg,L,kk};}
     if(best.dg!=null)for(let it=0;it<2;it++)for(const[dd,fl,fk]of[[3,1,1],[-3,1,1],[0,1.12,1],[0,.89,1],[0,1,1.08],[0,1,.93]]){const b=best,t=line(b.dg+dd,b.L*fl,Math.min(1.6,b.kk*fk)),v=score(t);if(v>b.v)best={t,v,dg:b.dg+dd,L:b.L*fl,kk:Math.min(1.6,b.kk*fk)};}
@@ -534,11 +538,15 @@ function analyze(){
 }
 
 /* ---------- scoring & auto refinement ---------- */
-let evC=null;
+const BR=s=>s.ang==null?st.brush:{...st.brush,ang:s.ang};
+const strokePath=(s,step)=>strokeD(sampleStroke(s,step),BR(s),st.brush.press);
+const cl=s=>({pts:s.pts.map(p=>p.slice()),pp:s.pp.slice(),ang:s.ang,ax:(s.ax||[]).slice(),v:0});
+let evC=null,rgC=null;
 function renderMask(scale,step){const W=Math.ceil(st.W*scale),H=Math.ceil(st.H*scale);if(!evC||evC.width!==W||evC.height!==H)evC=mk(W,H);const x=ctx2(evC);
   x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);x.setTransform(scale,0,0,scale,0,0);x.fillStyle='#000';
-  for(const s of st.strokes)x.fill(new Path2D(strokeD(sampleStroke(s,step),st.brush,st.brush.press)));return x.getImageData(0,0,W,H).data;}
-function iouHalf(){const d=renderMask(.5,2),m=st.maskH;let I=0,U=0;for(let i=0;i<m.length;i++){const a=d[i*4+3]>127,b=m[i];if(a&&b)I++;if(a||b)U++;}return U?I/U:0;}
+  for(const s of st.strokes)x.fill(new Path2D(strokePath(s,step)));return x.getImageData(0,0,W,H).data;}
+function counts(sc){const d=renderMask(sc,sc<1?2:1.2),m=sc<1?st.maskH:st.mask;let I=0,U=0;for(let i=0;i<m.length;i++){const a=d[i*4+3]>127,b=m[i];if(a&&b)I++;if(a||b)U++;}return[I,U];}
+function iouHalf(){const[I,U]=counts(.5);return U?I/U:0;}
 function measure(){
   if(!st.mask||!st.strokes.length){st.iou=null;st.diffC=null;hud();return;}
   const d=renderMask(1,1),m=st.mask,W=st.W,H=st.H,c=mk(W,H),x=ctx2(c),id=x.createImageData(W,H);let I=0,U=0;
@@ -549,45 +557,104 @@ function measure(){
   x.putImageData(id,0,0);st.diffC=c;st.iou=U?I/U:0;st.tol=U?1-far/U:0;hud();
 }
 let mT=0;const later=()=>{clearTimeout(mT);mT=setTimeout(()=>{measure();draw();save();},250);};
-function regionOf(s){const g=sampleStroke(s,3),m=st.brush.size*.6+4;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const o of g){x0=Math.min(x0,o.x);x1=Math.max(x1,o.x);y0=Math.min(y0,o.y);y1=Math.max(y1,o.y);}
-  const X=Math.max(0,Math.floor((x0-m)/2)),Y=Math.max(0,Math.floor((y0-m)/2));return{x:X,y:Y,w:Math.max(1,Math.min(st.Wh,Math.ceil((x1+m)/2))-X),h:Math.max(1,Math.min(st.Hh,Math.ceil((y1+m)/2))-Y)};}
-function evalRegion(k,alt,bx){const W=st.Wh,H=st.Hh;if(!evC||evC.width!==W||evC.height!==H)evC=mk(W,H);const x=ctx2(evC);x.setTransform(1,0,0,1,0,0);x.clearRect(bx.x,bx.y,bx.w,bx.h);
-  x.save();x.beginPath();x.rect(bx.x,bx.y,bx.w,bx.h);x.clip();x.setTransform(.5,0,0,.5,0,0);x.fillStyle='#000';
-  st.strokes.forEach((s,i)=>x.fill(i===k&&alt?new Path2D(strokeD(sampleStroke(alt,2),st.brush,st.brush.press)):geo(s).path));x.restore();
-  const d=x.getImageData(bx.x,bx.y,bx.w,bx.h).data,m=st.maskH;let I=0,U=0;
-  for(let yy=0;yy<bx.h;yy++)for(let xx=0;xx<bx.w;xx++){const a=d[(yy*bx.w+xx)*4+3]>127,b=m[(yy+bx.y)*W+xx+bx.x];if(a&&b)I++;if(a||b)U++;}return[I,U];}
-function tot(){const d=renderMask(.5,2),m=st.maskH;let I=0,U=0;for(let i=0;i<m.length;i++){const a=d[i*4+3]>127,b=m[i];if(a&&b)I++;if(a||b)U++;}return[I,U];}
+/* score of the whole logo when stroke k is replaced by a candidate: only the stroke's neighbourhood is re-rendered */
+function scorer(k){
+  const s=st.strokes[k],W=st.W,H=st.H,m=st.mask,g=sampleStroke(s,3),mg=st.brush.size*.8+14;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const o of g){x0=Math.min(x0,o.x);x1=Math.max(x1,o.x);y0=Math.min(y0,o.y);y1=Math.max(y1,o.y);}
+  const X=Math.max(0,Math.floor(x0-mg)),Y=Math.max(0,Math.floor(y0-mg)),w=Math.max(1,Math.min(W,Math.ceil(x1+mg))-X),h=Math.max(1,Math.min(H,Math.ceil(y1+mg))-Y);
+  if(!rgC||rgC.width<w||rgC.height<h)rgC=mk(Math.max(w,rgC?rgC.width:0),Math.max(h,rgC?rgC.height:0));
+  const x=ctx2(rgC),oth=new Uint8Array(w*h),mm=new Uint8Array(w*h);
+  x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);x.setTransform(1,0,0,1,-X,-Y);x.fillStyle='#000';
+  st.strokes.forEach((t,i)=>{if(i!==k)x.fill(geo(t).path);});
+  const d0=x.getImageData(0,0,w,h).data;for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const i=yy*w+xx;oth[i]=d0[i*4+3]>127?1:0;mm[i]=m[(yy+Y)*W+xx+X];}
+  const ev=t=>{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);x.setTransform(1,0,0,1,-X,-Y);x.fill(new Path2D(strokePath(t,1.4)));const d=x.getImageData(0,0,w,h).data;let I=0,U=0;
+    for(let i=0;i<w*h;i++){const a=oth[i]||d[i*4+3]>127,b=mm[i];if(a&&b)I++;if(a||b)U++;}return[I,U];};
+  const[It,Ut]=counts(1),r0=ev(s),Io=It-r0[0],Uo=Ut-r0[1],lim=st.brush.size*.6+2;
+  return t=>{for(const o of sampleStroke(t,5))if(o.x<X+lim||o.y<Y+lim||o.x>X+w-lim||o.y>Y+h-lim)return-1;const r=ev(t);return(Io+r[0])/(Uo+r[1]);};
+}
+const rotAbout=(p,c,th)=>{const dx=p[0]-c[0],dy=p[1]-c[1],C=Math.cos(th),S=Math.sin(th);return[c[0]+dx*C-dy*S,c[1]+dx*S+dy*C];};
+const strokeLen=s=>{const g=sampleStroke(s,3);return g[g.length-1].s;};
+/* designer's nodes: anchors only at the ends and where the path turns horizontal or vertical; handles there stay level or plumb */
+function renode(s){
+  const g=sampleStroke(s,1),n=g.length;if(n<10)return null;const P=g.map(o=>[o.x,o.y]),T=P.map((p,i)=>V.nrm(V.sub(P[Math.min(n-1,i+2)],P[Math.max(0,i-2)])));
+  const cand=[{i:0,ax:''}],gap=Math.max(10,st.brush.size*.35),w=Math.max(5,Math.round(gap*.6));
+  for(let i=2;i<n-2;i++){const a=T[Math.max(0,i-w)],b=T[Math.min(n-1,i+w)];
+    if(T[i-1][0]*T[i][0]<=0&&a[0]*b[0]<0&&Math.abs(a[0])>.03&&Math.abs(b[0])>.03)cand.push({i,ax:'v'});
+    else if(T[i-1][1]*T[i][1]<=0&&a[1]*b[1]<0&&Math.abs(a[1])>.03&&Math.abs(b[1])>.03)cand.push({i,ax:'h'});}
+  cand.push({i:n-1,ax:''});const keep=[cand[0]];
+  for(const c of cand.slice(1,-1))if(g[c.i].s-g[keep[keep.length-1].i].s>=gap&&g[n-1].s-g[c.i].s>=gap)keep.push(c);keep.push(cand[cand.length-1]);
+  const snapT=(t,ax)=>ax==='h'?[Math.sign(t[0])||1,0]:ax==='v'?[0,Math.sign(t[1])||1]:t,pts=[P[0]],ax=[keep[0].ax];
+  for(let j=0;j+1<keep.length;j++){const a=keep[j],b=keep[j+1];
+    const t1=snapT(V.nrm(V.sub(P[Math.min(n-1,a.i+2)],P[a.i])),a.ax),t2=snapT(V.nrm(V.sub(P[Math.max(0,b.i-2)],P[b.i])),b.ax);
+    const bz=fitCubic(P,a.i,b.i,t1,t2,1,0);bz.forEach((q,qi)=>{pts.push(q[1],q[2],q[3]);ax.push(qi===bz.length-1?b.ax:'');});}
+  ax[0]='';ax[ax.length-1]='';
+  return{pts:pts.map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]),pp:s.pp.slice(),ang:s.ang,ax,v:0};
+}
+async function optStroke(k,pass,perAng,tick){
+  let s=cl(st.strokes[k]);const sc=scorer(k);let cur=sc(s);if(cur<0)return;
+  const take=t=>{const v=sc(t);if(v>cur+1e-6){cur=v;s=t;return true;}return false;};
+  if(perAng){const a0=s.ang??st.brush.ang;if(pass===0)for(let d=-24;d<=24;d+=4){if(d){const t=cl(s);t.ang=a0+d;take(t);}}
+    for(const sg of[1,-1]){const t=cl(s);t.ang=+((s.ang??st.brush.ang)+sg*[2,1,.5][pass]).toFixed(2);take(t);}}
+  const dl=[2.5,1.2,.6][pass],hf=[1.2,1.1,1.05][pass];
+  for(let a=0;a<s.pts.length;a+=3){
+    for(const[dx,dy]of[[dl,0],[-dl,0],[0,dl],[0,-dl]]){const t=cl(s);for(const i of[a-1,a,a+1])if(t.pts[i]){t.pts[i][0]+=dx;t.pts[i][1]+=dy;}take(t);}
+    if(!(s.ax||[])[a/3]){let hl=0,c=0;for(const i of[a-1,a+1])if(s.pts[i]){hl+=V.len(V.sub(s.pts[i],s.pts[a]));c++;}hl=hl/(c||1);
+      for(const sg of[1,-1]){const t=cl(s),th=sg*Math.max(1.5*D2R,dl/Math.max(8,hl));for(const i of[a-1,a+1])if(t.pts[i])t.pts[i]=rotAbout(t.pts[i],t.pts[a],th);take(t);}}
+    for(const i of[a-1,a+1]){if(!s.pts[i])continue;for(const f of[hf,1/hf]){const t=cl(s),A=t.pts[a];t.pts[i]=[A[0]+(t.pts[i][0]-A[0])*f,A[1]+(t.pts[i][1]-A[1])*f];take(t);}}
+  }
+  await tick();
+  if(pass<2&&strokeLen(s)>1.6*st.brush.size){const f=[1.1,1.04][pass];
+    for(let j=0;j<NP;j+=2)for(const gg of[f,1/f]){const t=cl(s);for(let q=-2;q<=2;q++){const i=j+q;if(i>=0&&i<NP)t.pp[i]=Math.min(1.8,Math.max(.04,s.pp[i]*gg**(1-Math.abs(q)/3)));}take(t);}
+    s.pp=s.pp.map((v,i,a)=>+((a[Math.max(0,i-1)]+2*v+a[Math.min(NP-1,i+1)])/4).toFixed(3));}
+  const o=st.strokes[k];o.pts=s.pts.map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]);o.pp=s.pp;o.ang=s.ang;o.ax=s.ax;o.v++;
+}
+/* areas of the logo no stroke reaches (a solid waw head, a hamza's curl): try one more short pen stroke there */
+async function patchMissing(tick){
+  const W=st.W,H=st.H,d=renderMask(1,1),miss=new Uint8Array(W*H);for(let i=0;i<W*H;i++)miss[i]=st.mask[i]&&!(d[i*4+3]>127)?1:0;
+  const nb=nib(st.brush),e=Math.PI*nb.A*nb.B,C=comps(miss,W,H,1),order=C.size.map((a,i)=>[a,i]).filter(([a])=>a>Math.max(60,.3*e)).sort((a,b)=>b[0]-a[0]).slice(0,5);let added=0;
+  for(const[area,id]of order){if(st.cancel)break;let cx=0,cy=0,xx=0,yy=0,xy=0;
+    for(let i=0;i<W*H;i++)if(C.lab[i]===id){const x=i%W,y=i/W|0;cx+=x;cy+=y;xx+=x*x;yy+=y*y;xy+=x*y;}
+    cx/=area;cy/=area;const vx=xx/area-cx*cx,vy=yy/area-cy*cy,cv=xy/area-cx*cy,mainDeg=-.5*Math.atan2(2*cv,vx-vy)/D2R;cx+=.5;cy+=.5;
+    const line=(dg,L,k)=>{const dx=Math.cos(dg*D2R),dy=-Math.sin(dg*D2R);return{pts:[[cx-dx*L/2,cy-dy*L/2],[cx-dx*L/6,cy-dy*L/6],[cx+dx*L/6,cy+dy*L/6],[cx+dx*L/2,cy+dy*L/2]],pp:Array(NP).fill(k),ang:null,ax:[],v:0};};
+    const[I0,U0]=counts(1),base=I0/U0;st.strokes.push(line(mainDeg,4,.5));const k=st.strokes.length-1,sc=scorer(k);let best={v:-1};
+    for(let dg=0;dg<180;dg+=10)for(const kk of[.5,.75,1]){const L=Math.max(2,(area-e*kk*kk)/(wModel(nb,dg*D2R)*kk));const t=line(dg,Math.min(L,4*nb.A),kk),v=sc(t);if(v>best.v)best={v,t};}
+    if(best.v<0){st.strokes.pop();continue;}Object.assign(st.strokes[k],best.t);st.strokes[k].v++;
+    for(let pass=0;pass<3;pass++){await tick();await optStroke(k,pass,false,tick);}
+    const[I1,U1]=counts(1);if(I1/U1>base+.002){added++;const ns=st.strokes.pop();let bi=0,bd=1e9;
+      st.strokes.forEach((s,i)=>{for(const o of geo(s).samp){const dd=Math.hypot(o.x-cx,o.y-cy);if(dd<bd){bd=dd;bi=i;}}});st.strokes.splice(bi+1,0,ns);}
+    else st.strokes.pop();}
+  return added;
+}
 async function refine(rounds){
-  if(st.busy||!st.strokes.length||!st.mask)return;st.busy=true;$('#refine').disabled=true;
-  const tick=()=>new Promise(r=>setTimeout(r,0));let best=iouHalf();const b=st.brush;
+  if(st.busy){st.cancel=true;return;}
+  if(!st.strokes.length||!st.mask)return;st.busy=true;st.cancel=false;$('#refine').textContent='إيقاف التحسين';
+  const tick=()=>new Promise(r=>setTimeout(r,0)),t0=performance.now();let best=iouHalf();const b=st.brush;
   const tries=[['ang',[2,.6,.2],'add'],['size',[.05,.02,.008],'mul'],['round',[.15,.06,.02],'mul']];
-  for(let r=0;r<rounds;r++){
-    status(`تحسين الدقة… الجولة ${r+1} من ${rounds} · التطابق ${(best*100).toFixed(1)}%`);await tick();
+  for(let r=0;r<rounds&&!st.cancel;r++){
+    status(`ضبط الفرشاة… الجولة ${r+1} من ${rounds} · التطابق ${(best*100).toFixed(1)}%`);await tick();
     for(const[k,steps,mode]of tries){const sp=steps[Math.min(r,steps.length-1)];
       for(const sg of[1,-1]){for(let rep=0;rep<4;rep++){const old=b[k];b[k]=mode==='add'?old+sg*sp:old*(1+sg*sp);if(k==='round')b[k]=Math.min(1,Math.max(.02,b[k]));
         const v=iouHalf();if(v>best+1e-5)best=v;else{b[k]=old;break;}}}}
     await tick();
     const g=[1.06,1.02][Math.min(r,1)];
     for(const s of st.strokes){for(const f of[g,1/g]){const old=s.pp.slice();s.pp=s.pp.map(v=>Math.min(1.8,v*f));const v=iouHalf();if(v>best+1e-5)best=v;else s.pp=old;}}
-    await tick();
   }
   for(const s of st.strokes)s.v++;bump();
-  for(let r=0;r<2;r++){const f=[1.1,1.035][r];
-    for(let k=0;k<st.strokes.length;k++){status(`ضبط الضغط على طول كل ضربة… ${k+1} من ${st.strokes.length}`);await tick();const s=st.strokes[k];
-      const bx=regionOf(s),base=evalRegion(k,null,bx);let[Ib,Ub]=tot(),Io=Ib-base[0],Uo=Ub-base[1],cur=(Io+base[0])/(Uo+base[1]);
-      const sl=sampleStroke(s,3);if(sl[sl.length-1].s>1.6*st.brush.size)
-      for(let j=0;j<NP;j++)for(const g of[f,1/f]){const old=s.pp.slice();for(let q=-2;q<=2;q++){const i=j+q;if(i<0||i>=NP)continue;s.pp[i]=Math.min(1.8,Math.max(.04,old[i]*g**(1-Math.abs(q)/3)));}
-        const t=evalRegion(k,s,bx),v=(Io+t[0])/(Uo+t[1]);if(v>cur+1e-6){cur=v;}else s.pp=old;}
-      s.pp=s.pp.map((v,i,a)=>+((a[Math.max(0,i-1)]+2*v+a[Math.min(NP-1,i+1)])/4).toFixed(3));s.v++;}}
+  if(!st.cancel){status('وضع النقاط عند أطراف المنحنيات كما يفعل المصمم…');await tick();
+    st.strokes.forEach((s,k)=>{if(s.ax&&s.ax.length||strokeLen(s)<=1.6*st.brush.size)return;const t=renode(s);if(!t)return;const sc=scorer(k),v0=sc(s),v1=sc(t);if(v1>=v0-.004){s.pts=t.pts;s.ax=t.ax;s.v++;}});}
+  const n=st.strokes.length,perAng=$('#perAng').checked;
+  for(let pass=0;pass<3&&!st.cancel;pass++)for(let k=0;k<n&&!st.cancel;k++){
+    status(`ضبط نقاط المسارات والضغط${perAng?' والزاوية':''}… الجولة ${pass+1} من 3 · الضربة ${k+1} من ${n}`);await tick();await optStroke(k,pass,perAng,tick);if(k===st.sel)selUI();}
+  let added=0;if(!st.cancel&&rounds>1){status('البحث عن مناطق لم تصلها أي ضربة…');await tick();added=await patchMissing(tick);}
   b.ang=+b.ang.toFixed(2);b.size=+b.size.toFixed(2);b.round=+b.round.toFixed(3);
-  for(const s of st.strokes)s.v++;bump();st.busy=false;$('#refine').disabled=false;syncBrush();measure();draw();save();
-  status(`جاهز: ${st.strokes.length} ضربة. اضغط «ارسم» لمشاهدة الرسم، أو اضغط على ضربة لتعديلها.`);
+  for(const s of st.strokes)s.v++;bump();st.busy=false;const cx=st.cancel;st.cancel=false;$('#refine').textContent='تحسين الدقة';syncBrush();selUI();measure();draw();save();
+  status(`${cx?'أُوقف التحسين':'جاهز'}: ${st.strokes.length} ضربة${added?` (منها ${added} مضافة للمناطق الناقصة)`:''} (${((performance.now()-t0)/1000).toFixed(1)} ث). اضغط «ارسم» لمشاهدة الرسم، أو اضغط على ضربة لتعديلها.`);
 }
 
 /* ---------- drawing ---------- */
 let BV=0;const bump=()=>{BV++;st.diffC=null;};const cacheM=new WeakMap();
 function geo(s){let c=cacheM.get(s);if(c&&c.v===s.v&&c.bv===BV)return c;const samp=sampleStroke(s,1);
-  c={v:s.v,bv:BV,samp,path:new Path2D(strokeD(samp,st.brush,st.brush.press)),sp:new Path2D(spineD(s))};cacheM.set(s,c);return c;}
+  c={v:s.v,bv:BV,samp,path:new Path2D(strokeD(samp,BR(s),st.brush.press)),sp:new Path2D(spineD(s))};cacheM.set(s,c);return c;}
 const cv=$('#cv'),box=$('#cvbox');let penPts=null,drag=null;
 function fitBox(){if(!st.W)return;const w=box.clientWidth,h=Math.round(Math.min(innerHeight*.62,660,Math.max(260,w*st.H/st.W*1.06+64)));if(Math.abs(box.clientHeight-h)>2)box.style.height=h+'px';}
 function draw(){fitBox();
@@ -600,9 +667,9 @@ function draw(){fitBox();
   if(Vw.diff&&!A.on){if(!st.diffC)measure();if(st.diffC)x.drawImage(st.diffC,0,0);}
   else{
     if(Vw.orig&&st.origC&&st.mask){x.globalAlpha=ink?.08:.16;x.drawImage(st.origC,0,0);x.globalAlpha=1;}
-    let tip=null,tipM=0;
+    let tip=null,tipM=0,tipB=st.brush;
     st.strokes.forEach((s,i)=>{if(A.on&&i>A.k)return;const g=geo(s);let path=g.path;
-      if(A.on&&i===A.k){tipM=Math.max(1,Math.round(g.samp.length*A.u));path=new Path2D(strokeD(g.samp,st.brush,st.brush.press,tipM));tip=g.samp[tipM-1];}
+      if(A.on&&i===A.k){tipM=Math.max(1,Math.round(g.samp.length*A.u));path=new Path2D(strokeD(g.samp,BR(s),st.brush.press,tipM));tip=g.samp[tipM-1];tipB=BR(s);}
       if(ink){x.fillStyle=i===st.sel?'#4f1f47':'#141014';x.fill(path);return;}
       x.lineJoin='round';x.lineWidth=2*px;x.strokeStyle=i===st.sel?'#4f1f47':'#7c7c7c';x.stroke(path);
       x.fillStyle=i===st.sel?'#ead6e5':A.on&&i===A.k?'#cdcdcd':'#e3e3e3';x.fill(path);});
@@ -614,13 +681,13 @@ function draw(){fitBox();
         x.fillStyle='#9a6326';for(let k=0;k<P.length;k++)if(k%3){x.beginPath();x.arc(P[k][0],P[k][1],h*.5,0,7);x.fill();}}
       x.fillStyle=i===st.sel?'#4f1f47':'#333';for(let k=0;k<P.length;k+=3)x.fillRect(P[k][0]-h/2,P[k][1]-h/2,h,h);
       if(i===st.sel){x.fillStyle='#fff';x.fillRect(P[0][0]-h/4,P[0][1]-h/4,h/2,h/2);}});
-    if(tip)drawPen(x,tip,px);
+    if(tip)drawPen(x,tip,px,tipB);
   }
   if(penPts&&penPts.length>1){x.lineWidth=2*px;x.strokeStyle='#9a6326';x.beginPath();penPts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke();}
 }
 function line(x,a,b){x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();}
-function drawPen(x,o,px){const nb=nib(st.brush),k=st.brush.press?o.p:1;x.save();x.translate(o.x,o.y);
-  x.save();x.rotate(-st.brush.ang*D2R);x.beginPath();x.ellipse(0,0,Math.max(nb.A*k,1),Math.max(nb.B*k,.5),0,0,Math.PI*2);x.fillStyle='rgba(79,31,71,.35)';x.fill();x.lineWidth=1.5*px;x.strokeStyle='#4f1f47';x.stroke();x.restore();
+function drawPen(x,o,px,br){const nb=nib(br),k=st.brush.press?o.p:1;x.save();x.translate(o.x,o.y);
+  x.save();x.rotate(-br.ang*D2R);x.beginPath();x.ellipse(0,0,Math.max(nb.A*k,1),Math.max(nb.B*k,.5),0,0,Math.PI*2);x.fillStyle='rgba(79,31,71,.35)';x.fill();x.lineWidth=1.5*px;x.strokeStyle='#4f1f47';x.stroke();x.restore();
   x.rotate(-50*D2R);const L=70*px,w=7*px;x.beginPath();x.moveTo(0,0);x.lineTo(w*1.6,-w);x.lineTo(L,-w);x.lineTo(L,w);x.lineTo(w*1.6,w);x.closePath();x.fillStyle='#9a6326';x.fill();x.strokeStyle='#4a2c10';x.lineWidth=px;x.stroke();x.restore();}
 function hud(){$('#iou').textContent=st.iou==null?'—':(st.iou*100).toFixed(1)+'%';$('#tol').textContent=st.iou==null?'—':(st.tol*100).toFixed(1)+'%';
   const n=st.strokes.length,A=st.anim;$('#cnt').textContent=A.on?`الضربة ${A.k+1} من ${n}`:`${n} ضربة`;
@@ -637,8 +704,9 @@ function step(d){const A=st.anim,n=st.strokes.length;if(!n)return;A.playing=fals
 const stopAnim=()=>{const A=st.anim;if(A.on){A.on=false;A.playing=false;hud();}};
 
 /* ---------- undo, editing ---------- */
-const snap=()=>JSON.stringify({b:st.brush,s:st.strokes.map(s=>({pts:s.pts,pp:s.pp}))});
-function restore(j){const o=JSON.parse(j);st.brush=o.b;st.strokes=o.s.map(s=>({pts:s.pts,pp:s.pp,v:0}));st.sel=Math.min(st.sel,st.strokes.length-1);bump();syncBrush();selUI();draw();later();}
+const pack=s=>({pts:s.pts,pp:s.pp,...(s.ang!=null?{ang:s.ang}:{}),...(s.ax&&s.ax.length?{ax:s.ax}:{})}),unpack=s=>({pts:s.pts,pp:s.pp,ang:s.ang??null,ax:s.ax||[],v:0});
+const snap=()=>JSON.stringify({b:st.brush,s:st.strokes.map(pack)});
+function restore(j){const o=JSON.parse(j);st.brush=o.b;st.strokes=o.s.map(unpack);st.sel=Math.min(st.sel,st.strokes.length-1);bump();syncBrush();selUI();draw();later();}
 function pushUndo(j){st.undo.push(j||snap());if(st.undo.length>60)st.undo.shift();st.redo=[];hud();}
 $('#undo').onclick=()=>{if(!st.undo.length)return;st.redo.push(snap());restore(st.undo.pop());hud();};
 $('#redo').onclick=()=>{if(!st.redo.length)return;st.undo.push(snap());restore(st.redo.pop());hud();};
@@ -655,6 +723,9 @@ cv.addEventListener('pointermove',e=>{if(penPts){const p=toImg(e),l=penPts[penPt
   if(!drag)return;const p=toImg(e),s=st.strokes[st.sel],P=s.pts,dx=p[0]-drag.last[0],dy=p[1]-drag.last[1];drag.last=p;
   if(!drag.moved){pushUndo(drag.j);drag.moved=true;}
   const mv=k=>{if(k>=0&&k<P.length){P[k]=[P[k][0]+dx,P[k][1]+dy];}};mv(drag.k);if(drag.k%3===0){mv(drag.k-1);mv(drag.k+1);}
+  else{const k=drag.k,a=k%3===1?k-1:k+1,o=k%3===1?k-2:k+2,ax=(s.ax||[])[a/3];
+    if(ax==='h')P[k][1]=P[a][1];else if(ax==='v')P[k][0]=P[a][0];
+    if(o>=0&&o<P.length){const L=V.len(V.sub(P[o],P[a])),d=V.nrm(V.sub(P[a],P[k]));P[o]=[P[a][0]+d[0]*L,P[a][1]+d[1]*L];}}
   s.v++;st.diffC=null;draw();});
 const up=()=>{if(penPts){const P=penPts;penPts=null;if(P.length>3){let L=0;for(let i=1;i<P.length;i++)L+=V.len(V.sub(P[i],P[i-1]));
     if(L>6){pushUndo();const pts=fitCurve(resample(smooth(P,2),2),2);const pp=Array.from({length:NP},(_,i)=>{const u=i/(NP-1);return+Math.min(1,.45+u*4,.45+(1-u)*4).toFixed(3);});
@@ -666,7 +737,11 @@ $('#mEdit').onclick=()=>setMode('edit');$('#mPen').onclick=()=>setMode('pen');
 
 /* ---------- selected stroke panel ---------- */
 const ppS=$('#pp');
-function selUI(){const s=st.strokes[st.sel];$('#seltools').hidden=!s;$('#selhint').hidden=!!s;$('#selh').textContent=s?`الضربة ${st.sel+1} من ${st.strokes.length}`:'الضربة المحددة';if(s)drawPP();}
+function selUI(){const s=st.strokes[st.sel];$('#seltools').hidden=!s;$('#selhint').hidden=!!s;$('#selh').textContent=s?`الضربة ${st.sel+1} من ${st.strokes.length}`:'الضربة المحددة';
+  if(s){drawPP();const a=s.ang??st.brush.ang;$('#sAng').value=a;$('#sAngN').value=+a.toFixed(1);$('#sAngT').textContent=s.ang==null?'تتبع زاوية الفرشاة':'زاوية خاصة بهذه الضربة';}}
+let aPend=null;for(const id of['sAng','sAngN']){$('#'+id).addEventListener('input',e=>{const s=st.strokes[st.sel],v=+e.target.value;if(!s||isNaN(v))return;if(!aPend)aPend=snap();s.ang=v;s.v++;st.diffC=null;stopAnim();selUI();draw();ill();});
+  $('#'+id).addEventListener('change',()=>{if(aPend){pushUndo(aPend);aPend=null;}later();});}
+$('#sAngR').onclick=()=>{const s=st.strokes[st.sel];if(!s)return;pushUndo();s.ang=null;s.v++;selUI();draw();ill();later();};
 function drawPP(){const s=st.strokes[st.sel];if(!s)return;const w=200/NP,y1=64-64/1.6;
   ppS.innerHTML=s.pp.map((v,i)=>{const h=Math.max(1,v/1.6*64);return`<rect x="${(200-(i+1)*w+1).toFixed(1)}" y="${(64-h).toFixed(1)}" width="${(w-2).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="currentColor"/>`;}).join('')+`<line x1="0" x2="200" y1="${y1}" y2="${y1}" stroke="#9a6326" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>`;
   ppS.style.color='var(--plum)';}
@@ -678,7 +753,7 @@ ppS.addEventListener('pointermove',e=>{if(ppDrag)ppSet(e);});
 ppS.addEventListener('pointerup',()=>{if(ppDrag){ppDrag=null;later();}});
 const selAct=f=>()=>{if(st.sel<0)return;pushUndo();f(st.strokes[st.sel]);selUI();draw();later();};
 $('#sDel').onclick=selAct(()=>{st.strokes.splice(st.sel,1);st.sel=-1;});
-$('#sRev').onclick=selAct(s=>{s.pts.reverse();s.pp.reverse();s.v++;});
+$('#sRev').onclick=selAct(s=>{s.pts.reverse();s.pp.reverse();if(s.ax)s.ax.reverse();s.v++;});
 $('#sUp').onclick=selAct(()=>{const i=st.sel;if(i>0){[st.strokes[i-1],st.strokes[i]]=[st.strokes[i],st.strokes[i-1]];st.sel--;}});
 $('#sDown').onclick=selAct(()=>{const i=st.sel;if(i<st.strokes.length-1){[st.strokes[i+1],st.strokes[i]]=[st.strokes[i],st.strokes[i+1]];st.sel++;}});
 
@@ -687,6 +762,7 @@ const ctl=[['ang','angN',v=>v,v=>v],['rnd','rndN',v=>v/100,v=>Math.round(v*100)]
 let pend=null;
 for(const[r,n,to]of ctl){const on=e=>{if(!pend)pend=snap();const v=+e.target.value;if(isNaN(v))return;st.brush[key[r]]=to(v);bump();stopAnim();syncBrush(e.target);draw();};
   for(const id of[r,n]){$('#'+id).addEventListener('input',on);$('#'+id).addEventListener('change',()=>{if(pend){pushUndo(pend);pend=null;}later();});}}
+$('#perAng').onchange=e=>{if(st.busy){e.target.checked=!e.target.checked;return;}pushUndo();if(e.target.checked)refine(1);else{for(const s of st.strokes){s.ang=null;s.v++;}selUI();ill();draw();later();}};
 $('#press').onchange=e=>{pushUndo();st.brush.press=e.target.checked;bump();draw();later();};
 function syncBrush(src){const b=st.brush;for(const[r,n,,from]of ctl){const v=from(b[key[r]]);for(const id of[r,n]){const el=$('#'+id);if(el!==src)el.value=v;}}$('#press').checked=b.press!==false;drawNib();ill();
   const f=st.fit;$('#fitv').textContent=f?`${f.ang}° · ${Math.round(f.round*100)}% · ${f.size.toFixed(1)}px`:'—';
@@ -699,23 +775,23 @@ function drawNib(){const nb=nib(st.brush),c=80,R=62,mw=Math.max(2*nb.A,1e-6);let
   <ellipse cx="80" cy="80" rx="${ea}" ry="${eb}" transform="rotate(${-st.brush.ang} 80 80)" fill="var(--brass)"/>
   <text x="80" y="154" text-anchor="middle" font-size="11" fill="var(--mut)">السُّمك حسب اتجاه الحركة</text>`;}
 function ill(){const b=st.brush,mm=+$('#mm').value||100,pt=b.size*(mm*72/25.4)/(st.bw||1);
-  $('#iA').textContent=`${b.ang.toFixed(1)}°`;$('#iR').textContent=`${Math.round(b.round*100)}%`;$('#iS').textContent=`${pt.toFixed(pt<10?2:1)} pt`;}
+  $('#iA').textContent=`${b.ang.toFixed(1)}°`;const own=st.strokes.map((s,i)=>s.ang!=null?`${i+1}: ${s.ang.toFixed(1)}°`:null).filter(Boolean);$('#angs').hidden=!own.length;$('#angs').textContent=own.length?`زوايا خاصة (رقم الضربة: الزاوية) — أنشئ فرشاة لكل زاوية: ${own.join('، ')}`:'';$('#iR').textContent=`${Math.round(b.round*100)}%`;$('#iS').textContent=`${pt.toFixed(pt<10?2:1)} pt`;}
 $('#mm').oninput=ill;
-$('#refine').onclick=()=>{pushUndo();refine(3);};
-$('#reanal').onclick=()=>{if(!st.mask)return;pushUndo();runAnalysis(st.gt);};
+$('#refine').onclick=()=>{if(!st.busy)pushUndo();refine(3);};
+$('#reanal').onclick=()=>{if(!st.mask||st.busy)return;pushUndo();runAnalysis(st.gt);};
 for(const[id,k]of[['vOrig','orig'],['vSpine','spine'],['vInk','ink'],['vDiff','diff']])$('#'+id).onchange=e=>{st.view[k]=e.target.checked;stopAnim();draw();};
 $('#play').onclick=play;$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);$('#speed').onchange=e=>{st.anim.speed=+e.target.value;};
 
 /* ---------- export / import ---------- */
 const svgHead=()=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${st.W} ${st.H}" width="${st.W}" height="${st.H}">`;
 async function copy(t,msg){$('#out').value=t;try{await navigator.clipboard.writeText(t);$('#outmsg').textContent=msg+' نُسخ إلى الحافظة.';}catch(_){$('#out').select();$('#outmsg').textContent=msg+' حدّد النص في المربع وانسخه.';}}
-$('#cOut').onclick=()=>copy(`${svgHead()}<g fill="#000" fill-rule="nonzero">\n${st.strokes.map(s=>`<path d="${strokeD(sampleStroke(s,1.5),st.brush,st.brush.press)}"/>`).join('\n')}\n</g></svg>`,'الشكل المعبأ:');
-$('#cSpn').onclick=()=>{const b=st.brush;copy(`${svgHead()}\n<!-- Calligraphic Brush: Angle ${b.ang.toFixed(1)}deg, Roundness ${Math.round(b.round*100)}%, Size ${b.size.toFixed(1)}px (${$('#iS').textContent} at ${$('#mm').value} mm) -->\n<g fill="none" stroke="#000" stroke-width="1">\n${st.strokes.map(s=>`<path d="${spineD(s)}"/>`).join('\n')}\n</g></svg>`,'المسارات:');};
-const proj=()=>({v:1,W:st.W,H:st.H,bw:st.bw,brush:st.brush,fit:st.fit,strokes:st.strokes.map(s=>({pts:s.pts,pp:s.pp}))});
+$('#cOut').onclick=()=>copy(`${svgHead()}<g fill="#000" fill-rule="nonzero">\n${st.strokes.map(s=>`<path d="${strokePath(s,1.5)}"/>`).join('\n')}\n</g></svg>`,'الشكل المعبأ:');
+$('#cSpn').onclick=()=>{const b=st.brush;copy(`${svgHead()}\n<!-- Calligraphic Brush: Angle ${b.ang.toFixed(1)}deg, Roundness ${Math.round(b.round*100)}%, Size ${b.size.toFixed(1)}px (${$('#iS').textContent} at ${$('#mm').value} mm) -->\n<g fill="none" stroke="#000" stroke-width="1">\n${st.strokes.map((s,i)=>`<path id="stroke-${i+1}"${s.ang!=null?` data-angle="${s.ang.toFixed(1)}"`:''} d="${spineD(s)}"/>`).join('\n')}\n</g></svg>`,'المسارات:');};
+const proj=()=>({v:1,W:st.W,H:st.H,bw:st.bw,brush:st.brush,fit:st.fit,strokes:st.strokes.map(pack)});
 $('#cJson').onclick=()=>copy(JSON.stringify(proj()),'المشروع:');
 $('#lJson').onclick=()=>{try{const o=JSON.parse($('#out').value);if(!o.strokes||!o.brush)throw 0;pushUndo();
     if(o.W!==st.W||o.H!==st.H){st.mask=null;st.origC=null;st.W=o.W;st.H=o.H;st.gt=null;}
-    st.bw=o.bw||st.bw;st.brush=o.brush;st.fit=o.fit||null;st.strokes=o.strokes.map(s=>({pts:s.pts,pp:s.pp,v:0}));st.sel=-1;bump();syncBrush();selUI();draw();later();$('#outmsg').textContent='حُمّل المشروع.';}
+    st.bw=o.bw||st.bw;st.brush=o.brush;st.fit=o.fit||null;st.strokes=o.strokes.map(unpack);st.sel=-1;bump();syncBrush();selUI();draw();later();$('#outmsg').textContent='حُمّل المشروع.';}
   catch(_){$('#outmsg').textContent='النص في المربع ليس مشروعًا صالحًا من هذه الأداة.';}};
 let sT=0;function save(){clearTimeout(sT);sT=setTimeout(()=>{try{localStorage.setItem('fsh-proj',JSON.stringify({p:proj(),gt:st.gt,m:st.origC&&st.mask?st.origC.toDataURL('image/png'):null}));}catch(_){}},600);}
 
@@ -753,7 +829,7 @@ drawNib();hud();
   if(!o||!o.p||!o.p.strokes||!o.m){demo();return;}
   const im=new Image();im.onload=()=>{const c=mk(o.p.W,o.p.H),x=ctx2(c);x.drawImage(im,0,0);const d=x.getImageData(0,0,o.p.W,o.p.H).data,m=new Uint8Array(o.p.W*o.p.H);
     for(let i=0;i<m.length;i++)m[i]=d[i*4+3]>127?1:0;setMask(m,o.p.W,o.p.H);st.bw=o.p.bw||st.bw;st.brush=o.p.brush;st.fit=o.p.fit;st.gt=o.gt;
-    st.strokes=o.p.strokes.map(s=>({pts:s.pts,pp:s.pp,v:0}));bump();syncBrush();selUI();measure();draw();status('استُعيد آخر مشروع عملت عليه.');};
+    st.strokes=o.p.strokes.map(unpack);bump();syncBrush();selUI();measure();draw();status('استُعيد آخر مشروع عملت عليه.');};
   im.onerror=demo;im.src=o.m;})();
 }
 </script>
