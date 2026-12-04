@@ -524,9 +524,10 @@ function fitMarks(S,lab,nb){
 }
 function order(S){
   const info=S.map(s=>{const P=s.pts;let mx=-1e9,len=0;for(const q of P)mx=Math.max(mx,q[0]);for(let i=3;i<P.length;i+=3)len+=V.len(V.sub(P[i],P[i-3]));return{s,mx,len};});
-  const big=Math.max(1,...info.map(o=>o.len));
+  const mk=1.6*(st.brush.size||1);
   for(const o of info){const P=o.s.pts,a=P[0],b=P[P.length-1];if(b[0]-1.2*b[1]>a[0]-1.2*a[1]+.5){P.reverse();o.s.pp.reverse();}}
-  info.sort((u,v)=>((u.len<.3*big)-(v.len<.3*big))||v.mx-u.mx);
+  /* as the calligrapher writes: main strokes from right to left, then the dots and the hamza */
+  info.sort((u,v)=>((u.len<=mk)-(v.len<=mk))||v.mx-u.mx);
   return info.map(o=>o.s);
 }
 function analyze(){
@@ -535,7 +536,15 @@ function analyze(){
   for(const L of lines){L.smp=widthSamples(L,dt,J);for(const o of L.smp)if(o.ok)all.push(o);}
   const fit=fitNib(all);st.brush={ang:fit.ang,round:+fit.round.toFixed(3),size:+fit.size.toFixed(2),press:true};st.fit={...st.brush};
   const nb=nib(st.brush),lab=comps(mask,W,H,1);
-  st.strokes=order(fitMarks(lines.map(L=>makeStroke(L,nb,lab)).filter(Boolean),lab,nb));
+  let S=lines.map(L=>makeStroke(L,nb,lab)).filter(Boolean);
+  /* round dots thin down to almost nothing and get no line: give every ink blob its own pen mark; specks far smaller than the pen (a cursor, dust) are not ink */
+  const e=Math.PI*nb.A*nb.B,midId=t=>{const g=sampleStroke(t,2),o=g[g.length>>1];return lab.lab[Math.round(o.y-.5)*W+Math.round(o.x-.5)];};
+  S=S.filter(t=>sampleStroke(t,2).some(o=>{const id=lab.lab[Math.round(o.y-.5)*W+Math.round(o.x-.5)];return id>=0&&lab.size[id]>=.2*e;}));
+  const has=new Set(S.map(midId)),acc=new Map();
+  for(let i=0;i<W*H;i++){const l=lab.lab[i];if(l<0||has.has(l)||lab.size[l]<.2*e)continue;const a=acc.get(l)||[0,0,0];a[0]+=i%W+.5;a[1]+=(i/W|0)+.5;a[2]++;acc.set(l,a);}
+  for(const[l,a]of acc){const cx=a[0]/a[2],cy=a[1]/a[2];if(lab.lab[Math.floor(cy)*W+Math.floor(cx)]!==l)continue;
+    S.push({pts:[[cx-.5,cy],[cx-.2,cy],[cx+.2,cy],[cx+.5,cy]],pp:Array(NP).fill(1),ax:[],v:0});}
+  st.strokes=order(fitMarks(S,lab,nb));
 }
 
 /* ---------- scoring & auto refinement ---------- */
@@ -591,6 +600,23 @@ function renode(s){
   ax[0]='';ax[ax.length-1]='';
   return{pts:pts.map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]),pp:s.pp.slice(),ang:s.ang,ax,v:0};
 }
+/* the designer's paths have few anchors (3–5 per stroke): merge two segments into one wherever the drawing stays the same */
+function mergeAt(s,a){
+  const P=s.pts,sm=[];for(const b of[[P[a-3],P[a-2],P[a-1],P[a]],[P[a],P[a+1],P[a+2],P[a+3]]]){const n=24;for(let j=sm.length?1:0;j<=n;j++)sm.push(bq(b,j/n));}
+  const l=sm.length-1,dir=(h,o,f)=>{const v=V.sub(h,o);return V.len(v)>.5?V.nrm(v):f;};
+  const t1=dir(P[a-2],P[a-3],V.nrm(V.sub(sm[2],sm[0]))),t2=dir(P[a+2],P[a+3],V.nrm(V.sub(sm[l-2],sm[l])));
+  let u=chord(sm,0,l),b=genBez(sm,0,l,u,t1,t2);for(let k=0;k<6;k++){u=reparam(b,sm,0,u);b=genBez(sm,0,l,u,t1,t2);}
+  const t=cl(s);t.pts=[...P.slice(0,a-2),b[1].slice(),b[2].slice(),...P.slice(a+3).map(p=>p.slice())];const ax=(s.ax||[]).slice();if(ax.length)ax.splice(a/3,1);t.ax=ax;return t;}
+async function simplify(k,tick){
+  if(st.strokes[k].pts.length<=7||strokeLen(st.strokes[k])<=1.6*st.brush.size)return 0;
+  const sc=scorer(k),J=t=>{const v=sc(t);return v<0?-1:v-LAM*bend(t)-MU*ripple(t.pp);};let n=0;
+  for(;;){const s=st.strokes[k];if(s.pts.length<=7)break;const cur=J(s),c=[];
+    for(let a=3;a<s.pts.length-1;a+=3){const t=mergeAt(s,a);c.push([J(t),t]);}
+    c.sort((u,v)=>v[0]-u[0]);let ok=false;
+    for(const[,t]of c.slice(0,2)){/* let the merged path settle (one pass of node moves) before judging it */
+      st.strokes[k]=t;t.v=s.v+1;await optStroke(k,1,false,tick);if(J(st.strokes[k])>=cur-1e-3){ok=true;break;}st.strokes[k]=s;}
+    if(!ok){st.strokes[k]=s;break;}n++;}
+  return n;}
 /* a calligraphic line must stay smooth: bending energy of the spine (≈1 for a full circle, 0 for a straight line) and ripples in the pressure */
 function bend(t){const g=sampleStroke(t,2);if(g.length<3)return 0;let E=0;
   for(let i=1;i<g.length-1;i++){const a=Math.atan2(g[i].y-g[i-1].y,g[i].x-g[i-1].x),b=Math.atan2(g[i+1].y-g[i].y,g[i+1].x-g[i].x);let d=b-a;d=(d+3*Math.PI)%(2*Math.PI)-Math.PI;const ds=Math.max(.5,(Math.hypot(g[i].x-g[i-1].x,g[i].y-g[i-1].y)+Math.hypot(g[i+1].x-g[i].x,g[i+1].y-g[i].y))/2);E+=d*d/ds;}
@@ -639,9 +665,12 @@ async function refine(rounds){
   for(const s of st.strokes)s.v++;bump();
   if(!st.cancel){status('وضع النقاط عند أطراف المنحنيات كما يفعل المصمم…');await tick();
     st.strokes.forEach((s,k)=>{if(s.ax&&s.ax.length||strokeLen(s)<=1.6*st.brush.size)return;const t=renode(s);if(!t)return;const sc=scorer(k),v0=sc(s),v1=sc(t);if(v1>=v0-.004){s.pts=t.pts;s.ax=t.ax;s.v++;}});}
+  if(!st.cancel){status('تقليل النقاط: أقل عدد ممكن من النقاط مثل مسارات المصمم…');await tick();for(let k=0;k<st.strokes.length&&!st.cancel;k++){try{await simplify(k,tick);}catch(e){console.error(e);}await tick();}}
   const n=st.strokes.length,perAng=$('#perAng').checked;
   for(let pass=0;pass<3&&!st.cancel;pass++)for(let k=0;k<n&&!st.cancel;k++){
     status(`ضبط نقاط المسارات والضغط${perAng?' والزاوية':''}… الجولة ${pass+1} من 3 · الضربة ${k+1} من ${n}`);await tick();await optStroke(k,pass,perAng,tick);if(k===st.sel)selUI();}
+  /* a stroke that adds almost nothing (a stray loop around a cursor or a speck) is not part of the writing */
+  if(!st.cancel){let base=iouHalf();for(let k=st.strokes.length-1;k>=0;k--){const s=st.strokes.splice(k,1)[0];const v=iouHalf();if(v>=base-.002){base=v;if(st.sel>=k)st.sel=-1;}else st.strokes.splice(k,0,s);}}
   b.ang=+b.ang.toFixed(2);b.size=+b.size.toFixed(2);b.round=+b.round.toFixed(3);
   for(const s of st.strokes)s.v++;bump();st.busy=false;const cx=st.cancel;st.cancel=false;$('#refine').textContent='تحسين الدقة';syncBrush();selUI();measure();draw();save();
   status(`${cx?'أُوقف التحسين':'جاهز'}: ${st.strokes.length} ضربة (${((performance.now()-t0)/1000).toFixed(1)} ث). اضغط «ارسم» لمشاهدة الرسم، أو اضغط على ضربة لتعديلها.`);
@@ -818,7 +847,7 @@ const taper=([a,m,b])=>Array.from({length:NP},(_,i)=>{const u=i/(NP-1);return u<
 function demo(){const c=mk(DEMO.W,DEMO.H),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#111';
   for(const[p,t]of DEMO.s)x.fill(new Path2D(strokeD(sampleStroke({pts:crPts(p),pp:taper(t)},1),DEMO.brush,true)));loadImage(c,DEMO.brush);}
 $('#demo').onclick=demo;
-window.__fsh=st;window.__fshF={renderMask,measure,analyze,sampleStroke,strokeD,nib,iouHalf};
+window.__fsh=st;window.__fshF={renderMask,measure,analyze,sampleStroke,strokeD,nib,iouHalf,simplify,mergeAt,scorer,bend};
 new ResizeObserver(()=>draw()).observe(box);
 drawNib();hud();
 (()=>{let o=null;try{o=JSON.parse(localStorage.getItem('fsh-proj')||'null');}catch(_){}
