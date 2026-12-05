@@ -22,7 +22,13 @@ Single-file tool (`index.html`, no build, runs in the browser).
    - node merges are accepted only while the stroke's ink changes by less than 2%;
    - steady hand: near-straight segments become exactly straight, handles at each node are made collinear,
      straight runs snap to level/plumb or to a shared slant.
+   - per-band brushes: the logo is split into bands of writing separated by clear space (a word and a tagline); each band's nib is
+     read on its own, including its size, the main brush comes from the band with the most ink, and a band keeps its own brush
+     if its strokes are drawn better with it on the whole.
    Saved projects from an older engine are re-analysed on open.
+
+Screenshots: app bars (solid blocks touching the edge across the picture), frame and ruler lines are dropped, and only the biggest
+shape and the shapes near it are kept, so a screenshot of Illustrator or a phone can be uploaded as it is.
 5. Export: filled SVG outline, spine paths only grouped per brush (paste into Illustrator and apply each brush), or JSON project.
 
 View: guides (baseline and top line when the logo has them, slant lines at the logo's slant), strokes outlined in their brush colour, node count in the header.
