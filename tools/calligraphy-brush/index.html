@@ -652,15 +652,58 @@ function mergeAt(s,a){
   const t1=dir(P[a-2],P[a-3],V.nrm(V.sub(sm[2],sm[0]))),t2=dir(P[a+2],P[a+3],V.nrm(V.sub(sm[l-2],sm[l])));
   let u=chord(sm,0,l),b=genBez(sm,0,l,u,t1,t2);for(let k=0;k<6;k++){u=reparam(b,sm,0,u);b=genBez(sm,0,l,u,t1,t2);}
   const t=cl(s);t.pts=[...P.slice(0,a-2),b[1].slice(),b[2].slice(),...P.slice(a+3).map(p=>p.slice())];const ax=(s.ax||[]).slice();if(ax.length)ax.splice(a/3,1);t.ax=ax;return t;}
+/* how much ink two versions of one stroke disagree on, as a share of the stroke's ink: catches a lost bump or a flattened curl that the whole-logo match hardly notices */
+let dfC=null;
+function strokeDiff(a,b){const ga=sampleStroke(a,1.5),gb=sampleStroke(b,1.5),m=st.brush.size*1.2+4;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const o of ga.concat(gb)){x0=Math.min(x0,o.x);x1=Math.max(x1,o.x);y0=Math.min(y0,o.y);y1=Math.max(y1,o.y);}
+  const X=Math.floor(x0-m),Y=Math.floor(y0-m),w=Math.ceil(x1-x0+2*m),h=Math.ceil(y1-y0+2*m);if(!dfC||dfC.width<w||dfC.height<h)dfC=mk(Math.max(w,dfC?dfC.width:0),Math.max(h,dfC?dfC.height:0));
+  const x=ctx2(dfC),r=(t,g)=>{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);x.setTransform(1,0,0,1,-X,-Y);x.fill(new Path2D(strokeD(g,BR(t),st.brush.press)));return x.getImageData(0,0,w,h).data;};
+  const da=r(a,ga),db=r(b,gb);let A=0,D=0;for(let i=3;i<da.length;i+=4){const p=da[i]>127,q=db[i]>127;if(p)A++;if(p!==q)D++;}return A?D/A:1;}
 async function simplify(k,tick){
   if(st.strokes[k].pts.length<=7||strokeLen(st.strokes[k])<=1.6*st.brush.size)return 0;
-  const sc=scorer(k),J=t=>{const v=sc(t);return v<0?-1:v-LAM*bend(t)-MU*ripple(t.pp);};let n=0;
+  const sc=scorer(k),J=t=>{const v=sc(t);return v<0?-1:v-LAM*bend(t)-MU*ripple(t.pp);};let n=0;const orig=cl(st.strokes[k]);
   for(;;){const s=st.strokes[k];if(s.pts.length<=7)break;const cur=J(s),c=[];
     for(let a=3;a<s.pts.length-1;a+=3){const t=mergeAt(s,a);c.push([J(t),t]);}
     c.sort((u,v)=>v[0]-u[0]);let ok=false;
-    for(const[,t]of c.slice(0,2)){/* let the merged path settle (one pass of node moves) before judging it */
-      st.strokes[k]=t;t.v=s.v+1;await optStroke(k,1,false,tick);if(J(st.strokes[k])>=cur-1e-3){ok=true;break;}st.strokes[k]=s;}
+    /* fewer nodes only where the drawing stays the same: the stroke may not move by more than 2% of its ink from how it was read, and the logo match may not drop */
+    for(const[v,t]of c.slice(0,3)){t.v=s.v+1;
+      if(v>=cur-6e-4&&strokeDiff(orig,t)<.02){st.strokes[k]=t;ok=true;break;}
+      st.strokes[k]=t;await optStroke(k,1,false,tick);/* or once the merged path has settled */
+      if(J(st.strokes[k])>=cur-3e-4&&strokeDiff(orig,st.strokes[k])<.02){ok=true;break;}st.strokes[k]=s;}
     if(!ok){st.strokes[k]=s;break;}n++;}
+  return n;}
+/* a steady hand: straight runs exactly straight, smooth joints exactly smooth (handles on one line), and straight runs that are nearly level, plumb
+   or parallel to each other made exactly so, like lines drawn against the designer's guides */
+function straighten(t){const P=t.pts,str=[];
+  for(let i=0;i+3<P.length;i+=3){const A=P[i],B=P[i+3],L=V.len(V.sub(B,A));if(L<4){str.push(false);continue;}const u=V.nrm(V.sub(B,A)),tol=Math.max(.8,.012*L);
+    const off=q=>{const d=V.sub(q,A),pr=V.dot(d,u);return{n:Math.abs(d[0]*u[1]-d[1]*u[0]),pr};},a=off(P[i+1]),b=off(P[i+2]);
+    if(a.n<tol&&b.n<tol&&a.pr>-tol&&b.pr<L+tol){P[i+1]=V.add(A,V.mul(V.sub(B,A),1/3));P[i+2]=V.add(A,V.mul(V.sub(B,A),2/3));str.push(true);}else str.push(false);}
+  return str;}
+function smoothJoints(t,str){const P=t.pts;
+  for(let a=3;a<P.length-1;a+=3){const h1=V.sub(P[a-1],P[a]),h2=V.sub(P[a+1],P[a]),l1=V.len(h1),l2=V.len(h2);if(l1<.5||l2<.5)continue;
+    const d1=V.mul(h1,-1/l1),d2=V.mul(h2,1/l2);if(V.dot(d1,d2)<Math.cos(14*D2R))continue;/* a real corner stays a corner */
+    const sL=str[a/3-1],sR=str[a/3];if(sL&&sR)continue;const dir=sL?d1:sR?d2:V.nrm(V.add(d1,d2));
+    if(!sL)P[a-1]=V.sub(P[a],V.mul(dir,l1));if(!sR)P[a+1]=V.add(P[a],V.mul(dir,l2));}}
+function steadyStroke(k){
+  const s0=st.strokes[k];if(strokeLen(s0)<=1.6*st.brush.size)return false;const sc=scorer(k),J=t=>{const v=sc(t);return v<0?-1:v-LAM*bend(t);},j0=J(s0);
+  for(const mode of[3,1,2]){const t=cl(s0);let str=t.pts.length>3?Array((t.pts.length-1)/3).fill(false):[];if(mode&1)str=straighten(t);if(mode&2)smoothJoints(t,str);
+    if(J(t)>=j0-3e-4&&strokeDiff(s0,t)<.015){const o=st.strokes[k];o.pts=t.pts.map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]);o.v++;return true;}}
+  return false;}
+/* straight runs across the whole logo: snap to level, plumb, or the shared slant of the other straight runs (the parallel guides in the Makkah video) */
+function snapAngles(){const segs=[];st.strokes.forEach((s,k)=>{if(strokeLen(s)<=1.6*st.brush.size)return;const P=s.pts;
+    for(let i=0;i+3<P.length;i+=3){const A=P[i],B=P[i+3],L=V.len(V.sub(B,A));if(L<st.brush.size*.8)continue;const u=V.nrm(V.sub(B,A));
+      const n1=Math.abs((P[i+1][0]-A[0])*u[1]-(P[i+1][1]-A[1])*u[0]),n2=Math.abs((P[i+2][0]-A[0])*u[1]-(P[i+2][1]-A[1])*u[0]);if(n1>.05||n2>.05)continue;
+      segs.push({k,i,L,a:((Math.atan2(-(B[1]-A[1]),B[0]-A[0])/D2R)%180+180)%180});}});
+  const tg=[0,90,180];for(const g of segs){const near=segs.filter(h=>h!==g&&Math.abs(((h.a-g.a+90)%180+180)%180-90)<3);if(near.length){let m=g.a,c=1;for(const h of near){m+=g.a+(((h.a-g.a+90)%180+180)%180-90);c++;}tg.push(m/c);}}
+  let n=0;const byK=new Map();for(const g of segs){let best=null;
+    for(const a of[0,90,180]){const d=a-g.a;if(Math.abs(d)<2.5){best=d;break;}}/* level and plumb come first, then the shared slant */
+    if(best==null)for(const a of tg.slice(3)){const d=((a-g.a+90)%180+180)%180-90;if(Math.abs(d)<3&&(best==null||Math.abs(d)<Math.abs(best)))best=d;}
+    if(best==null||Math.abs(best)<.05)continue;(byK.get(g.k)||byK.set(g.k,[]).get(g.k)).push([g,best]);}
+  for(const[k,L]of byK){const s0=st.strokes[k],t=cl(s0),P=t.pts;
+    for(const[g,d]of L){const i=g.i,c=V.mul(V.add(P[i],P[i+3]),.5),r=-d*D2R;/* rotate the straight run about its middle; its neighbours' handles travel with its ends */
+      for(const j of[i,i+3]){const q=rotAbout(P[j],c,r),dv=V.sub(q,P[j]);P[j]=q;for(const h of[j-1,j+1])if(h>i&&h<i+3)continue;else if(P[h])P[h]=V.add(P[h],dv);}
+      P[i+1]=V.add(P[i],V.mul(V.sub(P[i+3],P[i]),1/3));P[i+2]=V.add(P[i],V.mul(V.sub(P[i+3],P[i]),2/3));}
+    const sc=scorer(k);if(sc(t)>=sc(s0)-4e-4&&strokeDiff(s0,t)<.015){s0.pts=t.pts.map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]);s0.v++;n++;}}
   return n;}
 /* a calligraphic line must stay smooth: bending energy of the spine (≈1 for a full circle, 0 for a straight line) and ripples in the pressure */
 function bend(t){const g=sampleStroke(t,2);if(g.length<3)return 0;let E=0;
@@ -716,6 +759,8 @@ async function refine(rounds){
   const n=st.strokes.length,perAng=$('#perAng').checked;
   for(let pass=0;pass<3&&!st.cancel;pass++)for(let k=0;k<n&&!st.cancel;k++){
     status(`ضبط نقاط المسارات والضغط${perAng?' والزاوية':''}… الجولة ${pass+1} من 3 · الضربة ${k+1} من ${n}`);await tick();await optStroke(k,pass,perAng,tick);if(k===st.sel)selUI();}
+  if(!st.cancel){status('اليد الثابتة: خطوط مستقيمة تمامًا، ووصلات ناعمة، وخطوط موازية للإرشاد…');await tick();
+    for(let k=0;k<st.strokes.length;k++)steadyStroke(k);for(let r=0;r<4&&snapAngles();r++);for(let k=0;k<st.strokes.length;k++)steadyStroke(k);}
   /* a stroke that adds almost nothing (a stray loop around a cursor or a speck) is not part of the writing */
   if(!st.cancel){let base=iouHalf();for(let k=st.strokes.length-1;k>=0;k--){const s=st.strokes.splice(k,1)[0];const v=iouHalf();if(v>=base-.002){base=v;if(st.sel>=k)st.sel=-1;}else st.strokes.splice(k,0,s);}}
   b.ang=+b.ang.toFixed(2);b.size=+b.size.toFixed(2);b.round=+b.round.toFixed(3);unifyBrushes();
@@ -916,7 +961,7 @@ const taper=([a,m,b])=>Array.from({length:NP},(_,i)=>{const u=i/(NP-1);return u<
 function demo(){const c=mk(DEMO.W,DEMO.H),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#111';
   for(const[p,t]of DEMO.s)x.fill(new Path2D(strokeD(sampleStroke({pts:crPts(p),pp:taper(t)},1),DEMO.brush,true)));loadImage(c,DEMO.brush);}
 $('#demo').onclick=demo;
-window.__fsh=st;window.__fshF={renderMask,measure,analyze,sampleStroke,strokeD,nib,iouHalf,simplify,mergeAt,scorer,bend,edt,thin,buildGraph,chainUp,toPoly,widthSamples,fitNib,wModel};
+window.__fsh=st;window.__fshF={strokeDiff,optStroke,cl,renderMask,measure,analyze,sampleStroke,strokeD,nib,iouHalf,simplify,mergeAt,scorer,bend,edt,thin,buildGraph,chainUp,toPoly,widthSamples,fitNib,wModel};
 new ResizeObserver(()=>draw()).observe(box);
 drawNib();hud();
 (()=>{let o=null;try{o=JSON.parse(localStorage.getItem('fsh-proj')||'null');}catch(_){}
