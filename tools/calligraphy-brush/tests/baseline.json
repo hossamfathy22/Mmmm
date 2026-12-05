@@ -1,0 +1,68 @@
+{
+ "demo": {
+  "brush": 95.4,
+  "illustrator": 87,
+  "corrected": 98.8,
+  "strokes": 7
+ },
+ "bakeel.png": {
+  "brush": 94.9,
+  "illustrator": 64.4,
+  "corrected": 99.2,
+  "strokes": 11
+ },
+ "calla.png": {
+  "brush": 95.3,
+  "illustrator": 70.3,
+  "corrected": 99.6,
+  "strokes": 4
+ },
+ "calla_ai.png": {
+  "brush": 94.5,
+  "illustrator": 57.7,
+  "corrected": 99.3,
+  "strokes": 22
+ },
+ "khubza.jpg": {
+  "brush": 88.3,
+  "illustrator": 75.7,
+  "corrected": 98.3,
+  "strokes": 52
+ },
+ "maghzal.png": {
+  "brush": 96.7,
+  "illustrator": 78.9,
+  "corrected": 99.3,
+  "strokes": 10
+ },
+ "makkah.png": {
+  "brush": 96.2,
+  "illustrator": 92.9,
+  "corrected": 99.5,
+  "strokes": 4
+ },
+ "owsan_clean.png": {
+  "brush": 92.8,
+  "illustrator": 75.1,
+  "corrected": 99.4,
+  "strokes": 9
+ },
+ "thamania.jpg": {
+  "brush": 90.4,
+  "illustrator": 74.8,
+  "corrected": 99.2,
+  "strokes": 14
+ },
+ "turkiana.jpg": {
+  "brush": 93,
+  "illustrator": 77.3,
+  "corrected": 98.9,
+  "strokes": 52
+ },
+ "two.png": {
+  "brush": 95.7,
+  "illustrator": 94.6,
+  "corrected": 98.7,
+  "strokes": 7
+ }
+}
