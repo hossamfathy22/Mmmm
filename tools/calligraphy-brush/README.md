@@ -30,6 +30,15 @@ Single-file tool (`index.html`, no build, runs in the browser).
    - pruning scales with the stroke, so the small letters of a tagline are kept.
    Saved projects from an older engine are re-analysed on open.
 
+Reading the pen: auto tries both the strict flat-pen reading (one median width per direction, as in the videos) and the first
+engine's reading (every sample weighted, robust; a rounder nib with more pressure, better for designed lettering) and keeps the one
+whose drawing matches the logo better; it can also be chosen by hand.
+
+Final correction (as the designer does in FontLab after Expand Appearance): within a chosen reach of the drawing's edge the original
+edge decides, further away the brush drawing stays. The result is traced into closed outlines with sharp corners at the pen's cut ends,
+nodes at horizontal/vertical extremes with level/plumb handles, and curves fitted to a chosen tolerance; optional: fill the parts the
+brush never reached. Typical match 98–99%. Exported as one SVG path (even-odd).
+
 Screenshots: app bars (solid blocks touching the edge across the picture), frame and ruler lines are dropped, and only the biggest
 shape and the shapes near it are kept, so a screenshot of Illustrator or a phone can be uploaded as it is.
 5. Export: filled SVG outline, spine paths only grouped per brush (paste into Illustrator and apply each brush), or JSON project.

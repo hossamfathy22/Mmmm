@@ -124,6 +124,8 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
       <div class="row"><label for="ang">الزاوية</label><input type="range" id="ang" min="-90" max="90" step=".5"><input type="number" id="angN" min="-90" max="90" step=".5" aria-label="الزاوية بالدرجات"></div>
       <div class="row"><label for="rnd">الاستدارة %</label><input type="range" id="rnd" min="2" max="100" step="1"><input type="number" id="rndN" min="2" max="100" step="1" aria-label="الاستدارة بالمئة"></div>
       <div class="row"><label for="siz">الحجم px</label><input type="range" id="siz" min="2" max="160" step=".5"><input type="number" id="sizN" min="1" max="400" step=".5" aria-label="الحجم بالبكسل"></div>
+      <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="method">قراءة القلم</label><select id="method"><option value="auto" selected>تلقائي: الأقرب للشعار</option><option value="pen">قلم مسطح كما في الفيديوهات</option><option value="press">قلم أكثر استدارة بالضغط (المحرك الأول)</option></select></div>
+      <p class="small" id="methodv"></p>
       <label class="chk"><input type="checkbox" id="press" checked> الضغط: ترقيق الأطراف لكل ضربة</label>
       <label class="chk"><input type="checkbox" id="perAng"> زاوية سنّ خاصة لكل ضربة (عند تحسين الدقة)</label>
       <div class="bar"><button id="refine" type="button">تحسين الدقة</button><button id="reanal" type="button">إعادة التحليل</button></div>
@@ -138,6 +140,17 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
         <label class="chk"><input type="checkbox" id="vDiff"> مقارنة بالأصل</label>
         <label class="chk"><input type="checkbox" id="vGuide" checked> خطوط الإرشاد</label>
       </div>
+    </section>
+
+    <section class="card">
+      <h2>التصحيح النهائي (كما في FontLab)</h2>
+      <p class="small">بعد الرسم بالفرشاة يحوّل المصمم الضربات إلى أشكال (Expand Appearance) ثم يصحّح النقاط على حواف الأصل واحدة واحدة. هنا يحدث ذلك آليًا: تُضبط حافة الرسم على حافة الأصل في حدود المدى الذي تختاره، وتبقى الزوايا المقصوصة حادة.</p>
+      <div class="row"><label for="fxR">مدى التصحيح %</label><input type="range" id="fxR" min="0" max="100" step="1" value="60"><input type="number" id="fxRN" min="0" max="100" step="1" value="60" aria-label="أقصى مسافة يتحرك إليها الحد، بالمئة من حجم الفرشاة"></div>
+      <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="fxQ">المنحنيات</label><select id="fxQ"><option value=".5" selected>أعلى تطابق</option><option value=".75">متوازن</option><option value="1.3">أقل عدد من النقاط</option></select></div>
+      <label class="chk"><input type="checkbox" id="fxGap"> إكمال الأجزاء التي لم تصلها الفرشاة (مثل المصمم حين يضيف قطعة)</label>
+      <label class="chk"><input type="checkbox" id="vFix"> عرض الشكل المصحّح ونقاطه</label>
+      <p class="fitline">تطابق الشكل المصحّح: <b id="fxIou" class="num">—</b> <span id="fxN" class="small"></span></p>
+      <div class="bar"><button id="cFix" type="button">نسخ SVG المصحّح</button></div>
     </section>
 
     <section class="card" id="selcard">
@@ -226,10 +239,16 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
         <p>كلا الأسلوبين خارج نموذج القلم المائل، والأداة تقرّبهما بالضغط على طول الضربة.</p>
       </article>
       <article>
+        <h3>الخطوة الأخيرة في الفيديوهات: التصحيح بعد الفرشاة</h3>
+        <p>في «مكة» يحدّد المصمم الضربة بعد تحويلها إلى شكل ويسحب نقاطها بالفأرة ليطابق الحافة. وفي «فيلاريه» يفتح الشكل في FontLab: النقاط عند أطراف المنحنيات (أعلى وأسفل ويمين ويسار)، ومقابضها أفقية أو عمودية، والزوايا المقصوصة حادة، والزوائد مستطيلات مسطحة.</p>
+        <p>لذلك يمر الرسم بمرحلتين: الفرشاة تعطي الحركة والسُّمك (تطابق 86–96%)، ثم «التصحيح النهائي» يضبط الحافة على الأصل كما يفعل المصمم بيده (تطابق 98–99%). الفرق الباقي حواف بكسلات الصورة نفسها.</p>
+      </article>
+      <article>
         <h3>ما أضافته الأداة مما تعلّمناه</h3>
         <p><b>فرشاة لكل ضربة عند الحاجة:</b> قد يغيّر المصمم زاوية القلم أو استدارته لضربة واحدة. الأداة تقيس كل ضربة وحدها، ولا تعطيها فرشاة خاصة إلا إذا صار الرسم أقرب للأصل بها. تظهر كل فرشاة بلون في اللوحة وفي قائمة «الفرش المستخدمة»، ويمكنك تعديل زاوية الضربة المحددة واستدارتها وحجمها.</p>
         <p><b>فرشاة لكل جزء من الشعار:</b> كثيراً ما تُكتب الكلمة بقلم عريض والسطر تحتها (مثل «SALON» أو «TURKIANA») بقلم رفيع مستدير. الأداة تقسم الشعار إلى أسطر بينها فراغ، وتقيس فرشاة كل سطر بحجمها، وتأخذ الفرشاة الرئيسية من الجزء الأكبر.</p>
         <p><b>النقاط:</b> النقطة دفعة قصيرة واحدة بالقلم، فتخرج معيّناً أو مربعاً. وإذا كانت مرسومة بزاوية قلم غير زاوية الكلمة أخذت زاويتها الخاصة. والنقطتان المتلاصقتان تُفصلان وتُرسم كل واحدة وحدها.</p>
+        <p><b>طريقتان لقراءة القلم:</b> القلم المسطح كما في الفيديوهات (عرض واحد لكل اتجاه)، وقراءة المحرك الأول (سنّ أكثر استدارة ويتكفّل الضغط بالباقي، وهي أنسب للحروف المصممة ذات الأطراف المقصوصة). في الوضع التلقائي تجرّب الأداة الطريقتين على شعارك وتختار الأقرب.</p>
         <p><b>لقطة شاشة كاملة:</b> يمكنك رفع لقطة من Illustrator أو الهاتف كما هي؛ الأداة تتجاهل أشرطة البرنامج وخطوط الإطار وتأخذ الشعار وحده.</p>
         <p><b>نقاط أقل دون ضياع التفاصيل:</b> لا تُدمج نقطتان إلا إذا لم يتغيّر حبر الضربة أكثر من 2%.</p>
         <p><b>اليد الثابتة:</b> الخط المستقيم يُرسم مستقيماً تماماً بمقبضين على امتداده، والمقبضان عند كل نقطة على استقامة واحدة فلا تنكسر المنحنيات. الخطوط القريبة من الأفقي أو العمودي تُضبط عليه، والخطوط المتقاربة الميل تُجعل متوازية.</p>
@@ -258,7 +277,7 @@ const D2R=Math.PI/180,NP=20;
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
 const ctx2=c=>c.getContext('2d',{willReadFrequently:true});
 const st={W:0,H:0,mask:null,maskH:null,origC:null,diffC:null,bw:1,brush:{ang:35,round:.12,size:40,press:true},fit:null,gt:null,
-  strokes:[],sel:-1,mode:'edit',view:{orig:true,spine:true,ink:false,diff:false,guide:true},anim:{on:false,playing:false,k:0,u:1,last:0,hold:0,speed:1},
+  strokes:[],sel:-1,mode:'edit',view:{orig:true,spine:true,ink:false,diff:false,guide:true,fix:false},anim:{on:false,playing:false,k:0,u:1,last:0,hold:0,speed:1},
   undo:[],redo:[],iou:null,busy:false,vt:{sc:1,ox:0,oy:0}};
 const status=t=>{$('#status').textContent=t;};
 
@@ -547,6 +566,23 @@ function fitNib(S0){
   if(B.length<4){const w=S0.map(s=>s.w).sort((a,b)=>a-b);return{ang:45,round:1,size:Math.max(2,w[w.length>>1])};}
   return fitBins(B);
 }
+/* the first engine's reading: every width sample counts (long strokes weigh more), robust weights shrug off tapers and junctions.
+   It reads a rounder nib and leaves more to pressure, which follows designed lettering (cut ends, swelling strokes) better than a strict flat pen */
+function fitNibW(S0){
+  const stp=Math.max(1,Math.floor(S0.length/3000)),S=S0.filter((_,i)=>i%stp===0),n=S.length;
+  if(n<6){const w=n?S.map(s=>s.w).sort((a,b)=>a-b)[n>>1]:12;return{ang:45,round:1,size:Math.max(2,w)};}
+  const w=S.map(s=>s.w),kk=w.map(v=>Math.max(1.2,.1*v)),s2=new Float64Array(n),c2=new Float64Array(n);
+  const ev=(ph,r,wt)=>{let num=0,den=0;for(let i=0;i<n;i++){const d=S[i].th-ph;s2[i]=Math.sin(d)**2;c2[i]=Math.cos(d)**2;}
+    const g=new Float64Array(n);for(let i=0;i<n;i++){g[i]=2*Math.sqrt(s2[i]+r*r*c2[i]);const o=wt?wt[i]:1;num+=o*w[i]*g[i];den+=o*g[i]*g[i];}
+    const a=num/(den||1e-9);let c=0;for(let i=0;i<n;i++)c+=Math.min(Math.abs(w[i]-a*g[i]),kk[i]);return{ph,r,a,c,g};};
+  const R=[];for(let r=.02;r<1;r*=1.1)R.push(r);R.push(1);
+  let best={c:Infinity};
+  for(let dg=0;dg<180;dg+=2)for(const r of R){const e=ev(dg*D2R,r);if(e.c<best.c)best=e;}
+  for(let it=0;it<3;it++){const wt=w.map((v,i)=>{const q=(v-best.a*best.g[i])/kk[i];return 1/(1+q*q);}),b0=best;
+    for(let dd=-2;dd<=2;dd+=.25)for(let k=-4;k<=4;k++){const r=Math.min(1,Math.max(.015,b0.r*1.035**k)),e=ev(b0.ph+dd*D2R,r,wt);if(e.c<best.c)best=e;}}
+  let ang=best.ph/D2R;ang=((ang+90)%180+180)%180-90;
+  return{ang:+ang.toFixed(1),round:best.r,size:2*best.a};
+}
 function extendEnd(P,p,nb){
   const n=P.length;if(n<3)return;const e=P[n-1],t=V.nrm(V.sub(e,P[Math.max(0,n-4)])),k=p[n-1],h=Math.abs(V.dot(sup(nb,t[0],t[1],k),t));
   let D=0;for(;D<nb.A*2.2;D+=.5){const x=Math.round(e[0]+t[0]*D),y=Math.round(e[1]+t[1]*D);if(x<0||y<0||x>=st.W||y>=st.H||!st.mask[y*st.W+x])break;}
@@ -612,18 +648,19 @@ function order(S){
   info.sort((u,v)=>((u.len<=mk)-(v.len<=mk))||v.mx-u.mx);
   return info.map(o=>o.s);
 }
-function analyze(){
+function analyze(mode){
+  const FIT=mode==='press'?fitNibW:fitNib;
   const{W,H,mask}=st,dt=edt(mask,W,H),G=buildGraph(thin(mask,W,H),dt,W,H),J=G.nodes.filter(n=>n.deg>=3||n.j&&n.deg>=2);
   const lines=chainUp(G).map(c=>toPoly(c,G)).filter(l=>l.pts.length);const all=[];
   for(const L of lines){L.smp=widthSamples(L,dt,J);for(const o of L.smp)if(o.ok)all.push(o);}
-  let fitAll=fitNib(all);const lab=comps(mask,W,H,1);
+  let fitAll=FIT(all);const lab=comps(mask,W,H,1);
   /* a logo is often a word in one pen and a line of text in another (a thin monoline tagline under a broad-pen word): split it into bands of
      writing with clear space between them, read the brush of each band, and take the main brush from the band with the most ink */
   const rows=new Float64Array(H);for(let i=0;i<W*H;i++)if(mask[i])rows[i/W|0]++;
   const gapMin=Math.max(6,.45*fitAll.size),bands=[];for(let y=0,y0=-1,gap=0;y<=H;y++){const on=y<H&&rows[y]>0;
     if(on){if(y0<0)y0=y;gap=0;}else if(y0>=0){gap++;if(gap>=gapMin||y===H){bands.push([y0,y-gap]);y0=-1;gap=0;}}}
   const midY=L=>{const P=L.pts;return P[P.length>>1][1];},bandOf=L=>{const y=midY(L);let b=0;bands.forEach((r,k)=>{if(y>=r[0]-gapMin&&y<=r[1]+gapMin)b=k;});return b;};
-  const lb=lines.map(bandOf),bfit=bands.map((_,k)=>{const S=[];lines.forEach((L,i)=>{if(lb[i]===k)for(const o of L.smp)if(o.ok)S.push(o);});const B=nibBins(S);return B.length>=6&&S.length>=40?{...fitBins(B),B,n:S.length}:null;});
+  const lb=lines.map(bandOf),bfit=bands.map((_,k)=>{const S=[];lines.forEach((L,i)=>{if(lb[i]===k)for(const o of L.smp)if(o.ok)S.push(o);});const B=nibBins(S);if(B.length<6||S.length<40)return null;const f=mode==='press'?fitNibW(S):fitBins(B);return{...f,c:nibEval(B,f.ang*D2R,f.round).c,B,n:S.length};});
   bfit.forEach((f,k)=>{if(f){f.ink=0;for(let y=bands[k][0];y<=bands[k][1];y++)f.ink+=rows[y];}});
   let mb=-1;if(bfit.filter(Boolean).length>=2){const m=bfit.reduce((a,b)=>b&&(!a||b.ink>a.ink)?b:a,null);mb=bfit.indexOf(m);fitAll={ang:m.ang,round:m.round,size:m.size,c:m.c};}
   const bandCand=bfit.map(f=>{if(!f||bfit.filter(Boolean).length<2)return null;const g=nibEval(f.B,fitAll.ang*D2R,fitAll.round);
@@ -652,7 +689,7 @@ function analyze(){
   const keep=new Set(),bg=bands.map(()=>[0,0]);st.strokes.forEach((s,k)=>{if(!s.alt)return;const sc=scorer(k),d=sc(s)-sc(s.alt);
     if(bandCand[lb[s.li]]&&cand[s.li]===bandCand[lb[s.li]]){bg[lb[s.li]][0]+=d;bg[lb[s.li]][1]++;}else if(d>.003)keep.add(s.li);});
   lines.forEach((L,i)=>{const b=bg[lb[i]];if(cand[i]&&cand[i]===bandCand[lb[i]]&&b[1]&&(b[0]/b[1]>.0002||b[0]>0&&cand[i].size<.3*st.brush.size))keep.add(i);});
-  if(keep.size){const rest=[];lines.forEach((L,i)=>{if(!keep.has(i)&&(mb<0||lb[i]===mb))for(const o of L.smp)if(o.ok)rest.push(o);});const own=cand.map((c,i)=>keep.has(i)?c:null);own.band=true;build(rest.length>40?fitNib(rest):fitAll,own);}
+  if(keep.size){const rest=[];lines.forEach((L,i)=>{if(!keep.has(i)&&(mb<0||lb[i]===mb))for(const o of L.smp)if(o.ok)rest.push(o);});const own=cand.map((c,i)=>keep.has(i)?c:null);own.band=true;build(rest.length>40?FIT(rest):fitAll,own);}
   else if(cand.some(Boolean))build(fitAll,cand.map(()=>null));
   for(const t of st.strokes){delete t.alt;delete t.li;}unifyBrushes();
 }
@@ -832,12 +869,12 @@ async function refine(rounds){
   if(!st.cancel){let base=iouHalf();const U=counts(.5)[1]||1;for(let k=st.strokes.length-1;k>=0;k--){const s=st.strokes.splice(k,1)[0],b=BR(s),own=strokeLen(s)*b.size*Math.max(.15,b.round)*(s.pp.reduce((a,v)=>a+v,0)/NP)/4/U;
     const v=iouHalf();if(v>=base-Math.min(.002,.25*own)){base=v;if(st.sel>=k)st.sel=-1;}else st.strokes.splice(k,0,s);}}
   b.ang=+b.ang.toFixed(2);b.size=+b.size.toFixed(2);b.round=+b.round.toFixed(3);unifyBrushes();
-  for(const s of st.strokes)s.v++;bump();st.busy=false;const cx=st.cancel;st.cancel=false;$('#refine').textContent='تحسين الدقة';syncBrush();selUI();measure();draw();save();
+  for(const s of st.strokes)s.v++;bump();st.busy=false;const cx=st.cancel;st.cancel=false;$('#refine').textContent='تحسين الدقة';syncBrush();selUI();measure();try{fixShape();fixHud();}catch(e){console.error(e);}draw();save();
   status(`${cx?'أُوقف التحسين':'جاهز'}: ${st.strokes.length} ضربة (${((performance.now()-t0)/1000).toFixed(1)} ث). اضغط «ارسم» لمشاهدة الرسم، أو اضغط على ضربة لتعديلها.`);
 }
 
 /* ---------- drawing ---------- */
-let BV=0;const bump=()=>{BV++;st.diffC=null;st.guides=null;};const cacheM=new WeakMap();
+let BV=0;const bump=()=>{BV++;st.diffC=null;st.guides=null;st.fix=null;};const cacheM=new WeakMap();
 function geo(s){let c=cacheM.get(s);if(c&&c.v===s.v&&c.bv===BV)return c;const samp=sampleStroke(s,1);
   c={v:s.v,bv:BV,samp,path:new Path2D(strokeD(samp,BR(s),st.brush.press)),sp:new Path2D(spineD(s))};cacheM.set(s,c);return c;}
 const cv=$('#cv'),box=$('#cvbox');let penPts=null,drag=null;
@@ -850,6 +887,7 @@ function draw(){fitBox();
   x.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);const Vw=st.view,A=st.anim,px=1/sc,ink=Vw.ink&&!A.on;
   $('#legend').style.display=Vw.diff&&!A.on?'block':'none';
   if(Vw.diff&&!A.on){if(!st.diffC)measure();if(st.diffC)x.drawImage(st.diffC,0,0);}
+  else if(Vw.fix&&!A.on&&st.strokes.length){if(Vw.orig&&st.origC){x.globalAlpha=.12;x.drawImage(st.origC,0,0);x.globalAlpha=1;}drawFix(x,px);}
   else{
     if(Vw.orig&&st.origC&&st.mask){x.globalAlpha=ink?.08:.16;x.drawImage(st.origC,0,0);x.globalAlpha=1;}
     if(Vw.guide&&!A.on)drawGuides(x,px);
@@ -894,6 +932,61 @@ function drawGuides(x,px){const g=guides();if(!g)return;x.save();x.lineWidth=px;
   const a=g.slant*D2R,dx=Math.cos(a),dy=-Math.sin(a),sp=st.brush.size*1.6,nx=-dy,ny=dx,R=Math.hypot(st.W,st.H);x.strokeStyle='rgba(31,150,190,.22)';
   for(let t=-R;t<=R;t+=sp){const cx=st.W/2+nx*t,cy=st.H/2+ny*t;line(x,[cx-dx*R,cy-dy*R],[cx+dx*R,cy+dy*R]);}
   x.restore();}
+/* ---------- final correction: expand the strokes and set their edge on the original's edge, as the designer does in FontLab ----------
+   Near the edge of the drawing (within the reach chosen) the original decides; further away the brush drawing stays as drawn.
+   The result is traced into closed outlines: corners (the pen's cut ends) are kept sharp, the rest is fitted with as few curves as hold the edge */
+function traceLoops(F,W,H){
+  const W1=W+1,heads=new Int32Array(W1*(H+1)*2).fill(-1),E=[];const at=(x,y)=>(x>=0&&y>=0&&x<W&&y<H)?F[y*W+x]:0;
+  const add=(x0,y0,x1,y1,dir)=>{const k=y0*W1+x0,id=E.length;E.push([x0,y0,x1,y1,dir,0]);if(heads[k*2]<0)heads[k*2]=id;else heads[k*2+1]=id;};
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(!F[y*W+x])continue;
+    if(!at(x,y-1))add(x,y,x+1,y,0);if(!at(x+1,y))add(x+1,y,x+1,y+1,1);if(!at(x,y+1))add(x+1,y+1,x,y+1,2);if(!at(x-1,y))add(x,y+1,x,y,3);}
+  const loops=[];
+  for(let i=0;i<E.length;i++){if(E[i][5])continue;const L=[];let e=i;
+    while(e>=0&&!E[e][5]){const c=E[e];c[5]=1;L.push([c[0],c[1]]);const k=c[3]*W1+c[2],a=heads[k*2],b=heads[k*2+1];
+      let nx=-1;for(const pref of[(c[4]+1)%4,c[4],(c[4]+3)%4])for(const o of[a,b])if(nx<0&&o>=0&&!E[o][5]&&E[o][4]===pref)nx=o;e=nx;}
+    if(L.length>=4)loops.push(L);}
+  return loops;
+}
+function fitLoop(L,tol){
+  const n=L.length;let P=L.map((p,i)=>{const q=L[(i+1)%n];return[(p[0]+q[0])/2,(p[1]+q[1])/2];});const raw=P.map(p=>p.slice());
+  for(let it=0;it<2;it++)P=P.map((p,i)=>{const a=P[(i-1+n)%n],b=P[(i+1)%n];return[(a[0]+2*p[0]+b[0])/4,(a[1]+2*p[1]+b[1])/4];});
+  if(n<12)return'M'+P.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')+'Z';
+  const k=4,ang=P.map((p,i)=>{const a=P[(i-k+n)%n],b=P[(i+k)%n],u=V.nrm(V.sub(p,a)),v=V.nrm(V.sub(b,p));return Math.acos(Math.max(-1,Math.min(1,V.dot(u,v))));});
+  const C=[];for(let i=0;i<n;i++){if(ang[i]<50*D2R)continue;let mx=true;for(let j=-k;j<=k;j++)if(j&&ang[(i+j+n)%n]>ang[i]+(j>0?0:1e-9)){mx=false;break;}if(mx)C.push(i);}
+  for(const i of C)P[i]=raw[i];
+  /* FontLab convention: a node at every horizontal and vertical extreme of a curve, its handles level or plumb */
+  const isC=new Set(C),ext=new Map(),tg=i=>V.sub(P[(i+2)%n],P[(i-2+n)%n]);
+  for(let i=0;i<n;i++){if(isC.has(i))continue;const a=tg(i),b=tg((i+1)%n);
+    if(a[1]*b[1]<0&&Math.abs(a[0])>2*Math.abs(a[1]))ext.set((i+1)%n,'h');else if(a[0]*b[0]<0&&Math.abs(a[1])>2*Math.abs(a[0]))ext.set((i+1)%n,'v');}
+  const near=i=>{for(let j=-6;j<=6;j++)if(isC.has((i+j+n)%n))return true;return false;};
+  let starts=[...C];for(const[i]of ext)if(!near(i))starts.push(i);starts.sort((a,b)=>a-b);
+  starts=starts.filter((v,j)=>!j||v-starts[j-1]>=6);if(starts.length>1&&starts[0]+n-starts[starts.length-1]<6&&!isC.has(starts[starts.length-1]))starts.pop();
+  if(!starts.length)starts=[ang.indexOf(Math.max(...ang))];
+  const f=v=>v.toFixed(2);let d='',cnt=0;
+  starts.forEach((s0,j)=>{const s1=starts[(j+1)%starts.length];const seg=[];for(let i=s0;;i=(i+1)%n){seg.push(P[i]);if(i===s1&&seg.length>1)break;if(seg.length>n+1)break;}
+    if(starts.length===1&&seg[seg.length-1]!==P[s0])seg.push(P[s0]);
+    const b=seg.length<4?seg:fitCurve(seg,tol);if(!j)d+=`M${f(b[0][0])} ${f(b[0][1])}`;
+    if(seg.length>=4){const lock=(q,h,e)=>{const t=ext.get(e);if(t==='h')b[h][1]=b[q][1];else if(t==='v')b[h][0]=b[q][0];};lock(0,1,s0);lock(b.length-1,b.length-2,s1);}
+    if(seg.length<4){for(let q=1;q<b.length;q++){d+=`L${f(b[q][0])} ${f(b[q][1])}`;cnt++;}}
+    else for(let q=1;q+2<b.length;q+=3){d+=`C${f(b[q][0])} ${f(b[q][1])} ${f(b[q+1][0])} ${f(b[q+1][1])} ${f(b[q+2][0])} ${f(b[q+2][1])}`;cnt++;}});
+  return{d:d+'Z',cnt};
+}
+function fixShape(){
+  const r=+$('#fxR').value,gap=$('#fxGap').checked,q=+$('#fxQ').value;if(st.fix&&st.fix.r===r&&st.fix.gap===gap&&st.fix.q===q)return st.fix;
+  const W=st.W,H=st.H,O=st.mask,dd=renderMask(1,1),R=new Uint8Array(W*H);for(let i=0;i<W*H;i++)R[i]=dd[i*4+3]>127?1:0;
+  const dmax=r/100*st.brush.size,dIn=edt(R,W,H),inv=new Uint8Array(W*H);for(let i=0;i<W*H;i++)inv[i]=1-R[i];const dOut=edt(inv,W,H);
+  const F=new Uint8Array(W*H);for(let i=0;i<W*H;i++)F[i]=R[i]?(O[i]||dIn[i]>dmax?1:0):(O[i]&&(gap||dOut[i]<=dmax)?1:0);
+  const cc=comps(F,W,H,1);for(let i=0;i<W*H;i++)if(F[i]&&cc.size[cc.lab[i]]<6)F[i]=0;
+  let d='',nodes=0;for(const L of traceLoops(F,W,H)){const o=fitLoop(L,q);if(typeof o==='string'){d+=o;nodes+=L.length;}else{d+=o.d;nodes+=o.cnt;}}
+  const c=mk(W,H),x=ctx2(c);x.fill(new Path2D(d),'evenodd');const px=x.getImageData(0,0,W,H).data;let I=0,U=0;
+  for(let i=0;i<W*H;i++){const a=px[i*4+3]>127,b=O[i];if(a&&b)I++;if(a||b)U++;}
+  return st.fix={r,gap,q,d,path:new Path2D(d),nodes,iou:U?I/U:0};
+}
+function drawFix(x,px){const f=fixShape();x.fillStyle='#141014';x.fill(f.path,'evenodd');
+  const re=/[MLC]([^MLCZ]+)/g;let m;x.fillStyle='#fff';x.strokeStyle='#1f7a8c';x.lineWidth=px;const h=4*px;
+  while((m=re.exec(f.d))){const v=m[1].trim().split(/\s+/).map(Number);const X=v[v.length-2],Y=v[v.length-1];x.fillRect(X-h/2,Y-h/2,h,h);x.strokeRect(X-h/2,Y-h/2,h,h);}
+  fixHud();}
+function fixHud(){const f=st.fix;if(!f){$('#fxIou').textContent='—';$('#fxN').textContent='';return;}$('#fxIou').textContent=(f.iou*100).toFixed(1)+'%';$('#fxN').textContent=`· ${f.nodes} نقطة`;}
 function line(x,a,b){x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();}
 function drawPen(x,o,px,br){const nb=nib(br),k=st.brush.press?o.p:1;x.save();x.translate(o.x,o.y);
   x.save();x.rotate(-br.ang*D2R);x.beginPath();x.ellipse(0,0,Math.max(nb.A*k,1),Math.max(nb.B*k,.5),0,0,Math.PI*2);x.fillStyle='rgba(79,31,71,.35)';x.fill();x.lineWidth=1.5*px;x.strokeStyle='#4f1f47';x.stroke();x.restore();
@@ -1007,17 +1100,23 @@ function ill(){const b=st.brush;
 $('#mm').oninput=ill;
 $('#refine').onclick=()=>{if(!st.busy)pushUndo();refine(3);};
 $('#reanal').onclick=()=>{if(!st.mask||st.busy)return;pushUndo();runAnalysis(st.gt);};
-for(const[id,k]of[['vOrig','orig'],['vSpine','spine'],['vInk','ink'],['vDiff','diff'],['vGuide','guide']])$('#'+id).onchange=e=>{st.view[k]=e.target.checked;stopAnim();draw();};
+for(const[id,k]of[['vOrig','orig'],['vSpine','spine'],['vInk','ink'],['vDiff','diff'],['vGuide','guide'],['vFix','fix']])$('#'+id).onchange=e=>{st.view[k]=e.target.checked;stopAnim();draw();};
 $('#play').onclick=play;$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);$('#speed').onchange=e=>{st.anim.speed=+e.target.value;};
 
 /* ---------- export / import ---------- */
 const svgHead=()=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${st.W} ${st.H}" width="${st.W}" height="${st.H}">`;
+for(const[r,n]of[['fxR','fxRN']]){$('#'+r).oninput=()=>{$('#'+n).value=$('#'+r).value;st.fix=null;updFix();};$('#'+n).oninput=()=>{$('#'+r).value=$('#'+n).value;st.fix=null;updFix();};}
+$('#method').onchange=()=>{if(st.mask&&!st.busy)runAnalysis(st.gt);};
+$('#fxGap').onchange=$('#fxQ').onchange=()=>{st.fix=null;updFix();};
+function updFix(){if(!st.strokes.length||!st.mask)return;fixShape();fixHud();draw();}
+$('#cFix').onclick=()=>{if(!st.strokes.length)return;const f=fixShape();fixHud();
+  copy(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${st.W} ${st.H}" width="${st.W}" height="${st.H}">\n<!-- الشكل بعد التصحيح النهائي: ${f.nodes} نقطة، تطابق ${(f.iou*100).toFixed(1)}% -->\n<path fill="#000" fill-rule="evenodd" d="${f.d}"/>\n</svg>`,'الشكل المصحّح جاهز للصق في Illustrator أو FontLab.');};
 async function copy(t,msg){$('#out').value=t;try{await navigator.clipboard.writeText(t);$('#outmsg').textContent=msg+' نُسخ إلى الحافظة.';}catch(_){$('#out').select();$('#outmsg').textContent=msg+' حدّد النص في المربع وانسخه.';}}
 $('#cOut').onclick=()=>copy(`${svgHead()}<g fill="#000" fill-rule="nonzero">\n${st.strokes.map(s=>`<path d="${strokePath(s,1.5)}"/>`).join('\n')}\n</g></svg>`,'الشكل المعبأ:');
 $('#cSpn').onclick=()=>{const L=brushes();
   copy(`${svgHead()}\n${L.map((o,j)=>`<!-- Brush ${j+1}: Calligraphic Brush, Angle ${o.b.ang.toFixed(1)}deg, Roundness ${Math.round(o.b.round*100)}%, Size ${ptS(toPt(o.b.size))} at ${$('#mm').value} mm -->\n<g id="brush-${j+1}" fill="none" stroke="#000" stroke-width="1" data-angle="${o.b.ang.toFixed(1)}" data-roundness="${Math.round(o.b.round*100)}">\n${o.ids.map(i=>`<path id="stroke-${i}" d="${spineD(st.strokes[i-1])}"/>`).join('\n')}\n</g>`).join('\n')}\n</svg>`,'المسارات مجمّعة حسب الفرشاة:');};
 /* bump whenever analysis changes: projects saved by an older engine are re-analysed on open, so nobody keeps looking at old results */
-const ENGINE=10;
+const ENGINE=11;
 const proj=()=>({v:ENGINE,W:st.W,H:st.H,bw:st.bw,brush:st.brush,fit:st.fit,strokes:st.strokes.map(pack)});
 $('#cJson').onclick=()=>copy(JSON.stringify(proj()),'المشروع:');
 $('#lJson').onclick=()=>{try{const o=JSON.parse($('#out').value);if(!o.strokes||!o.brush)throw 0;pushUndo();
@@ -1027,9 +1126,20 @@ $('#lJson').onclick=()=>{try{const o=JSON.parse($('#out').value);if(!o.strokes||
 let sT=0;function save(){clearTimeout(sT);sT=setTimeout(()=>{try{localStorage.setItem('fsh-proj',JSON.stringify({p:proj(),gt:st.gt,m:st.origC&&st.mask?st.origC.toDataURL('image/png'):null}));}catch(_){}},600);}
 
 /* ---------- pipeline ---------- */
+/* two ways to read the pen, tried on the logo itself: the strict flat pen of the videos (one median width per direction),
+   and the first engine's reading (rounder nib, more pressure). Auto keeps the one that draws the logo closer to the original */
+function chooseMethod(){
+  const md=window.__forceMode||($('#method')?$('#method').value:'auto');
+  if(md!=='auto'){analyze(md);st.method=md;st.methodIou=null;return;}
+  analyze('pen');const a=iouHalf(),snap={strokes:st.strokes.map(cl),brush:{...st.brush},fit:{...st.fit}};
+  analyze('press');const b=iouHalf();
+  if(a>=b){st.strokes=snap.strokes;st.brush=snap.brush;st.fit=snap.fit;bump();}
+  st.method=a>=b?'pen':'press';st.methodIou={pen:a,press:b};
+}
 function runAnalysis(gt){
   status('جارٍ استخراج الهيكل وقياس السُّمك…');stopAnim();
-  setTimeout(()=>{try{const t0=performance.now();analyze();st.gt=gt||null;st.sel=-1;st.view.ink=false;$('#vInk').checked=false;bump();syncBrush();selUI();measure();draw();
+  setTimeout(()=>{try{const t0=performance.now();chooseMethod();st.gt=gt||null;st.sel=-1;st.view.ink=false;$('#vInk').checked=false;bump();syncBrush();selUI();measure();draw();
+      const MN={pen:'قلم مسطح',press:'قلم أكثر استدارة بالضغط'};$('#methodv').textContent=st.methodIou?`جُرّبت الطريقتان: القلم المسطح ${(st.methodIou.pen*100).toFixed(1)}% · الأكثر استدارة ${(st.methodIou.press*100).toFixed(1)}% ← اختير «${MN[st.method]}».`:`الطريقة: ${MN[st.method]}.`;
       status(`استُخرجت ${st.strokes.length} ضربة في ${Math.round(performance.now()-t0)} ms. جارٍ تحسين الدقة…`);refine(3);}
     catch(err){console.error(err);status('تعذّر التحليل: '+err.message);}},30);
 }
@@ -1053,7 +1163,7 @@ const taper=([a,m,b])=>Array.from({length:NP},(_,i)=>{const u=i/(NP-1);return u<
 function demo(){const c=mk(DEMO.W,DEMO.H),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#111';
   for(const[p,t]of DEMO.s)x.fill(new Path2D(strokeD(sampleStroke({pts:crPts(p),pp:taper(t)},1),DEMO.brush,true)));loadImage(c,DEMO.brush);}
 $('#demo').onclick=demo;
-window.__fsh=st;window.__fshF={strokeDiff,optStroke,cl,renderMask,measure,analyze,sampleStroke,strokeD,nib,iouHalf,simplify,mergeAt,scorer,bend,edt,thin,buildGraph,chainUp,toPoly,widthSamples,fitNib,wModel};
+window.__fsh=st;window.__fshF={fixShape,strokeDiff,optStroke,cl,renderMask,measure,analyze,sampleStroke,strokeD,nib,iouHalf,simplify,mergeAt,scorer,bend,edt,thin,buildGraph,chainUp,toPoly,widthSamples,fitNib,wModel};
 new ResizeObserver(()=>draw()).observe(box);
 drawNib();hud();
 (()=>{let o=null;try{o=JSON.parse(localStorage.getItem('fsh-proj')||'null');}catch(_){}
