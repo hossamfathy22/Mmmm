@@ -128,7 +128,7 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
       <div class="row"><label for="siz">الحجم px</label><input type="range" id="siz" min="2" max="160" step=".5"><input type="number" id="sizN" min="1" max="400" step=".5" aria-label="الحجم بالبكسل"></div>
       <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="method">قراءة القلم</label><select id="method"><option value="auto" selected>تلقائي: الأقرب للشعار</option><option value="pen">قلم مسطح كما في الفيديوهات</option><option value="press">قلم أكثر استدارة بالضغط (المحرك الأول)</option></select></div>
       <p class="small" id="methodv"></p>
-      <label class="chk"><input type="checkbox" id="press" checked> الضغط: ترقيق الأطراف لكل ضربة (أطفئه لوضع «كما في الفيديو»: سنّ ثابت كما في Illustrator)</label>
+      <label class="chk"><input type="checkbox" id="press"> الضغط: ترقيق الأطراف لكل ضربة (أنعم في الأداة، لكنه لا ينتقل إلى Illustrator؛ المطفأ هو «كما في الفيديو»)</label>
       <label class="chk"><input type="checkbox" id="perAng"> زاوية سنّ خاصة لكل ضربة (عند تحسين الدقة)</label>
       <div class="bar"><button id="refine" type="button">تحسين الدقة</button><button id="reanal" type="button">إعادة التحليل</button></div>
     </section>
@@ -267,9 +267,16 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
         <p>لذلك يمر الرسم بمرحلتين: الفرشاة تعطي الحركة والسُّمك (تطابق 86–96%)، ثم «التصحيح النهائي» يضبط الحافة على الأصل كما يفعل المصمم بيده (تطابق 98–99%). الفرق الباقي حواف بكسلات الصورة نفسها.</p>
       </article>
       <article>
+        <h3>من ورشة «حبراير» وجلسة مراجعة الأعمال</h3>
+        <p><b>الحرف يُبنى من أجزاء تتراكب:</b> في محرر الخطوط (Glyphs) يرسم المصمم «ش» و«ر» كأجزاء منفصلة: مسار بنقاط قليلة لكل جزء، والجزء الرمادي مكوّن يُعاد استعماله ويتراكب مع غيره في موضع الوصل. لهذا تسمح الأداة للضربات أن تتراكب، وتضيف ضربة قصيرة حيث يحتاج الحرف قطعة.</p>
+        <p><b>السن ليس بيضاويًا دائمًا:</b> في تجربة «بخرة» يجرّب سنًّا على شكل قطرة، والنقطة ختمة واحدة من السن. فرشاة Illustrator الخطية بيضاوية فقط، فحين يكون السن قطرة أو مستطيلًا حادًا تظهر الأطراف المقصوصة فرقًا يكمله التصحيح النهائي.</p>
+        <p><b>مسار القلم عبر الحروف:</b> في المراجعة يرسم المصمم خطوطًا خضراء فوق الشعار تتبع حركة القلم من حرف إلى حرف، ويحكم على التصميم بانسياب هذه الحركة واتساق الأطراف والارتفاعات. هذا ما تعرضه الأداة: المسار والترتيب وخطوط الإرشاد.</p>
+      </article>
+      <article>
         <h3>الرقم الصادق: ماذا سيظهر في Illustrator؟</h3>
         <p>الفرشاة الخطية في Illustrator سنّ ثابت: الزاوية والاستدارة والحجم، بلا ضغط إلا مع قلم لوحي. أما الأداة فترقّق أطراف كل ضربة بالضغط لتقترب من الأصل. لذلك تعرض رقمين: «التطابق» برسمها هي، و«في Illustrator» بالمسارات نفسها بسنّ ثابت، وهو ما ستراه فعلًا حين تلصق المسارات وتطبّق الفرشاة. الفرق بينهما يقول لك كم من شكل الشعار جاء من الضغط أو من التعديل باليد بعد الفرشاة.</p>
-        <p><b>وضع «كما في الفيديو»:</b> يطفئ الضغط ويعيد ضبط المسارات لسنّ ثابت، كما يرسم المصمم في الفيديوهات، فيصير ما تراه هو ما ستحصل عليه. ثم يأتي التصحيح النهائي كما في FontLab ليُكمل الباقي.</p>
+        <p><b>وضع «كما في الفيديو» هو الأساس الآن:</b> سنّ ثابت بلا ضغط، كما يرسم المصمم، فما تراه هو ما ستحصل عليه. تُضبط المسارات أولًا بالضغط لتعرف أين ترقّ كل ضربة، ثم يتحوّل ذلك إلى فرشاة أصغر للضربات الرفيعة (فتحة، شعرة)، وتطول الضربة أو تقصر من طرفها، وتُضاف ضربة قصيرة حيث لم يصل القلم (رأس ألف، زاوية مقصوصة). رفع هذا الرقم الصادق في كل الشعارات المختبرة، مثلًا تركيانا من 77% إلى 87% وكالا من 58% إلى 78%. ويبقى الضغط خيارًا لمن يريد شكلًا أنعم داخل الأداة.</p>
+        <p><b>هل الأداة تجد الفرشاة الصحيحة؟</b> نرسم حركات حقيقية بفرشاة نعرفها، ثم نطلب من الأداة قراءتها. الزاوية تُقرأ بخطأ نحو درجة واحدة، والحجم بخطأ صغير. أما الاستدارة فكانت تُقرأ أكثر استدارة مما هي، لأن خطوة تحسين الدقة كانت تدوّر السن لتملأ الشكل. الآن تبقى قريبة من القراءة الأولى، فنزل خطؤها إلى النصف تقريبًا.</p>
         <p><b>التصدير:</b> مع الضغط يُصدَّر تحت المسارات دليل باهت للشكل الحقيقي؛ اقفله وعدّل الأطراف فوقه بأداة Width (Shift+W).</p>
         <p><b>التشخيص:</b> يشرح الأرقام، ويقول كم الأداة واثقة من قراءة القلم (الفرق بين الطريقتين)، ويرقّم على اللوحة أضعف ثلاثة مواضع لتبدأ بها التعديل.</p>
       </article>
@@ -306,7 +313,7 @@ const $=s=>document.querySelector(s);
 const D2R=Math.PI/180,NP=20;
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
 const ctx2=c=>c.getContext('2d',{willReadFrequently:true});
-const st={W:0,H:0,mask:null,maskH:null,origC:null,diffC:null,bw:1,brush:{ang:35,round:.12,size:40,press:true},fit:null,gt:null,
+const st={W:0,H:0,mask:null,maskH:null,origC:null,diffC:null,bw:1,brush:{ang:35,round:.12,size:40,press:false},fit:null,gt:null,
   strokes:[],sel:-1,mode:'edit',view:{orig:true,spine:true,ink:false,diff:false,guide:true,fix:false,cells:true,worst:false},anim:{on:false,playing:false,k:0,u:1,last:0,hold:0,speed:1},
   undo:[],redo:[],iou:null,busy:false,vt:{sc:1,ox:0,oy:0}};
 const status=t=>{$('#status').textContent=t;};
@@ -934,6 +941,33 @@ function bend(t){const g=sampleStroke(t,2);if(g.length<3)return 0;let E=0;
   return E*g[g.length-1].s/(4*Math.PI*Math.PI);}
 const ripple=pp=>{let R=0;for(let i=1;i<pp.length-1;i++)R+=(pp[i-1]-2*pp[i]+pp[i+1])**2;return R;};
 const LAM=6e-4,MU=.03;
+/* with a fixed nib some ink is never reached (a wedge head, a cut corner, a spur): the designer adds a short stroke there.
+   Each sizeable patch of missing ink gets a short straight stroke along its long axis; it stays only if the whole logo gets closer */
+async function patchMissing(tick){
+  const W=st.W,H=st.H,m=st.mask,B=st.brush.size,d=renderMask(1,1),miss=new Uint8Array(W*H);
+  for(let i=0;i<W*H;i++)miss[i]=m[i]&&!(d[i*4+3]>127)?1:0;
+  /* drop the thin slivers along edges: keep pixels whose 5x5 square is mostly missing */
+  const core=new Uint8Array(W*H);for(let y=2;y<H-2;y++)for(let x=2;x<W-2;x++){const i=y*W+x;if(!miss[i])continue;let c=0;for(let j=-2;j<=2;j++)for(let q=-2;q<=2;q++)c+=miss[i+j*W+q];if(c>=18)core[i]=1;}
+  const seen=new Uint8Array(W*H),blobs=[];
+  for(let i=0;i<W*H;i++){if(!core[i]||seen[i])continue;const px=[];const Q=[i];seen[i]=1;
+    while(Q.length){const k=Q.pop();px.push(k);const x=k%W,y=(k/W)|0;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const n=Y*W+X;if(core[n]&&!seen[n]){seen[n]=1;Q.push(n);}}}
+    if(px.length>.12*B*B)blobs.push(px);}
+  blobs.sort((a,b)=>b.length-a.length);let base=iouHalf(),added=0;
+  for(const px of blobs.slice(0,24)){if(st.cancel)break;
+    let cx=0,cy=0;for(const k of px){cx+=k%W;cy+=(k/W)|0;}cx/=px.length;cy/=px.length;let a=0,b2=0,c=0;
+    for(const k of px){const x=k%W-cx,y=((k/W)|0)-cy;a+=x*x;b2+=x*y;c+=y*y;}const th=.5*Math.atan2(2*b2,a-c),u=[Math.cos(th),Math.sin(th)];
+    let lo=1e9,hi=-1e9;for(const k of px){const t=(k%W-cx)*u[0]+(((k/W)|0)-cy)*u[1];lo=Math.min(lo,t);hi=Math.max(hi,t);}
+    let best=null,bv=base+.0008;
+    for(const sz of[1,.6,.35])for(const f of[1,.6,.25]){const half=Math.max(.5,(hi-lo)*f/2),mid=(hi+lo)/2,A=[cx+u[0]*(mid-half),cy+u[1]*(mid-half)],E=[cx+u[0]*(mid+half),cy+u[1]*(mid+half)],D=V.sub(E,A);
+      const t={pts:[A,V.add(A,V.mul(D,1/3)),V.add(A,V.mul(D,2/3)),E],pp:Array(NP).fill(1),ang:null,rnd:null,sz:sz===1?null:sz,ax:[],v:0,patch:true};
+      st.strokes.push(t);const v=iouHalf();st.strokes.pop();if(v>bv){bv=v;best=t;}}
+    if(best){/* drawn right after the stroke it belongs to */
+      let bi=st.strokes.length,bd=1e18;st.strokes.forEach((s,i)=>{for(const q of s.pts){const e=(q[0]-cx)**2+(q[1]-cy)**2;if(e<bd){bd=e;bi=i+1;}}});
+      const near=st.strokes[bi-1];if(near&&near.li!=null)best.li=near.li;if(near&&near.grp!=null)best.grp=near.grp;
+      st.strokes.splice(bi,0,best);base=bv;added++;}
+    await tick();}
+  return added;
+}
 async function optStroke(k,pass,perAng,tick){
   let s=cl(st.strokes[k]);const sc=scorer(k),J=t=>{const v=sc(t);return v<0?-1:v-LAM*bend(t)-MU*ripple(t.pp);};let cur=J(s);if(cur<0)return;
   const take=t=>{const v=J(t);if(v>cur+1e-6){cur=v;s=t;return true;}return false;};
@@ -953,13 +987,28 @@ async function optStroke(k,pass,perAng,tick){
         for(const sg of[1,-1]){const t=cl(s),th=sg*Math.max(1.5*D2R,dl/Math.max(8,hl));for(const i of[a-1,a+1])if(t.pts[i])t.pts[i]=rotAbout(t.pts[i],t.pts[a],th);take(t);}}
       for(const i of[a-1,a+1]){if(!s.pts[i])continue;for(const f of[hf,1/hf]){const t=cl(s),A=t.pts[a];t.pts[i]=[A[0]+(t.pts[i][0]-A[0])*f,A[1]+(t.pts[i][1]-A[1])*f];take(t);}}
     }
+    /* a fixed nib cannot thin an end, so the end itself must sit right: the designer lengthens or shortens the stroke,
+       and starts or ends some strokes with a short turn of the pen (the wedge on an alif head, a cut end) */
+    if(!st.brush.press){const B=BR(s).size;
+      for(const end of[0,1]){
+        const step=B*[.25,.12,.06][pass];
+        for(const sg of[1,-1])for(let rep=0;rep<6;rep++){const t=cl(s),P=t.pts,n=P.length,i0=end?n-1:0,i1=end?n-2:1,i2=end?n-4:3;
+          let u=V.sub(P[i0],P[i1]);if(V.len(u)<1e-3)u=V.sub(P[i0],P[i2]);const L=V.len(u);if(L<1e-3)break;u=V.mul(u,sg*step/L);
+          if(sg<0&&strokeLen(s)<2.2*B)break;P[i0]=V.add(P[i0],u);P[i1]=V.add(P[i1],u);if(!take(t))break;}
+        if(pass===0&&strokeLen(s)>2.2*B){let best=null,bv=cur+.0015;const P=s.pts,n=P.length,E=end?P[n-1]:P[0];
+          for(let a=0;a<16;a++)for(const f of[.3,.55]){const th=a*Math.PI/8,q=[E[0]+Math.cos(th)*f*B,E[1]+Math.sin(th)*f*B],t=cl(s),d=V.sub(E,q);
+            const seg=[q,V.add(q,V.mul(d,1/3)),V.add(q,V.mul(d,2/3))];
+            if(end){t.pts.push(seg[2],seg[1],seg[0]);if(t.ax&&t.ax.length)t.ax.push(false);}else{t.pts.unshift(...seg);if(t.ax&&t.ax.length)t.ax.unshift(false);}
+            const v=J(t);if(v>bv){bv=v;best=t;}}
+          if(best){s=best;cur=bv;}}
+      }}
     await tick();
     if(pass<2){const f=[1.1,1.04][pass];
       for(let j=0;j<NP;j+=2)for(const gg of[f,1/f]){const t=cl(s);for(let q=-3;q<=3;q++){const i=j+q;if(i>=0&&i<NP)t.pp[i]=Math.min(1.8,Math.max(.04,s.pp[i]*gg**Math.cos(q*Math.PI/8)));}take(t);}}
   }
   const o=st.strokes[k];o.pts=s.pts.map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]);o.pp=s.pp.map(v=>+v.toFixed(3));o.ang=s.ang;o.rnd=s.rnd;o.sz=s.sz;o.ax=s.ax;o.v++;
 }
-async function refine(rounds){
+async function refine(rounds,more){
   if(st.busy){st.cancel=true;return;}
   if(!st.strokes.length||!st.mask)return;st.busy=true;st.cancel=false;$('#refine').textContent='إيقاف التحسين';diag();
   const tick=()=>new Promise(r=>setTimeout(r,0)),t0=performance.now();let best=iouHalf();const b=st.brush;
@@ -968,8 +1017,9 @@ async function refine(rounds){
     status(`ضبط الفرشاة… الجولة ${r+1} من ${rounds} · التطابق ${(best*100).toFixed(1)}%`);await tick();
     for(const[k,steps,mode]of tries){const sp=steps[Math.min(r,steps.length-1)];
       for(const sg of[1,-1]){for(let rep=0;rep<4;rep++){const old=b[k];b[k]=mode==='add'?old+sg*sp:old*(1+sg*sp);if(k==='round')b[k]=Math.min(1,Math.max(.02,b[k]));
-        /* the brush must stay the one the drawing shows: the match may nudge it, not re-invent it (pressure takes up the rest) */
-        if(st.fit&&(k==='round'&&Math.abs(Math.log(b[k]/st.fit.round))>Math.log(1.2)||k==='ang'&&Math.abs(b[k]-st.fit.ang)>4)){b[k]=old;break;}
+        /* the brush must stay the one the drawing shows: the match may nudge it, not re-invent it (pressure takes up the rest).
+           Measured on logos redrawn with a known brush (tests/truth.js): a looser leash let the match round the nib up, roundness error 23% → 13.5% with this one */
+        if(st.fit&&(k==='round'&&Math.abs(Math.log(b[k]/st.fit.round))>Math.log(1.05)||k==='ang'&&Math.abs(b[k]-st.fit.ang)>1.5)){b[k]=old;break;}
         const v=iouHalf();if(v>best+1e-5)best=v;else{b[k]=old;break;}}}}
     await tick();
     const g=[1.06,1.02][Math.min(r,1)];
@@ -984,12 +1034,14 @@ async function refine(rounds){
     status(`ضبط نقاط المسارات والضغط${perAng?' والزاوية':''}… الجولة ${pass+1} من 3 · الضربة ${k+1} من ${n}`);await tick();await optStroke(k,pass,perAng,tick);if(k===st.sel)selUI();}
   if(!st.cancel){status('اليد الثابتة: خطوط مستقيمة تمامًا، ووصلات ناعمة، وخطوط موازية للإرشاد…');await tick();
     for(let k=0;k<st.strokes.length;k++)steadyStroke(k);for(let r=0;r<4&&snapAngles();r++);for(let k=0;k<st.strokes.length;k++)steadyStroke(k);}
+  if(!st.cancel&&!st.brush.press){status('ضربات صغيرة حيث لم يصل القلم الثابت، كما يضيف المصمم ضربة للرأس أو الطرف…');await tick();await patchMissing(tick);}
   /* a stroke that adds almost nothing (a stray loop around a cursor or a speck) is not part of the writing */
   /* the bar scales with the stroke: a small letter of a tagline adds little to the whole, yet it is real writing if it adds a fair share of its own ink */
   if(!st.cancel){let base=iouHalf();const U=counts(.5)[1]||1;for(let k=st.strokes.length-1;k>=0;k--){const s=st.strokes.splice(k,1)[0],b=BR(s),own=strokeLen(s)*b.size*Math.max(.15,b.round)*(s.pp.reduce((a,v)=>a+v,0)/NP)/4/U;
     const v=iouHalf();if(v>=base-Math.min(.002,.25*own)){base=v;if(st.sel>=k)st.sel=-1;}else st.strokes.splice(k,0,s);}}
   b.ang=+b.ang.toFixed(2);b.size=+b.size.toFixed(2);b.round=+b.round.toFixed(3);unifyBrushes();
   for(const s of st.strokes)s.v++;bump();st.busy=false;const cx=st.cancel;st.cancel=false;$('#refine').textContent='تحسين الدقة';syncBrush();selUI();measure();try{fixShape();fixHud();}catch(e){console.error(e);}draw();save();
+  if(more&&!cx){status('المرحلة الثانية: إعادة ضبط المسارات لسنّ ثابت كما في الفيديو…');return cx;}
   status(`${cx?'أُوقف التحسين':'جاهز'}: ${st.strokes.length} ضربة (${((performance.now()-t0)/1000).toFixed(1)} ث). اضغط «ارسم» لمشاهدة الرسم، أو اضغط على ضربة لتعديلها.`);
 }
 
@@ -1124,7 +1176,7 @@ function diag(){const el=$('#dgBody');if(!el)return;
   if(st.iou==null){el.innerHTML='<p class="small">ارفع شعارًا لتظهر الأرقام.</p>';return;}
   const pr=st.brush.press,a=pr?st.iou:null,b=st.iouIll,f=st.fix&&!st.busy?st.fix.iou:null,gap=pr&&a!=null&&b!=null?a-b:0;
   let rd;
-  if(!pr)rd='أنت في وضع «كما في الفيديو»: سنّ ثابت بلا ضغط، فهذا الرقم هو ما ستراه في Illustrator.';
+  if(!pr)rd='وضع «كما في الفيديو»: سنّ ثابت بلا ضغط، فهذا الرقم هو ما ستراه في Illustrator. الضربات الرفيعة أخذت فرشاة أصغر، وأُضيفت ضربات قصيرة حيث لم يصل القلم، كما يفعل المصمم.';
   else if(gap<.02)rd='الشعار مكتوب بقلم ثابت تقريبًا: الفرشاة وحدها تكفي في Illustrator، والضغط لا يضيف إلا قليلًا.';
   else if(gap<.08)rd='في الشعار ضغط متوسط: ارسم بالفرشاة في Illustrator ثم عدّل الأطراف بأداة Width، أو خذ الشكل المصحّح.';
   else rd='سُمك الشعار يتغير كثيرًا (ضغط أو أشكال رُسمت باليد بعد الفرشاة): الفرشاة تعطيك الهيكل، والتصحيح النهائي ضروري هنا كما يفعل المصمم في FontLab.';
@@ -1138,7 +1190,7 @@ function diag(){const el=$('#dgBody');if(!el)return;
     <tr><td>بعد التصحيح النهائي</td><td class="num">${pc(f)}</td></tr></table>
     <p class="small">${rd}</p>${mc?`<p class="small">${mc}</p>`:''}
     <p class="small">${W&&W.list.length?`أضعف ${W.list.length} مواضع تجمع ${ws}% من الفرق كله، وهي مرقّمة على اللوحة حين تفعّل الخيار أدناه.`:'لا موضع ضعيف بارز: الفرق موزّع على الحواف.'}</p>`;
-  $('#dgVideo').textContent=pr?'ارسم كما في الفيديو (بلا ضغط)':'أعد الضغط';}
+  $('#dgVideo').textContent=pr?'ارسم كما في الفيديو (بلا ضغط)':'جرّب بالضغط (أنعم، ولا ينتقل إلى Illustrator)';}
 function drawWorst(x,px){const W=st.worst;if(!W||!W.list.length)return;x.save();x.lineWidth=2*px;x.font=`bold ${14*px}px sans-serif`;x.textAlign='center';x.textBaseline='middle';
   W.list.forEach((o,i)=>{x.strokeStyle='rgba(216,67,43,.9)';x.setLineDash([5*px,4*px]);x.beginPath();x.arc(o.x,o.y,o.r,0,7);x.stroke();x.setLineDash([]);
     const tx=o.x+o.r*.75,ty=o.y-o.r*.75;x.fillStyle='#d8432b';x.beginPath();x.arc(tx,ty,9*px,0,7);x.fill();x.fillStyle='#fff';x.fillText(String(i+1),tx,ty+.5*px);});x.restore();}
@@ -1218,7 +1270,11 @@ let pend=null;
 for(const[r,n,to]of ctl){const on=e=>{if(!pend)pend=snap();const v=+e.target.value;if(isNaN(v))return;st.brush[key[r]]=to(v);bump();stopAnim();syncBrush(e.target);draw();};
   for(const id of[r,n]){$('#'+id).addEventListener('input',on);$('#'+id).addEventListener('change',()=>{if(pend){pushUndo(pend);pend=null;}later();});}}
 $('#perAng').onchange=e=>{if(st.busy){e.target.checked=!e.target.checked;return;}pushUndo();if(e.target.checked)refine(1);else{for(const s of st.strokes){s.ang=null;s.v++;}selUI();ill();draw();later();}};
-const setPress=v=>{if(st.busy)return false;pushUndo();st.brush.press=v;$('#press').checked=v;for(const s of st.strokes)s.v++;bump();draw();
+/* a stroke the pressure kept thin (a fatha, a hairline) is, with a fixed nib, a stroke of its own smaller brush, as in Illustrator */
+function pressToSize(on){for(const s of st.strokes){
+  if(!on){const q=s.pp.slice().sort((a,b)=>a-b),m=q[q.length>>1];s._sz0=s.sz??null;if(Math.abs(m-1)>.15)s.sz=+((s.sz||1)*m).toFixed(3);}
+  else if('_sz0' in s){s.sz=s._sz0;delete s._sz0;}}}
+const setPress=v=>{if(st.busy)return false;pushUndo();st.brush.press=v;$('#press').checked=v;pressToSize(v);for(const s of st.strokes)s.v++;bump();draw();
   /* the paths were fitted for the other pen: fit them again for this one, as the designer would redraw with a fixed nib */
   if(st.strokes.length&&st.mask)refine(2);else later();return true;};
 $('#press').onchange=e=>{if(!setPress(e.target.checked))e.target.checked=!e.target.checked;};
@@ -1273,7 +1329,7 @@ $('#cSpn').onclick=()=>{const L=brushes(),pr=st.brush.press,ill=st.iouIll!=null?
     pr?`المسارات مجمّعة حسب الفرشاة، وتحتها دليل باهت للشكل الحقيقي. تنبيه: Illustrator لا ينقل الضغط، فالفرشاة الثابتة تعطي ${ill}؛ عدّل الأطراف بأداة Width فوق الدليل، أو استعمل وضع «كما في الفيديو».`
       :`المسارات مجمّعة حسب الفرشاة (وضع «كما في الفيديو»: ما تراه هنا هو ما سيظهر في Illustrator، ${ill}).`);};
 /* bump whenever analysis changes: projects saved by an older engine are re-analysed on open, so nobody keeps looking at old results */
-const ENGINE=13;
+const ENGINE=14;
 const proj=()=>({v:ENGINE,W:st.W,H:st.H,bw:st.bw,brush:st.brush,fit:st.fit,strokes:st.strokes.map(pack)});
 $('#cJson').onclick=()=>copy(JSON.stringify(proj()),'المشروع:');
 $('#lJson').onclick=()=>{try{const o=JSON.parse($('#out').value);if(!o.strokes||!o.brush)throw 0;pushUndo();
@@ -1290,14 +1346,18 @@ function chooseMethod(){
   if(md!=='auto'){analyze(md);st.method=md;st.methodIou=null;return;}
   analyze('pen');const a=iouHalf(),snap={strokes:st.strokes.map(cl),brush:{...st.brush},fit:{...st.fit}};
   analyze('press');const b=iouHalf();
-  if(a>=b){st.strokes=snap.strokes;st.brush=snap.brush;st.fit=snap.fit;bump();}
-  st.method=a>=b?'pen':'press';st.methodIou={pen:a,press:b};
+  const pen=a>=b;if(pen){st.strokes=snap.strokes;st.brush=snap.brush;st.fit=snap.fit;bump();}
+  st.method=pen?'pen':'press';st.methodIou={pen:a,press:b};
 }
 function runAnalysis(gt){
   status('جارٍ استخراج الهيكل وقياس السُّمك…');stopAnim();
-  setTimeout(()=>{try{const t0=performance.now(),keepP=st.brush.press!==false;chooseMethod();if(!keepP){st.brush.press=false;$('#press').checked=false;}st.gt=gt||null;st.sel=-1;st.view.ink=false;$('#vInk').checked=false;bump();syncBrush();selUI();measure();draw();
+  setTimeout(()=>{try{const t0=performance.now(),keepP=st.brush.press!==false;chooseMethod();$('#press').checked=!!keepP;st.gt=gt||null;st.sel=-1;st.view.ink=false;$('#vInk').checked=false;bump();syncBrush();selUI();measure();draw();
       const MN={pen:'قلم مسطح',press:'قلم أكثر استدارة بالضغط'};$('#methodv').textContent=st.methodIou?`جُرّبت الطريقتان: القلم المسطح ${(st.methodIou.pen*100).toFixed(1)}% · الأكثر استدارة ${(st.methodIou.press*100).toFixed(1)}% ← اختير «${MN[st.method]}».`:`الطريقة: ${MN[st.method]}.`;
-      status(`استُخرجت ${st.strokes.length} ضربة في ${Math.round(performance.now()-t0)} ms. جارٍ تحسين الدقة…`);refine(3);}
+      status(`استُخرجت ${st.strokes.length} ضربة في ${Math.round(performance.now()-t0)} ms. جارٍ تحسين الدقة…`);
+      /* fixed nib (as in the videos): the paths are first refined with pressure, which settles where each stroke is thin or thick;
+         that becomes each stroke's own brush size, then the paths are refined again for the fixed nib */
+      if(keepP)refine(3);else refine(3,true).then(ok=>{if(ok===undefined&&st.busy)return;st.brush.press=false;$('#press').checked=false;pressToSize(false);for(const s of st.strokes)s.v++;bump();
+        if(ok===false)refine(2);else{measure();try{fixShape();fixHud();}catch(e){}draw();save();}});}
     catch(err){console.error(err);status('تعذّر التحليل: '+err.message);}},30);
 }
 function loadImage(src,gt){status('جارٍ قراءة الصورة…');setTimeout(()=>{try{prep(src);if(gt)gt={...gt,size:+(gt.size*st.T).toFixed(1)};st.undo=[];st.redo=[];runAnalysis(gt);}catch(err){console.error(err);status('تعذّر التحليل: '+err.message);}},20);}
