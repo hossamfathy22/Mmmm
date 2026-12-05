@@ -229,6 +229,7 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
         <h3>ما أضافته الأداة مما تعلّمناه</h3>
         <p><b>فرشاة لكل ضربة عند الحاجة:</b> قد يغيّر المصمم زاوية القلم أو استدارته لضربة واحدة. الأداة تقيس كل ضربة وحدها، ولا تعطيها فرشاة خاصة إلا إذا صار الرسم أقرب للأصل بها. تظهر كل فرشاة بلون في اللوحة وفي قائمة «الفرش المستخدمة»، ويمكنك تعديل زاوية الضربة المحددة واستدارتها وحجمها.</p>
         <p><b>فرشاة لكل جزء من الشعار:</b> كثيراً ما تُكتب الكلمة بقلم عريض والسطر تحتها (مثل «SALON» أو «TURKIANA») بقلم رفيع مستدير. الأداة تقسم الشعار إلى أسطر بينها فراغ، وتقيس فرشاة كل سطر بحجمها، وتأخذ الفرشاة الرئيسية من الجزء الأكبر.</p>
+        <p><b>النقاط:</b> النقطة دفعة قصيرة واحدة بالقلم، فتخرج معيّناً أو مربعاً. وإذا كانت مرسومة بزاوية قلم غير زاوية الكلمة أخذت زاويتها الخاصة. والنقطتان المتلاصقتان تُفصلان وتُرسم كل واحدة وحدها.</p>
         <p><b>لقطة شاشة كاملة:</b> يمكنك رفع لقطة من Illustrator أو الهاتف كما هي؛ الأداة تتجاهل أشرطة البرنامج وخطوط الإطار وتأخذ الشعار وحده.</p>
         <p><b>نقاط أقل دون ضياع التفاصيل:</b> لا تُدمج نقطتان إلا إذا لم يتغيّر حبر الضربة أكثر من 2%.</p>
         <p><b>اليد الثابتة:</b> الخط المستقيم يُرسم مستقيماً تماماً بمقبضين على امتداده، والمقبضان عند كل نقطة على استقامة واحدة فلا تنكسر المنحنيات. الخطوط القريبة من الأفقي أو العمودي تُضبط عليه، والخطوط المتقاربة الميل تُجعل متوازية.</p>
@@ -571,19 +572,37 @@ function makeStroke(L,nb,lab){
 /* small isolated marks (dots, hamza): try straight nib strokes in every direction, keep whichever matches its blob best */
 function fitMarks(S,lab,nb){
   const mid=s=>{const g=sampleStroke(s,2),o=g[g.length>>1];return lab.lab[Math.round(o.y-.5)*st.W+Math.round(o.x-.5)];},ids=S.map(mid),cnt=new Map();
-  ids.forEach(i=>cnt.set(i,(cnt.get(i)||0)+1));
-  return S.map((s,k)=>{const id=ids[k];if(id==null||id<0||cnt.get(id)!==1)return s;const g=sampleStroke(s,1);if(g[g.length-1].s>1.6*st.brush.size)return s;
-    let x0=1e9,y0=1e9,x1=-1,y1=-1,cx=0,cy=0,area=0;
-    for(let i=0;i<lab.lab.length;i++)if(lab.lab[i]===id){const x=i%st.W,y=i/st.W|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);cx+=x;cy+=y;area++;}
-    cx=cx/area+.5;cy=cy/area+.5;const m=Math.ceil(nb.A)+4,w=x1-x0+1+2*m,h=y1-y0+1+2*m,c=mk(w,h),x=ctx2(c),loc=new Uint8Array(w*h);
-    for(let yy=y0;yy<=y1;yy++)for(let xx=x0;xx<=x1;xx++)if(lab.lab[yy*st.W+xx]===id)loc[(yy-y0+m)*w+xx-x0+m]=1;
-    const score=t=>{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);x.setTransform(1,0,0,1,m-x0,m-y0);x.fill(new Path2D(strokeD(sampleStroke(t,.7),st.brush,true)));
+  ids.forEach(i=>cnt.set(i,(cnt.get(i)||0)+1));const W=st.W,e=Math.PI*nb.A*nb.B;
+  const line=(cx,cy,dg,L,kk)=>{const dx=Math.cos(dg*D2R),dy=-Math.sin(dg*D2R);return{pts:[[cx-dx*L/2,cy-dy*L/2],[cx-dx*L/6,cy-dy*L/6],[cx+dx*L/6,cy+dy*L/6],[cx+dx*L/2,cy+dy*L/2]].map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]),pp:Array(NP).fill(+kk.toFixed(3)),ax:[],v:0};};
+  /* a dot is one short push of the pen: the nib set down and moved a little, which leaves a parallelogram (a diamond when the nib is turned for it).
+     The main pen angle comes first; a dot gets its own pen angle only if that draws it clearly better */
+  const fitBlob=(px,s0)=>{let x0=1e9,y0=1e9,x1=-1,y1=-1,cx=0,cy=0;for(const i of px){const x=i%W,y=i/W|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);cx+=x;cy+=y;}
+    const area=px.length;cx=cx/area+.5;cy=cy/area+.5;const m=Math.ceil(nb.A)+4,w=x1-x0+1+2*m,h=y1-y0+1+2*m,c=mk(w,h),x=ctx2(c),loc=new Uint8Array(w*h);
+    for(const i of px)loc[((i/W|0)-y0+m)*w+i%W-x0+m]=1;
+    const score=t=>{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);x.setTransform(1,0,0,1,m-x0,m-y0);x.fill(new Path2D(strokeD(sampleStroke(t,.7),t.ang!=null?{...st.brush,ang:t.ang}:st.brush,true)));
       const d=x.getImageData(0,0,w,h).data;let I=0,U=0;for(let i=0;i<w*h;i++){const a=d[i*4+3]>127,b=loc[i];if(a&&b)I++;if(a||b)U++;}return U?I/U:0;};
-    const line=(dg,L,kk)=>{const dx=Math.cos(dg*D2R),dy=-Math.sin(dg*D2R);return{pts:[[cx-dx*L/2,cy-dy*L/2],[cx-dx*L/6,cy-dy*L/6],[cx+dx*L/6,cy+dy*L/6],[cx+dx*L/2,cy+dy*L/2]].map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]),pp:Array(NP).fill(+kk.toFixed(3)),ax:[],v:0};};
-    let best={t:s,v:score(s)};const e=Math.PI*nb.A*nb.B;
-    for(let dg=0;dg<180;dg+=6){let L=(area-e)/wModel(nb,dg*D2R),kk=1;if(L<1){L=1;kk=Math.max(.2,Math.sqrt(area/e));}const t=line(dg,L,kk),v=score(t);if(v>best.v)best={t,v,dg,L,kk};}
-    if(best.dg!=null)for(let it=0;it<2;it++)for(const[dd,fl,fk]of[[3,1,1],[-3,1,1],[0,1.12,1],[0,.89,1],[0,1,1.08],[0,1,.93]]){const b=best,t=line(b.dg+dd,b.L*fl,Math.min(1.6,b.kk*fk)),v=score(t);if(v>b.v)best={t,v,dg:b.dg+dd,L:b.L*fl,kk:Math.min(1.6,b.kk*fk)};}
-    return best.t;});
+    const search=a=>{const nb2=a==null?nb:nib({...st.brush,ang:a});let b={v:-1};const mkT=(dg,L,kk)=>{const t=line(cx,cy,dg,L,kk);if(a!=null)t.ang=+a.toFixed(1);return t;};
+      for(let dg=0;dg<180;dg+=6){let L=(area-e)/wModel(nb2,dg*D2R),kk=1;if(L<1){L=1;kk=Math.max(.2,Math.sqrt(area/e));}const t=mkT(dg,L,kk),v=score(t);if(v>b.v)b={t,v,dg,L,kk};}
+      for(let it=0;it<3;it++)for(const[dd,fl,fk]of[[3,1,1],[-3,1,1],[1,1,1],[-1,1,1],[0,1.12,1],[0,.89,1],[0,1,1.08],[0,1,.93]]){const t=mkT(b.dg+dd,b.L*fl,Math.min(1.6,b.kk*fk)),v=score(t);if(v>b.v)b={t,v,dg:b.dg+dd,L:b.L*fl,kk:Math.min(1.6,b.kk*fk)};}
+      return b;};
+    let best=s0?{t:s0,v:score(s0)}:{v:-1};const m0=search(null);if(m0.v>best.v)best=m0;
+    if(best.v<.9){let ob=null;for(let a=-85;a<=90;a+=10){if(Math.abs(((a-st.brush.ang+90)%180+180)%180-90)<6)continue;const o=search(a);if(!ob||o.v>ob.v)ob=o;}
+      if(ob){for(const d of[4,-4,2,-2,1,-1]){const o=search(ob.t.ang+d);if(o.v>ob.v)ob=o;}if(ob.v>best.v+.04)best=ob;}}
+    return best;};
+  const out=[];
+  S.forEach((s,k)=>{const id=ids[k];if(id==null||id<0||cnt.get(id)!==1){out.push(s);return;}const g=sampleStroke(s,1),len=g[g.length-1].s,pp=s.pp,mi=pp.indexOf(Math.min(...pp.slice(3,NP-3))),
+      waist=mi>2&&mi<NP-3&&pp[mi]<.7*Math.min(Math.max(...pp.slice(0,mi)),Math.max(...pp.slice(mi+1)));
+    if(len>1.6*st.brush.size&&!(waist&&len<=3.5*st.brush.size)){out.push(s);return;}
+    const px=[];for(let i=0;i<lab.lab.length;i++)if(lab.lab[i]===id)px.push(i);
+    const one=len>1.6*st.brush.size?{t:s,v:0}:fitBlob(px,s);
+    /* two dots that touch read as one blob with a waist: cut it at the waist and give each dot its own push of the pen */
+    if(waist){
+      const o=g[Math.round(mi/(NP-1)*(g.length-1))],a=g[Math.max(0,Math.round(mi/(NP-1)*(g.length-1))-2)],b=g[Math.min(g.length-1,Math.round(mi/(NP-1)*(g.length-1))+2)],tx=b.x-a.x,ty=b.y-a.y;
+      const A=[],B=[];for(const i of px)((i%W+.5-o.x)*tx+((i/W|0)+.5-o.y)*ty<0?A:B).push(i);
+      if(A.length>.15*px.length&&B.length>.15*px.length){const fa=fitBlob(A),fb=fitBlob(B),v2=(fa.v*A.length+fb.v*B.length)/px.length;
+        if(v2>one.v+.03&&fa.v>.6&&fb.v>.6){out.push(fa.t,fb.t);return;}}}
+    out.push(one.t);});
+  return out;
 }
 function order(S){
   const info=S.map(s=>{const P=s.pts;let mx=-1e9,len=0;for(const q of P)mx=Math.max(mx,q[0]);for(let i=3;i<P.length;i+=3)len+=V.len(V.sub(P[i],P[i-3]));return{s,mx,len};});
@@ -606,7 +625,7 @@ function analyze(){
   const midY=L=>{const P=L.pts;return P[P.length>>1][1];},bandOf=L=>{const y=midY(L);let b=0;bands.forEach((r,k)=>{if(y>=r[0]-gapMin&&y<=r[1]+gapMin)b=k;});return b;};
   const lb=lines.map(bandOf),bfit=bands.map((_,k)=>{const S=[];lines.forEach((L,i)=>{if(lb[i]===k)for(const o of L.smp)if(o.ok)S.push(o);});const B=nibBins(S);return B.length>=6&&S.length>=40?{...fitBins(B),B,n:S.length}:null;});
   bfit.forEach((f,k)=>{if(f){f.ink=0;for(let y=bands[k][0];y<=bands[k][1];y++)f.ink+=rows[y];}});
-  if(bfit.filter(Boolean).length>=2){const m=bfit.reduce((a,b)=>b&&(!a||b.ink>a.ink)?b:a,null);fitAll={ang:m.ang,round:m.round,size:m.size,c:m.c};}
+  let mb=-1;if(bfit.filter(Boolean).length>=2){const m=bfit.reduce((a,b)=>b&&(!a||b.ink>a.ink)?b:a,null);mb=bfit.indexOf(m);fitAll={ang:m.ang,round:m.round,size:m.size,c:m.c};}
   const bandCand=bfit.map(f=>{if(!f||bfit.filter(Boolean).length<2)return null;const g=nibEval(f.B,fitAll.ang*D2R,fitAll.round);
     const dA=Math.abs(((f.ang-fitAll.ang+90)%180+180)%180-90),dR=Math.abs(Math.log(f.round/fitAll.round)),dS=Math.abs(Math.log(f.size/fitAll.size));
     return f.round>=.05&&(f.c<.7*g.c&&(dA>8||dR>Math.log(1.5))||dS>Math.log(1.35))?{ang:f.ang,round:f.round,size:f.size}:null;});
@@ -632,8 +651,8 @@ function analyze(){
      then read the main brush again from the other strokes only */
   const keep=new Set(),bg=bands.map(()=>[0,0]);st.strokes.forEach((s,k)=>{if(!s.alt)return;const sc=scorer(k),d=sc(s)-sc(s.alt);
     if(bandCand[lb[s.li]]&&cand[s.li]===bandCand[lb[s.li]]){bg[lb[s.li]][0]+=d;bg[lb[s.li]][1]++;}else if(d>.003)keep.add(s.li);});
-  lines.forEach((L,i)=>{const b=bg[lb[i]];if(cand[i]&&cand[i]===bandCand[lb[i]]&&b[1]&&b[0]/b[1]>.002)keep.add(i);});
-  if(keep.size){const rest=[];lines.forEach((L,i)=>{if(!keep.has(i))for(const o of L.smp)if(o.ok)rest.push(o);});const own=cand.map((c,i)=>keep.has(i)?c:null);own.band=true;build(rest.length>40?fitNib(rest):fitAll,own);}
+  lines.forEach((L,i)=>{const b=bg[lb[i]];if(cand[i]&&cand[i]===bandCand[lb[i]]&&b[1]&&(b[0]/b[1]>.0002||b[0]>0&&cand[i].size<.3*st.brush.size))keep.add(i);});
+  if(keep.size){const rest=[];lines.forEach((L,i)=>{if(!keep.has(i)&&(mb<0||lb[i]===mb))for(const o of L.smp)if(o.ok)rest.push(o);});const own=cand.map((c,i)=>keep.has(i)?c:null);own.band=true;build(rest.length>40?fitNib(rest):fitAll,own);}
   else if(cand.some(Boolean))build(fitAll,cand.map(()=>null));
   for(const t of st.strokes){delete t.alt;delete t.li;}unifyBrushes();
 }
@@ -809,7 +828,9 @@ async function refine(rounds){
   if(!st.cancel){status('اليد الثابتة: خطوط مستقيمة تمامًا، ووصلات ناعمة، وخطوط موازية للإرشاد…');await tick();
     for(let k=0;k<st.strokes.length;k++)steadyStroke(k);for(let r=0;r<4&&snapAngles();r++);for(let k=0;k<st.strokes.length;k++)steadyStroke(k);}
   /* a stroke that adds almost nothing (a stray loop around a cursor or a speck) is not part of the writing */
-  if(!st.cancel){let base=iouHalf();for(let k=st.strokes.length-1;k>=0;k--){const s=st.strokes.splice(k,1)[0];const v=iouHalf();if(v>=base-.002){base=v;if(st.sel>=k)st.sel=-1;}else st.strokes.splice(k,0,s);}}
+  /* the bar scales with the stroke: a small letter of a tagline adds little to the whole, yet it is real writing if it adds a fair share of its own ink */
+  if(!st.cancel){let base=iouHalf();const U=counts(.5)[1]||1;for(let k=st.strokes.length-1;k>=0;k--){const s=st.strokes.splice(k,1)[0],b=BR(s),own=strokeLen(s)*b.size*Math.max(.15,b.round)*(s.pp.reduce((a,v)=>a+v,0)/NP)/4/U;
+    const v=iouHalf();if(v>=base-Math.min(.002,.25*own)){base=v;if(st.sel>=k)st.sel=-1;}else st.strokes.splice(k,0,s);}}
   b.ang=+b.ang.toFixed(2);b.size=+b.size.toFixed(2);b.round=+b.round.toFixed(3);unifyBrushes();
   for(const s of st.strokes)s.v++;bump();st.busy=false;const cx=st.cancel;st.cancel=false;$('#refine').textContent='تحسين الدقة';syncBrush();selUI();measure();draw();save();
   status(`${cx?'أُوقف التحسين':'جاهز'}: ${st.strokes.length} ضربة (${((performance.now()-t0)/1000).toFixed(1)} ث). اضغط «ارسم» لمشاهدة الرسم، أو اضغط على ضربة لتعديلها.`);
@@ -969,12 +990,12 @@ function drawNib(){const nb=nib(st.brush),c=80,R=62,mw=Math.max(2*nb.A,1e-6);let
   <text x="80" y="154" text-anchor="middle" font-size="11" fill="var(--mut)">السُّمك حسب اتجاه الحركة</text>`;}
 /* a designer switches between a few brushes, not one per stroke: strokes whose own nib is within a few degrees and a little roundness of another share one brush,
    and one that is that close to the main brush simply follows it */
-function unifyBrushes(){const m=st.brush,near=(a,r,b,q)=>Math.abs(((a-b+90)%180+180)%180-90)<=5&&Math.abs(Math.log(r/q))<=Math.log(1.25);
-  const own=st.strokes.filter(s=>s.ang!=null||s.rnd!=null);
-  for(const s of own){const a=s.ang??m.ang,r=s.rnd??m.round;if(near(a,r,m.ang,m.round)){s.ang=null;s.rnd=null;s.v++;}}
-  const G=[];for(const s of st.strokes.filter(s=>s.ang!=null||s.rnd!=null)){const a=s.ang??m.ang,r=s.rnd??m.round;let g=G.find(g=>near(a,r,g.a,g.r));if(!g){g={a,r,S:[]};G.push(g);}g.S.push(s);
-    g.a=g.S.reduce((t,u)=>t+(u.ang??m.ang),0)/g.S.length;g.r=Math.exp(g.S.reduce((t,u)=>t+Math.log(u.rnd??m.round),0)/g.S.length);}
-  for(const g of G)for(const s of g.S){s.ang=+g.a.toFixed(1);s.rnd=+g.r.toFixed(3);s.v++;}}
+function unifyBrushes(){const m=st.brush,Z=s=>s.sz??1,own=s=>s.ang!=null||s.rnd!=null||s.sz!=null,
+    near=(a,r,z,b,q,y)=>Math.abs(((a-b+90)%180+180)%180-90)<=6&&Math.abs(Math.log(r/q))<=Math.log(1.25)&&Math.abs(Math.log(z/y))<=Math.log(1.25);
+  for(const s of st.strokes.filter(own)){const a=s.ang??m.ang,r=s.rnd??m.round;if(near(a,r,Z(s),m.ang,m.round,1)){s.ang=null;s.rnd=null;s.sz=null;s.v++;}}
+  const G=[];for(const s of st.strokes.filter(own)){const a=s.ang??m.ang,r=s.rnd??m.round,z=Z(s);let g=G.find(g=>near(a,r,z,g.a,g.r,g.z));if(!g){g={a,r,z,S:[]};G.push(g);}g.S.push(s);
+    g.a=g.S.reduce((t,u)=>t+(u.ang??m.ang),0)/g.S.length;g.r=Math.exp(g.S.reduce((t,u)=>t+Math.log(u.rnd??m.round),0)/g.S.length);g.z=Math.exp(g.S.reduce((t,u)=>t+Math.log(Z(u)),0)/g.S.length);}
+  for(const g of G)for(const s of g.S){s.ang=+g.a.toFixed(1);s.rnd=+g.r.toFixed(3);s.sz=Math.abs(Math.log(g.z))<.01?null:+g.z.toFixed(3);s.v++;}}
 /* the brushes the logo uses, as Illustrator would need them: the main one, then every stroke that was drawn with other settings */
 function brushes(){const L=[];st.strokes.forEach((s,i)=>{const b=BR(s),k=`${b.ang.toFixed(1)}|${Math.round(b.round*100)}|${b.size.toFixed(1)}`;let e=L.find(o=>o.k===k);if(!e){e={k,b,ids:[]};L.push(e);}e.ids.push(i+1);});
   const m=st.brush,mk=`${m.ang.toFixed(1)}|${Math.round(m.round*100)}|${m.size.toFixed(1)}`;L.sort((u,v)=>(v.k===mk)-(u.k===mk));return L;}
@@ -996,7 +1017,7 @@ $('#cOut').onclick=()=>copy(`${svgHead()}<g fill="#000" fill-rule="nonzero">\n${
 $('#cSpn').onclick=()=>{const L=brushes();
   copy(`${svgHead()}\n${L.map((o,j)=>`<!-- Brush ${j+1}: Calligraphic Brush, Angle ${o.b.ang.toFixed(1)}deg, Roundness ${Math.round(o.b.round*100)}%, Size ${ptS(toPt(o.b.size))} at ${$('#mm').value} mm -->\n<g id="brush-${j+1}" fill="none" stroke="#000" stroke-width="1" data-angle="${o.b.ang.toFixed(1)}" data-roundness="${Math.round(o.b.round*100)}">\n${o.ids.map(i=>`<path id="stroke-${i}" d="${spineD(st.strokes[i-1])}"/>`).join('\n')}\n</g>`).join('\n')}\n</svg>`,'المسارات مجمّعة حسب الفرشاة:');};
 /* bump whenever analysis changes: projects saved by an older engine are re-analysed on open, so nobody keeps looking at old results */
-const ENGINE=9;
+const ENGINE=10;
 const proj=()=>({v:ENGINE,W:st.W,H:st.H,bw:st.bw,brush:st.brush,fit:st.fit,strokes:st.strokes.map(pack)});
 $('#cJson').onclick=()=>copy(JSON.stringify(proj()),'المشروع:');
 $('#lJson').onclick=()=>{try{const o=JSON.parse($('#out').value);if(!o.strokes||!o.brush)throw 0;pushUndo();

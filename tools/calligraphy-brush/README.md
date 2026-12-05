@@ -25,6 +25,9 @@ Single-file tool (`index.html`, no build, runs in the browser).
    - per-band brushes: the logo is split into bands of writing separated by clear space (a word and a tagline); each band's nib is
      read on its own, including its size, the main brush comes from the band with the most ink, and a band keeps its own brush
      if its strokes are drawn better with it on the whole.
+   - dots: each dot is one short push of the pen (a parallelogram); a dot may take its own pen angle when that draws it clearly
+     better (diamond dots), and two touching dots are cut at their waist and drawn separately;
+   - pruning scales with the stroke, so the small letters of a tagline are kept.
    Saved projects from an older engine are re-analysed on open.
 
 Screenshots: app bars (solid blocks touching the edge across the picture), frame and ruler lines are dropped, and only the biggest
