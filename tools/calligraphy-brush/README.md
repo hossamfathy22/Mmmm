@@ -37,6 +37,11 @@ Strokes are ordered line by line from the top: Arabic right to left with the pie
 then detached marks (dots, damma, hamza); Latin lines (many separate letters of even height) left to right. Short strokes are left
 alone by the steady-hand step.
 
+Letters: inside each word part (one piece of ink) of an Arabic line, a column holding only the thin joining stroke on the baseline
+(one run, on the baseline, no thicker than the joins, with enough ink on both sides) is a border between two letters, as in Arabic
+OCR. Each stroke belongs to the letter where the pen starts it; main strokes are ordered word part by word part from the right,
+letter by letter, and from the top inside a letter. The borders can be shown on the canvas.
+
 Reading the pen: auto tries both the strict flat-pen reading (one median width per direction, as in the videos) and the first
 engine's reading (every sample weighted, robust; a rounder nib with more pressure, better for designed lettering) and keeps the one
 whose drawing matches the logo better; it can also be chosen by hand.

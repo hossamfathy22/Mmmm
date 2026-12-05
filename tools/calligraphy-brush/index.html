@@ -139,6 +139,7 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
         <label class="chk"><input type="checkbox" id="vInk"> تعبئة نهائية</label>
         <label class="chk"><input type="checkbox" id="vDiff"> مقارنة بالأصل</label>
         <label class="chk"><input type="checkbox" id="vGuide" checked> خطوط الإرشاد</label>
+        <label class="chk"><input type="checkbox" id="vCells" checked> حدود الحروف</label>
       </div>
     </section>
 
@@ -244,6 +245,7 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
         <ul>
           <li><b>رفع القلم عند الزاوية الحادة:</b> رأس حرف A، ومرفق «ك» (ضربة عليا وضربة سفلى)، وحيث تخرج الألف من السطر.</li>
           <li><b>الألف والقوائم ضربة مستقلة من الأعلى</b>، وكذلك رأس «ر» يبدأ منه القلم.</li>
+          <li><b>تقسيم الكلمة إلى حروف:</b> الحروف العربية تتصل بخط رفيع على السطر؛ فالعمود الذي ليس فيه إلا هذا الخط الواصل حدٌّ بين حرفين (يظهر خطًّا أحمر متقطعًا عند تفعيل «حدود الحروف»). كل ضربة تنتمي إلى الحرف الذي تبدأ منه، فتُرسم الكلمة حرفًا حرفًا من اليمين، وداخل الحرف من الأعلى: في «تركيانا» التاء ثم الراء من رأسها ثم الكاف بضرباتها الثلاث ثم سنّ الياء ثم الألف من أعلى ثم النون ثم الألف.</li>
           <li><b>الترتيب:</b> السطر العلوي أولًا؛ العربي من اليمين إلى اليسار والحرف بأجزائه متتالية على مسار القلم، ثم النقاط والحركات والشرطات. السطر اللاتيني من اليسار إلى اليمين حرفًا حرفًا.</li>
           <li><b>المنحنى المستدير لا يُقطع:</b> لفّة «كالا» وكأس النون ورأس الواو تبقى ضربة واحدة، وكذلك الطرف القصير المعقوف.</li>
           <li><b>اليد الثابتة لا تمسّ الضربات القصيرة</b> (سنّ النون والياء ورؤوس الحروف) حتى تبقى بشكلها.</li>
@@ -288,7 +290,7 @@ const D2R=Math.PI/180,NP=20;
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
 const ctx2=c=>c.getContext('2d',{willReadFrequently:true});
 const st={W:0,H:0,mask:null,maskH:null,origC:null,diffC:null,bw:1,brush:{ang:35,round:.12,size:40,press:true},fit:null,gt:null,
-  strokes:[],sel:-1,mode:'edit',view:{orig:true,spine:true,ink:false,diff:false,guide:true,fix:false},anim:{on:false,playing:false,k:0,u:1,last:0,hold:0,speed:1},
+  strokes:[],sel:-1,mode:'edit',view:{orig:true,spine:true,ink:false,diff:false,guide:true,fix:false,cells:true},anim:{on:false,playing:false,k:0,u:1,last:0,hold:0,speed:1},
   undo:[],redo:[],iou:null,busy:false,vt:{sc:1,ox:0,oy:0}};
 const status=t=>{$('#status').textContent=t;};
 
@@ -672,7 +674,27 @@ function fitMarks(S,lab,nb){
     out.push(one.t);});
   return out;
 }
-function order(S){
+/* ---------- a word into letters ----------
+   Arabic letters are joined by a thin stroke along the baseline. Inside each word part (one piece of ink), a column that holds nothing but that
+   joining stroke (one run of ink, on the baseline, no thicker than the joins) is a border between two letters, as in Arabic OCR */
+function letterCells(lab){
+  const{W,H,mask}=st,B=st.bands||[],sz=st.brush.size||10,out={cuts:new Map(),seps:[],box:new Map()};
+  const box=new Map();for(let i=0;i<W*H;i++){const l=lab.lab[i];if(l<0)continue;let b=box.get(l);if(!b){b=[W,H,-1,-1,0];box.set(l,b);}const x=i%W,y=i/W|0;if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;if(x>b[2])b[2]=x;if(y>b[3])b[3]=y;b[4]++;}
+  out.box=box;const mx=Math.max(1,...[...box.values()].map(b=>b[4]));
+  B.forEach(bd=>{if(bd.ltr)return;
+    let yb=bd.y0,best=-1;for(let y=bd.y0;y<=bd.y1;y++){let c=0;for(let x=0;x<W;x++)c+=mask[y*W+x];if(c>best){best=c;yb=y;}}bd.base=yb;
+    for(const[l,b]of box){const cy=(b[1]+b[3])/2;if(cy<bd.y0||cy>bd.y1||b[4]<.05*mx||b[2]-b[0]<1.5*sz)continue;
+      const col=[];for(let x=b[0];x<=b[2];x++){let n=0,a=-1,z=-1,runs=0,prev=0;for(let y=b[1];y<=b[3];y++){const on=lab.lab[y*W+x]===l?1:0;if(on){n++;if(a<0)a=y;z=y;if(!prev)runs++;}prev=on;}col.push({x,n,a,z,runs});}
+      const near=c=>c.runs===1&&Math.abs((c.a+c.z)/2-yb)<=.8*sz,lens=col.filter(near).map(c=>c.n).sort((a,b)=>a-b);if(!lens.length)continue;
+      const tb=lens[Math.floor(lens.length*.3)],ok=c=>near(c)&&c.n<=1.35*tb,cuts=[];
+      for(let i=0;i<col.length;){if(!ok(col[i])){i++;continue;}let j=i;while(j+1<col.length&&ok(col[j+1]))j++;const x=(col[i].x+col[j].x)/2;
+        /* a letter on each side: enough ink of this word part to the right of the border and to the left of it */
+        let rt=0;for(const c of col)if(c.x>x)rt+=c.n;const lt=b[4]-rt;
+        if(j-i>=2&&x-b[0]>.4*sz&&b[2]-x>.4*sz&&Math.min(lt,rt)>=Math.max(.12*b[4],.8*sz*sz*.5)){cuts.push(x);out.seps.push({x,y0:b[1],y1:b[3]});}i=j+1;}
+      out.cuts.set(l,cuts);}});
+  return out;
+}
+function order(S,lab){
   const B=st.bands&&st.bands.length?st.bands:[{y0:0,y1:st.H,ltr:false}];
   const info=S.map(s=>{const P=s.pts;let mx=-1e9,mn=1e9,len=0;for(const q of P){mx=Math.max(mx,q[0]);mn=Math.min(mn,q[0]);}for(let i=3;i<P.length;i+=3)len+=V.len(V.sub(P[i],P[i-3]));
     const g=sampleStroke(s,3),cy=g[g.length>>1].y;let bk=0,bd=1e9;B.forEach((o,k)=>{const d=cy<o.y0?o.y0-cy:cy>o.y1?cy-o.y1:0;if(d<bd){bd=d;bk=k;}});return{s,mx,mn,len,bk};});
@@ -683,10 +705,14 @@ function order(S){
   /* as the calligrapher writes: line by line from the top; in each line the main strokes in the script's direction, then its dots and marks */
   for(const o of info)o.mark=o.s.det!=null?o.s.det||o.len<=.5*mk:o.len<=mk;
   info.sort((u,v)=>(u.bk-v.bk)||(B[u.bk].ltr?(u.mn+u.mx)-(v.mn+v.mx):(u.mark-v.mark)||v.mx-u.mx));
-  /* pieces of one line cut where the pen was lifted stay together, in the order the pen went along the line (from the end the script starts from) */
-  const out=[],done=new Set();
-  for(const o of info){if(done.has(o))continue;const G=o.s.grp!=null&&!B[o.bk].ltr&&!o.mark?info.filter(v=>v.s.grp===o.s.grp&&!v.mark&&!done.has(v)):[o];
-    G.sort((u,v)=>(u.s.seq-v.s.seq)*(u.s.grev?-1:1));for(const v of G){done.add(v);out.push(v);}}
+  /* letter by letter: word parts from right to left, inside a word part its letters from right to left, inside a letter from the top;
+     a stroke belongs to the letter where the pen starts it. Latin lines and the marks keep the order above */
+  if(lab){const LC=letterCells(lab);st.cells=LC;const W=st.W;
+    for(const o of info){if(B[o.bk].ltr||o.mark)continue;const g=sampleStroke(o.s,1);let id=-1;for(const q of g){const l=lab.lab[Math.round(q.y-.5)*W+Math.round(q.x-.5)];if(l>=0){id=l;break;}}
+      const st0=o.s.pts[0],b=LC.box.get(id),cuts=LC.cuts.get(id)||[];o.comp=id;o.cr=b?b[2]:o.mx;o.cell=cuts.filter(x=>x>st0[0]).length;o.sy=st0[1];}
+    info.sort((u,v)=>{if(u.bk!==v.bk)return u.bk-v.bk;const L=B[u.bk].ltr;if(L)return(u.mn+u.mx)-(v.mn+v.mx);if(u.mark!==v.mark)return u.mark-v.mark;if(u.mark)return v.mx-u.mx;
+      if(u.comp!==v.comp)return v.cr-u.cr;if(u.cell!==v.cell)return u.cell-v.cell;return u.sy-v.sy;});}
+  const out=info;
   return out.map(o=>o.s);
 }
 function analyze(mode){
@@ -749,7 +775,7 @@ function analyze(mode){
       S.push({pts:[[cx-.5,cy],[cx-.2,cy],[cx+.2,cy],[cx+.5,cy]],pp:Array(NP).fill(1),ax:[],v:0});}
     /* a mark is ink of its own and small (a dot, a damma, a hamza): it is written after the letters; a tooth is part of the letter's ink */
     S=fitMarks(S,lab,nb);{const mx=Math.max(...lab.size),cnt=new Map(),ids=S.map(midId);ids.forEach(i=>cnt.set(i,(cnt.get(i)||0)+1));S.forEach((t,j)=>{const id=ids[j];t.det=id>=0&&cnt.get(id)===1&&lab.size[id]<.05*mx;});}
-    st.strokes=order(S);for(const t of st.strokes)delete t.det;bump();};
+    st.strokes=order(S,lab);for(const t of st.strokes)delete t.det;bump();};
   cand.band=true;build(fitAll,cand);
   /* keep a stroke's own brush only if it is drawn clearly better with it (a taper can look like another nib); a band keeps its brush if its strokes gain on the whole;
      then read the main brush again from the other strokes only */
@@ -957,7 +983,7 @@ function draw(){fitBox();
   else if(Vw.fix&&!A.on&&st.strokes.length){if(Vw.orig&&st.origC){x.globalAlpha=.12;x.drawImage(st.origC,0,0);x.globalAlpha=1;}drawFix(x,px);}
   else{
     if(Vw.orig&&st.origC&&st.mask){x.globalAlpha=ink?.08:.16;x.drawImage(st.origC,0,0);x.globalAlpha=1;}
-    if(Vw.guide&&!A.on)drawGuides(x,px);
+    if(Vw.guide&&!A.on)drawGuides(x,px);if(Vw.cells&&!A.on)drawCells(x,px);
     const bl=brushes(),bi=new Map();bl.forEach((o,j)=>o.ids.forEach(id=>bi.set(id-1,j)));
     let tip=null,tipM=0,tipB=st.brush;
     st.strokes.forEach((s,i)=>{if(A.on&&i>A.k)return;const g=geo(s);let path=g.path;
@@ -993,6 +1019,7 @@ function guides(){if(st.guides)return st.guides;const{W,H,mask}=st;if(!mask)retu
   /* a free-form logo has no real baseline: show one only when a row band clearly carries more ink than the rest */
   const rows=[...sm.slice(y0,y1+1)].sort((a,b)=>a-b),med=rows[rows.length>>1]||1,clear=v=>v>1.6*med;
   return st.guides={y0,y1,base:clear(sm[base])?base+.5:null,top:top>=0&&clear(sm[top])?top+.5:null,slant:sl};}
+function drawCells(x,px){if(!st.cells)return;x.save();x.strokeStyle='rgba(176,60,60,.75)';x.lineWidth=1.3*px;x.setLineDash([4*px,3*px]);for(const c of st.cells.seps)line(x,[c.x,c.y0-6],[c.x,c.y1+6]);x.restore();}
 function drawGuides(x,px){const g=guides();if(!g)return;x.save();x.lineWidth=px;x.strokeStyle='rgba(31,150,190,.55)';
   for(const y of[g.base,g.top])if(y!=null)line(x,[-st.W,y],[2*st.W,y]);
   x.strokeStyle='rgba(31,150,190,.28)';x.setLineDash([6*px,5*px]);for(const y of[g.y0,g.y1+1])line(x,[-st.W,y],[2*st.W,y]);x.setLineDash([]);
@@ -1167,7 +1194,7 @@ function ill(){const b=st.brush;
 $('#mm').oninput=ill;
 $('#refine').onclick=()=>{if(!st.busy)pushUndo();refine(3);};
 $('#reanal').onclick=()=>{if(!st.mask||st.busy)return;pushUndo();runAnalysis(st.gt);};
-for(const[id,k]of[['vOrig','orig'],['vSpine','spine'],['vInk','ink'],['vDiff','diff'],['vGuide','guide'],['vFix','fix']])$('#'+id).onchange=e=>{st.view[k]=e.target.checked;stopAnim();draw();};
+for(const[id,k]of[['vOrig','orig'],['vSpine','spine'],['vInk','ink'],['vDiff','diff'],['vGuide','guide'],['vFix','fix'],['vCells','cells']])$('#'+id).onchange=e=>{st.view[k]=e.target.checked;stopAnim();draw();};
 $('#play').onclick=play;$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);$('#speed').onchange=e=>{st.anim.speed=+e.target.value;};
 
 /* ---------- export / import ---------- */
@@ -1183,7 +1210,7 @@ $('#cOut').onclick=()=>copy(`${svgHead()}<g fill="#000" fill-rule="nonzero">\n${
 $('#cSpn').onclick=()=>{const L=brushes();
   copy(`${svgHead()}\n${L.map((o,j)=>`<!-- Brush ${j+1}: Calligraphic Brush, Angle ${o.b.ang.toFixed(1)}deg, Roundness ${Math.round(o.b.round*100)}%, Size ${ptS(toPt(o.b.size))} at ${$('#mm').value} mm -->\n<g id="brush-${j+1}" fill="none" stroke="#000" stroke-width="1" data-angle="${o.b.ang.toFixed(1)}" data-roundness="${Math.round(o.b.round*100)}">\n${o.ids.map(i=>`<path id="stroke-${i}" d="${spineD(st.strokes[i-1])}"/>`).join('\n')}\n</g>`).join('\n')}\n</svg>`,'المسارات مجمّعة حسب الفرشاة:');};
 /* bump whenever analysis changes: projects saved by an older engine are re-analysed on open, so nobody keeps looking at old results */
-const ENGINE=12;
+const ENGINE=13;
 const proj=()=>({v:ENGINE,W:st.W,H:st.H,bw:st.bw,brush:st.brush,fit:st.fit,strokes:st.strokes.map(pack)});
 $('#cJson').onclick=()=>copy(JSON.stringify(proj()),'المشروع:');
 $('#lJson').onclick=()=>{try{const o=JSON.parse($('#out').value);if(!o.strokes||!o.brush)throw 0;pushUndo();
