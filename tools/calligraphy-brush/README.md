@@ -77,13 +77,17 @@ Tests: `node tests/run.js [images-dir]` draws the demo and each logo listed in t
 
 Fixed nib by default (as in the videos): the analysis is refined with pressure first (it settles where each stroke is thin), each
 stroke's median pressure then becomes its own brush size (a fatha or a hairline gets a smaller brush), and the paths are refined again
-for the fixed nib: ends are lengthened or shortened along the stroke, a short entry or exit turn is added where it helps (the wedge of
-an alif head), and short straight strokes are added where the fixed nib never reaches. Measured on the test logos, the number that
-Illustrator gives rose everywhere, e.g. Turkiana 77.3% → 86.8%, Calla screenshot 57.8% → 77.7%, Thamania 75.5% → 86.9%. Pressure is
-still available as an option.
+for the fixed nib: ends are lengthened or shortened along the stroke. What the fixed nib cannot reach is left to the final correction,
+as the designer does, rather than patched with short strokes (tried: they raised the match but broke the flow of the line). Measured on
+the test logos, the number that Illustrator gives rose, e.g. Turkiana 77.3% → 86.8%, Thamania 75.5% → 86.9%. Pressure is still an option.
 
 Truth benchmark: `node tests/truth.js [images-dir] [--n=4] [--update]` redraws real writing movements (the demo's strokes and the
 spines read from each local logo) with a random brush of known angle, roundness and size, with and without pressure, and compares the
 brush the tool reads with the true one. It showed angle within about 1°, size within a few percent, and roundness read too round
 (median 23%) because refining let the match round the nib up; refining now keeps roundness within 5% and angle within 1.5° of the
 first reading (roundness error about halved, at a cost of at most 0.4 points of match).
+
+Reading the pen, revised: the brush is now read with the flat pen of the videos by default. Choosing between the two readings by how well
+the drawing matches let the rounder reading win while pressure hid its error; on the truth benchmark (44 runs) the flat pen alone gives
+roundness 11.7% median error (was 18.1%), angle 1.0° (was 1.3°). The aim of the tool is the right brush for any logo, not the closest
+copy of one logo. The remaining large errors are very thin nibs (hairlines of 3–5 px), at the limit of the picture's resolution.

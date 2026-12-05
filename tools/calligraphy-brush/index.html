@@ -126,7 +126,7 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
       <div class="row"><label for="ang">الزاوية</label><input type="range" id="ang" min="-90" max="90" step=".5"><input type="number" id="angN" min="-90" max="90" step=".5" aria-label="الزاوية بالدرجات"></div>
       <div class="row"><label for="rnd">الاستدارة %</label><input type="range" id="rnd" min="2" max="100" step="1"><input type="number" id="rndN" min="2" max="100" step="1" aria-label="الاستدارة بالمئة"></div>
       <div class="row"><label for="siz">الحجم px</label><input type="range" id="siz" min="2" max="160" step=".5"><input type="number" id="sizN" min="1" max="400" step=".5" aria-label="الحجم بالبكسل"></div>
-      <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="method">قراءة القلم</label><select id="method"><option value="auto" selected>تلقائي: الأقرب للشعار</option><option value="pen">قلم مسطح كما في الفيديوهات</option><option value="press">قلم أكثر استدارة بالضغط (المحرك الأول)</option></select></div>
+      <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="method">قراءة القلم</label><select id="method"><option value="auto" selected>تلقائي: القلم المسطح (الأدق في قراءة الفرشاة)</option><option value="pen">قلم مسطح كما في الفيديوهات</option><option value="press">قلم أكثر استدارة بالضغط (المحرك الأول)</option></select></div>
       <p class="small" id="methodv"></p>
       <label class="chk"><input type="checkbox" id="press"> الضغط: ترقيق الأطراف لكل ضربة (أنعم في الأداة، لكنه لا ينتقل إلى Illustrator؛ المطفأ هو «كما في الفيديو»)</label>
       <label class="chk"><input type="checkbox" id="perAng"> زاوية سنّ خاصة لكل ضربة (عند تحسين الدقة)</label>
@@ -275,8 +275,8 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
       <article>
         <h3>الرقم الصادق: ماذا سيظهر في Illustrator؟</h3>
         <p>الفرشاة الخطية في Illustrator سنّ ثابت: الزاوية والاستدارة والحجم، بلا ضغط إلا مع قلم لوحي. أما الأداة فترقّق أطراف كل ضربة بالضغط لتقترب من الأصل. لذلك تعرض رقمين: «التطابق» برسمها هي، و«في Illustrator» بالمسارات نفسها بسنّ ثابت، وهو ما ستراه فعلًا حين تلصق المسارات وتطبّق الفرشاة. الفرق بينهما يقول لك كم من شكل الشعار جاء من الضغط أو من التعديل باليد بعد الفرشاة.</p>
-        <p><b>وضع «كما في الفيديو» هو الأساس الآن:</b> سنّ ثابت بلا ضغط، كما يرسم المصمم، فما تراه هو ما ستحصل عليه. تُضبط المسارات أولًا بالضغط لتعرف أين ترقّ كل ضربة، ثم يتحوّل ذلك إلى فرشاة أصغر للضربات الرفيعة (فتحة، شعرة)، وتطول الضربة أو تقصر من طرفها، وتُضاف ضربة قصيرة حيث لم يصل القلم (رأس ألف، زاوية مقصوصة). رفع هذا الرقم الصادق في كل الشعارات المختبرة، مثلًا تركيانا من 77% إلى 87% وكالا من 58% إلى 78%. ويبقى الضغط خيارًا لمن يريد شكلًا أنعم داخل الأداة.</p>
-        <p><b>هل الأداة تجد الفرشاة الصحيحة؟</b> نرسم حركات حقيقية بفرشاة نعرفها، ثم نطلب من الأداة قراءتها. الزاوية تُقرأ بخطأ نحو درجة واحدة، والحجم بخطأ صغير. أما الاستدارة فكانت تُقرأ أكثر استدارة مما هي، لأن خطوة تحسين الدقة كانت تدوّر السن لتملأ الشكل. الآن تبقى قريبة من القراءة الأولى، فنزل خطؤها إلى النصف تقريبًا.</p>
+        <p><b>وضع «كما في الفيديو» هو الأساس الآن:</b> سنّ ثابت بلا ضغط، كما يرسم المصمم، فما تراه هو ما ستحصل عليه. تُضبط المسارات أولًا بالضغط لتعرف أين ترقّ كل ضربة، ثم يتحوّل ذلك إلى فرشاة أصغر للضربات الرفيعة (فتحة، شعرة)، وتطول الضربة أو تقصر من طرفها. ما لا يصله القلم الثابت يُترك للتصحيح النهائي، كما يفعل المصمم، بدل ترقيعه بضربات تكسر انسياب الخط. رفع هذا الرقم الصادق في الشعارات المختبرة، مثلًا تركيانا من 77% إلى 87%. ويبقى الضغط خيارًا لمن يريد شكلًا أنعم داخل الأداة.</p>
+        <p><b>هل الأداة تجد الفرشاة الصحيحة؟</b> نرسم حركات حقيقية بفرشاة نعرفها، ثم نطلب من الأداة قراءتها. الزاوية تُقرأ بخطأ نحو درجة واحدة، والحجم بخطأ صغير. أما الاستدارة فكانت تُقرأ أكثر استدارة مما هي، لأن خطوة تحسين الدقة كانت تدوّر السن لتملأ الشكل. الآن تبقى قريبة من القراءة الأولى. ووجدنا أن اختيار «القراءة الأكثر استدارة» لأنها تطابق الشكل أكثر كان يخدعنا: الضغط يخفي خطأها. فصارت الفرشاة تُقرأ دائمًا بالقلم المسطح كما في الفيديوهات، ونزل خطأ الاستدارة من 23% إلى 12% والزاوية إلى درجة واحدة.</p>
         <p><b>التصدير:</b> مع الضغط يُصدَّر تحت المسارات دليل باهت للشكل الحقيقي؛ اقفله وعدّل الأطراف فوقه بأداة Width (Shift+W).</p>
         <p><b>التشخيص:</b> يشرح الأرقام، ويقول كم الأداة واثقة من قراءة القلم (الفرق بين الطريقتين)، ويرقّم على اللوحة أضعف ثلاثة مواضع لتبدأ بها التعديل.</p>
       </article>
@@ -941,33 +941,6 @@ function bend(t){const g=sampleStroke(t,2);if(g.length<3)return 0;let E=0;
   return E*g[g.length-1].s/(4*Math.PI*Math.PI);}
 const ripple=pp=>{let R=0;for(let i=1;i<pp.length-1;i++)R+=(pp[i-1]-2*pp[i]+pp[i+1])**2;return R;};
 const LAM=6e-4,MU=.03;
-/* with a fixed nib some ink is never reached (a wedge head, a cut corner, a spur): the designer adds a short stroke there.
-   Each sizeable patch of missing ink gets a short straight stroke along its long axis; it stays only if the whole logo gets closer */
-async function patchMissing(tick){
-  const W=st.W,H=st.H,m=st.mask,B=st.brush.size,d=renderMask(1,1),miss=new Uint8Array(W*H);
-  for(let i=0;i<W*H;i++)miss[i]=m[i]&&!(d[i*4+3]>127)?1:0;
-  /* drop the thin slivers along edges: keep pixels whose 5x5 square is mostly missing */
-  const core=new Uint8Array(W*H);for(let y=2;y<H-2;y++)for(let x=2;x<W-2;x++){const i=y*W+x;if(!miss[i])continue;let c=0;for(let j=-2;j<=2;j++)for(let q=-2;q<=2;q++)c+=miss[i+j*W+q];if(c>=18)core[i]=1;}
-  const seen=new Uint8Array(W*H),blobs=[];
-  for(let i=0;i<W*H;i++){if(!core[i]||seen[i])continue;const px=[];const Q=[i];seen[i]=1;
-    while(Q.length){const k=Q.pop();px.push(k);const x=k%W,y=(k/W)|0;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const n=Y*W+X;if(core[n]&&!seen[n]){seen[n]=1;Q.push(n);}}}
-    if(px.length>.12*B*B)blobs.push(px);}
-  blobs.sort((a,b)=>b.length-a.length);let base=iouHalf(),added=0;
-  for(const px of blobs.slice(0,24)){if(st.cancel)break;
-    let cx=0,cy=0;for(const k of px){cx+=k%W;cy+=(k/W)|0;}cx/=px.length;cy/=px.length;let a=0,b2=0,c=0;
-    for(const k of px){const x=k%W-cx,y=((k/W)|0)-cy;a+=x*x;b2+=x*y;c+=y*y;}const th=.5*Math.atan2(2*b2,a-c),u=[Math.cos(th),Math.sin(th)];
-    let lo=1e9,hi=-1e9;for(const k of px){const t=(k%W-cx)*u[0]+(((k/W)|0)-cy)*u[1];lo=Math.min(lo,t);hi=Math.max(hi,t);}
-    let best=null,bv=base+.0008;
-    for(const sz of[1,.6,.35])for(const f of[1,.6,.25]){const half=Math.max(.5,(hi-lo)*f/2),mid=(hi+lo)/2,A=[cx+u[0]*(mid-half),cy+u[1]*(mid-half)],E=[cx+u[0]*(mid+half),cy+u[1]*(mid+half)],D=V.sub(E,A);
-      const t={pts:[A,V.add(A,V.mul(D,1/3)),V.add(A,V.mul(D,2/3)),E],pp:Array(NP).fill(1),ang:null,rnd:null,sz:sz===1?null:sz,ax:[],v:0,patch:true};
-      st.strokes.push(t);const v=iouHalf();st.strokes.pop();if(v>bv){bv=v;best=t;}}
-    if(best){/* drawn right after the stroke it belongs to */
-      let bi=st.strokes.length,bd=1e18;st.strokes.forEach((s,i)=>{for(const q of s.pts){const e=(q[0]-cx)**2+(q[1]-cy)**2;if(e<bd){bd=e;bi=i+1;}}});
-      const near=st.strokes[bi-1];if(near&&near.li!=null)best.li=near.li;if(near&&near.grp!=null)best.grp=near.grp;
-      st.strokes.splice(bi,0,best);base=bv;added++;}
-    await tick();}
-  return added;
-}
 async function optStroke(k,pass,perAng,tick){
   let s=cl(st.strokes[k]);const sc=scorer(k),J=t=>{const v=sc(t);return v<0?-1:v-LAM*bend(t)-MU*ripple(t.pp);};let cur=J(s);if(cur<0)return;
   const take=t=>{const v=J(t);if(v>cur+1e-6){cur=v;s=t;return true;}return false;};
@@ -987,20 +960,13 @@ async function optStroke(k,pass,perAng,tick){
         for(const sg of[1,-1]){const t=cl(s),th=sg*Math.max(1.5*D2R,dl/Math.max(8,hl));for(const i of[a-1,a+1])if(t.pts[i])t.pts[i]=rotAbout(t.pts[i],t.pts[a],th);take(t);}}
       for(const i of[a-1,a+1]){if(!s.pts[i])continue;for(const f of[hf,1/hf]){const t=cl(s),A=t.pts[a];t.pts[i]=[A[0]+(t.pts[i][0]-A[0])*f,A[1]+(t.pts[i][1]-A[1])*f];take(t);}}
     }
-    /* a fixed nib cannot thin an end, so the end itself must sit right: the designer lengthens or shortens the stroke,
-       and starts or ends some strokes with a short turn of the pen (the wedge on an alif head, a cut end) */
+    /* a fixed nib cannot thin an end, so the end itself must sit right: the designer lengthens or shortens the stroke */
     if(!st.brush.press){const B=BR(s).size;
       for(const end of[0,1]){
         const step=B*[.25,.12,.06][pass];
         for(const sg of[1,-1])for(let rep=0;rep<6;rep++){const t=cl(s),P=t.pts,n=P.length,i0=end?n-1:0,i1=end?n-2:1,i2=end?n-4:3;
           let u=V.sub(P[i0],P[i1]);if(V.len(u)<1e-3)u=V.sub(P[i0],P[i2]);const L=V.len(u);if(L<1e-3)break;u=V.mul(u,sg*step/L);
           if(sg<0&&strokeLen(s)<2.2*B)break;P[i0]=V.add(P[i0],u);P[i1]=V.add(P[i1],u);if(!take(t))break;}
-        if(pass===0&&strokeLen(s)>2.2*B){let best=null,bv=cur+.0015;const P=s.pts,n=P.length,E=end?P[n-1]:P[0];
-          for(let a=0;a<16;a++)for(const f of[.3,.55]){const th=a*Math.PI/8,q=[E[0]+Math.cos(th)*f*B,E[1]+Math.sin(th)*f*B],t=cl(s),d=V.sub(E,q);
-            const seg=[q,V.add(q,V.mul(d,1/3)),V.add(q,V.mul(d,2/3))];
-            if(end){t.pts.push(seg[2],seg[1],seg[0]);if(t.ax&&t.ax.length)t.ax.push(false);}else{t.pts.unshift(...seg);if(t.ax&&t.ax.length)t.ax.unshift(false);}
-            const v=J(t);if(v>bv){bv=v;best=t;}}
-          if(best){s=best;cur=bv;}}
       }}
     await tick();
     if(pass<2){const f=[1.1,1.04][pass];
@@ -1034,7 +1000,6 @@ async function refine(rounds,more){
     status(`ضبط نقاط المسارات والضغط${perAng?' والزاوية':''}… الجولة ${pass+1} من 3 · الضربة ${k+1} من ${n}`);await tick();await optStroke(k,pass,perAng,tick);if(k===st.sel)selUI();}
   if(!st.cancel){status('اليد الثابتة: خطوط مستقيمة تمامًا، ووصلات ناعمة، وخطوط موازية للإرشاد…');await tick();
     for(let k=0;k<st.strokes.length;k++)steadyStroke(k);for(let r=0;r<4&&snapAngles();r++);for(let k=0;k<st.strokes.length;k++)steadyStroke(k);}
-  if(!st.cancel&&!st.brush.press){status('ضربات صغيرة حيث لم يصل القلم الثابت، كما يضيف المصمم ضربة للرأس أو الطرف…');await tick();await patchMissing(tick);}
   /* a stroke that adds almost nothing (a stray loop around a cursor or a speck) is not part of the writing */
   /* the bar scales with the stroke: a small letter of a tagline adds little to the whole, yet it is real writing if it adds a fair share of its own ink */
   if(!st.cancel){let base=iouHalf();const U=counts(.5)[1]||1;for(let k=st.strokes.length-1;k>=0;k--){const s=st.strokes.splice(k,1)[0],b=BR(s),own=strokeLen(s)*b.size*Math.max(.15,b.round)*(s.pp.reduce((a,v)=>a+v,0)/NP)/4/U;
@@ -1329,7 +1294,7 @@ $('#cSpn').onclick=()=>{const L=brushes(),pr=st.brush.press,ill=st.iouIll!=null?
     pr?`المسارات مجمّعة حسب الفرشاة، وتحتها دليل باهت للشكل الحقيقي. تنبيه: Illustrator لا ينقل الضغط، فالفرشاة الثابتة تعطي ${ill}؛ عدّل الأطراف بأداة Width فوق الدليل، أو استعمل وضع «كما في الفيديو».`
       :`المسارات مجمّعة حسب الفرشاة (وضع «كما في الفيديو»: ما تراه هنا هو ما سيظهر في Illustrator، ${ill}).`);};
 /* bump whenever analysis changes: projects saved by an older engine are re-analysed on open, so nobody keeps looking at old results */
-const ENGINE=14;
+const ENGINE=15;
 const proj=()=>({v:ENGINE,W:st.W,H:st.H,bw:st.bw,brush:st.brush,fit:st.fit,strokes:st.strokes.map(pack)});
 $('#cJson').onclick=()=>copy(JSON.stringify(proj()),'المشروع:');
 $('#lJson').onclick=()=>{try{const o=JSON.parse($('#out').value);if(!o.strokes||!o.brush)throw 0;pushUndo();
@@ -1343,6 +1308,10 @@ let sT=0;function save(){clearTimeout(sT);sT=setTimeout(()=>{try{localStorage.se
    and the first engine's reading (rounder nib, more pressure). Auto keeps the one that draws the logo closer to the original */
 function chooseMethod(){
   const md=window.__forceMode||($('#method')?$('#method').value:'auto');
+  /* the brush is read with the flat pen of the videos. Choosing the reading by how well the drawing matches let the rounder reading win while
+     pressure hid its error: on logos redrawn with a known brush (tests/truth.js) the flat pen alone read roundness with 11.7% median error
+     against 18.1%. The rounder reading stays available by hand */
+  if(md==='auto'||md==='pen'){analyze('pen');st.method='pen';st.methodIou=null;return;}
   if(md!=='auto'){analyze(md);st.method=md;st.methodIou=null;return;}
   analyze('pen');const a=iouHalf(),snap={strokes:st.strokes.map(cl),brush:{...st.brush},fit:{...st.fit}};
   analyze('press');const b=iouHalf();
