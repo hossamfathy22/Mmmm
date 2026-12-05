@@ -136,6 +136,7 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
         <label class="chk"><input type="checkbox" id="vSpine" checked> المسار والنقاط</label>
         <label class="chk"><input type="checkbox" id="vInk"> تعبئة نهائية</label>
         <label class="chk"><input type="checkbox" id="vDiff"> مقارنة بالأصل</label>
+        <label class="chk"><input type="checkbox" id="vGuide" checked> خطوط الإرشاد</label>
       </div>
     </section>
 
@@ -225,6 +226,13 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
         <p>كلا الأسلوبين خارج نموذج القلم المائل، والأداة تقرّبهما بالضغط على طول الضربة.</p>
       </article>
       <article>
+        <h3>ما أضافته الأداة مما تعلّمناه</h3>
+        <p><b>فرشاة لكل ضربة عند الحاجة:</b> قد يغيّر المصمم زاوية القلم أو استدارته لضربة واحدة. الأداة تقيس كل ضربة وحدها، ولا تعطيها فرشاة خاصة إلا إذا صار الرسم أقرب للأصل بها. تظهر كل فرشاة بلون في اللوحة وفي قائمة «الفرش المستخدمة»، ويمكنك تعديل زاوية الضربة المحددة واستدارتها وحجمها.</p>
+        <p><b>نقاط أقل دون ضياع التفاصيل:</b> لا تُدمج نقطتان إلا إذا لم يتغيّر حبر الضربة أكثر من 2%.</p>
+        <p><b>اليد الثابتة:</b> الخط المستقيم يُرسم مستقيماً تماماً بمقبضين على امتداده، والمقبضان عند كل نقطة على استقامة واحدة فلا تنكسر المنحنيات. الخطوط القريبة من الأفقي أو العمودي تُضبط عليه، والخطوط المتقاربة الميل تُجعل متوازية.</p>
+        <p><b>خطوط الإرشاد:</b> خط القاعدة وأعلى الحروف (حين يظهران بوضوح في الشعار)، وخطوط مائلة بميل الشعار، كما يرسمها المصمم قبل البدء.</p>
+      </article>
+      <article>
         <h3>النقل إلى Illustrator</h3>
         <ol>
           <li>اضغط «نسخ المسارات فقط» واحفظ النص كملف ‎.svg‎ أو الصقه في Illustrator.</li>
@@ -247,7 +255,7 @@ const D2R=Math.PI/180,NP=20;
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
 const ctx2=c=>c.getContext('2d',{willReadFrequently:true});
 const st={W:0,H:0,mask:null,maskH:null,origC:null,diffC:null,bw:1,brush:{ang:35,round:.12,size:40,press:true},fit:null,gt:null,
-  strokes:[],sel:-1,mode:'edit',view:{orig:true,spine:true,ink:false,diff:false},anim:{on:false,playing:false,k:0,u:1,last:0,hold:0,speed:1},
+  strokes:[],sel:-1,mode:'edit',view:{orig:true,spine:true,ink:false,diff:false,guide:true},anim:{on:false,playing:false,k:0,u:1,last:0,hold:0,speed:1},
   undo:[],redo:[],iou:null,busy:false,vt:{sc:1,ox:0,oy:0}};
 const status=t=>{$('#status').textContent=t;};
 
@@ -769,7 +777,7 @@ async function refine(rounds){
 }
 
 /* ---------- drawing ---------- */
-let BV=0;const bump=()=>{BV++;st.diffC=null;};const cacheM=new WeakMap();
+let BV=0;const bump=()=>{BV++;st.diffC=null;st.guides=null;};const cacheM=new WeakMap();
 function geo(s){let c=cacheM.get(s);if(c&&c.v===s.v&&c.bv===BV)return c;const samp=sampleStroke(s,1);
   c={v:s.v,bv:BV,samp,path:new Path2D(strokeD(samp,BR(s),st.brush.press)),sp:new Path2D(spineD(s))};cacheM.set(s,c);return c;}
 const cv=$('#cv'),box=$('#cvbox');let penPts=null,drag=null;
@@ -784,11 +792,14 @@ function draw(){fitBox();
   if(Vw.diff&&!A.on){if(!st.diffC)measure();if(st.diffC)x.drawImage(st.diffC,0,0);}
   else{
     if(Vw.orig&&st.origC&&st.mask){x.globalAlpha=ink?.08:.16;x.drawImage(st.origC,0,0);x.globalAlpha=1;}
+    if(Vw.guide&&!A.on)drawGuides(x,px);
+    const bl=brushes(),bi=new Map();bl.forEach((o,j)=>o.ids.forEach(id=>bi.set(id-1,j)));
     let tip=null,tipM=0,tipB=st.brush;
     st.strokes.forEach((s,i)=>{if(A.on&&i>A.k)return;const g=geo(s);let path=g.path;
       if(A.on&&i===A.k){tipM=Math.max(1,Math.round(g.samp.length*A.u));path=new Path2D(strokeD(g.samp,BR(s),st.brush.press,tipM));tip=g.samp[tipM-1];tipB=BR(s);}
       if(ink){x.fillStyle=i===st.sel?'#4f1f47':'#141014';x.fill(path);return;}
-      x.lineJoin='round';x.lineWidth=2*px;x.strokeStyle=i===st.sel?'#4f1f47':'#7c7c7c';x.stroke(path);
+      /* each brush has its own outline colour, matching the brush list */
+      x.lineJoin='round';x.lineWidth=2*px;x.strokeStyle=i===st.sel?'#4f1f47':BCOL[(bi.get(i)||0)%BCOL.length];x.stroke(path);
       x.fillStyle=i===st.sel?'#ead6e5':A.on&&i===A.k?'#cdcdcd':'#e3e3e3';x.fill(path);});
     if(Vw.spine||st.sel>=0)st.strokes.forEach((s,i)=>{if(A.on&&i>A.k)return;if(ink&&i!==st.sel)return;if(!Vw.spine&&i!==st.sel)return;const g=geo(s);
       x.lineWidth=(i===st.sel?1.4:.9)*px;x.strokeStyle=i===st.sel?'#4f1f47':'#333';
@@ -802,12 +813,33 @@ function draw(){fitBox();
   }
   if(penPts&&penPts.length>1){x.lineWidth=2*px;x.strokeStyle='#9a6326';x.beginPath();penPts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke();}
 }
+/* the designer's guides: the baseline and the top of the letter bodies (the two strongest rows of ink), and slanted lines along the logo's main slant:
+   the shared angle of its straight runs if it has some, else the direction in which the nib draws its thickest line */
+const BCOL=['#5b5b5b','#b5651d','#1f7a8c','#8e3b8f','#4c8c2b'];
+function guides(){if(st.guides)return st.guides;const{W,H,mask}=st;if(!mask)return null;
+  const row=new Float64Array(H);for(let y=0;y<H;y++){let c=0;for(let x=0;x<W;x++)c+=mask[y*W+x];row[y]=c;}
+  const r=Math.max(2,Math.round(st.brush.size*.15)),sm=row.map((_,y)=>{let t=0,n=0;for(let k=-r;k<=r;k++)if(row[y+k]!=null){t+=row[y+k];n++;}return t/n;});
+  let y0=0,y1=H-1;while(y0<H&&!row[y0])y0++;while(y1>0&&!row[y1])y1--;
+  let base=y0;for(let y=y0;y<=y1;y++)if(sm[y]>sm[base])base=y;
+  let top=-1;for(let y=y0;y<base-st.brush.size*.6;y++)if(sm[y]>=sm[y-1]&&sm[y]>=sm[y+1]&&(top<0||sm[y]>sm[top]))top=y;
+  const segA=[];for(const s of st.strokes){const P=s.pts;for(let i=0;i+3<P.length;i+=3){const A=P[i],B=P[i+3],L=V.len(V.sub(B,A));if(L<st.brush.size)continue;
+    const u=V.nrm(V.sub(B,A)),n=q=>Math.abs((q[0]-A[0])*u[1]-(q[1]-A[1])*u[0]);if(n(P[i+1])<.05&&n(P[i+2])<.05){const a=((Math.atan2(-u[1],u[0])/D2R)%180+180)%180;if(Math.min(a,180-a)>8&&Math.abs(a-90)>8)segA.push(a);}}}
+  let sl=((st.brush.ang+90)%180+180)%180;if(segA.length){segA.sort((a,b)=>a-b);sl=segA[segA.length>>1];}
+  /* a free-form logo has no real baseline: show one only when a row band clearly carries more ink than the rest */
+  const rows=[...sm.slice(y0,y1+1)].sort((a,b)=>a-b),med=rows[rows.length>>1]||1,clear=v=>v>1.6*med;
+  return st.guides={y0,y1,base:clear(sm[base])?base+.5:null,top:top>=0&&clear(sm[top])?top+.5:null,slant:sl};}
+function drawGuides(x,px){const g=guides();if(!g)return;x.save();x.lineWidth=px;x.strokeStyle='rgba(31,150,190,.55)';
+  for(const y of[g.base,g.top])if(y!=null)line(x,[-st.W,y],[2*st.W,y]);
+  x.strokeStyle='rgba(31,150,190,.28)';x.setLineDash([6*px,5*px]);for(const y of[g.y0,g.y1+1])line(x,[-st.W,y],[2*st.W,y]);x.setLineDash([]);
+  const a=g.slant*D2R,dx=Math.cos(a),dy=-Math.sin(a),sp=st.brush.size*1.6,nx=-dy,ny=dx,R=Math.hypot(st.W,st.H);x.strokeStyle='rgba(31,150,190,.22)';
+  for(let t=-R;t<=R;t+=sp){const cx=st.W/2+nx*t,cy=st.H/2+ny*t;line(x,[cx-dx*R,cy-dy*R],[cx+dx*R,cy+dy*R]);}
+  x.restore();}
 function line(x,a,b){x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();}
 function drawPen(x,o,px,br){const nb=nib(br),k=st.brush.press?o.p:1;x.save();x.translate(o.x,o.y);
   x.save();x.rotate(-br.ang*D2R);x.beginPath();x.ellipse(0,0,Math.max(nb.A*k,1),Math.max(nb.B*k,.5),0,0,Math.PI*2);x.fillStyle='rgba(79,31,71,.35)';x.fill();x.lineWidth=1.5*px;x.strokeStyle='#4f1f47';x.stroke();x.restore();
   x.rotate(-50*D2R);const L=70*px,w=7*px;x.beginPath();x.moveTo(0,0);x.lineTo(w*1.6,-w);x.lineTo(L,-w);x.lineTo(L,w);x.lineTo(w*1.6,w);x.closePath();x.fillStyle='#9a6326';x.fill();x.strokeStyle='#4a2c10';x.lineWidth=px;x.stroke();x.restore();}
 function hud(){$('#iou').textContent=st.iou==null?'—':(st.iou*100).toFixed(1)+'%';$('#tol').textContent=st.iou==null?'—':(st.tol*100).toFixed(1)+'%';
-  const n=st.strokes.length,A=st.anim;$('#cnt').textContent=A.on?`الضربة ${A.k+1} من ${n}`:`${n} ضربة`;
+  const n=st.strokes.length,A=st.anim,nn=st.strokes.reduce((t,s)=>t+(s.pts.length-1)/3+1,0);$('#cnt').textContent=A.on?`الضربة ${A.k+1} من ${n}`:`${n} ضربة · ${nn} نقطة`;
   $('#play').textContent=A.playing?'❚❚ إيقاف':'▶ ارسم';$('#undo').disabled=!st.undo.length;$('#redo').disabled=!st.redo.length;}
 
 /* ---------- playback ---------- */
@@ -910,12 +942,12 @@ function brushes(){const L=[];st.strokes.forEach((s,i)=>{const b=BR(s),k=`${b.an
 const toPt=sz=>{const mm=+$('#mm').value||100;return sz*(mm*72/25.4)/(st.bw||1);},ptS=v=>`${v.toFixed(v<10?2:1)} pt`;
 function ill(){const b=st.brush;
   $('#iA').textContent=`${b.ang.toFixed(1)}°`;$('#iR').textContent=`${Math.round(b.round*100)}%`;$('#iS').textContent=ptS(toPt(b.size));
-  const L=brushes(),ex=L.filter(o=>o.k!==`${b.ang.toFixed(1)}|${Math.round(b.round*100)}|${b.size.toFixed(1)}`);$('#angs').hidden=!ex.length;
-  $('#angs').innerHTML=ex.length?'فرش إضافية (أنشئ فرشاة لكل سطر):<br>'+ex.map((o,j)=>`<b>فرشاة ${j+2}</b>: ${o.b.ang.toFixed(1)}° · ${Math.round(o.b.round*100)}% · ${ptS(toPt(o.b.size))} — الضربات ${o.ids.join('، ')}`).join('<br>'):'';}
+  const L=brushes();$('#angs').hidden=L.length<2;
+  $('#angs').innerHTML=L.length<2?'':'الفرش المستخدمة (أنشئ فرشاة لكل سطر، ولونها هو لون حدود ضرباتها في اللوحة):<br>'+L.map((o,j)=>`<i style="display:inline-block;width:.8em;height:.8em;border-radius:50%;vertical-align:-1px;background:${BCOL[j%BCOL.length]}"></i> <b>فرشاة ${j+1}${j?'':' (الرئيسية)'}</b>: ${o.b.ang.toFixed(1)}° · ${Math.round(o.b.round*100)}% · ${ptS(toPt(o.b.size))} — الضربات ${o.ids.join('، ')}`).join('<br>');}
 $('#mm').oninput=ill;
 $('#refine').onclick=()=>{if(!st.busy)pushUndo();refine(3);};
 $('#reanal').onclick=()=>{if(!st.mask||st.busy)return;pushUndo();runAnalysis(st.gt);};
-for(const[id,k]of[['vOrig','orig'],['vSpine','spine'],['vInk','ink'],['vDiff','diff']])$('#'+id).onchange=e=>{st.view[k]=e.target.checked;stopAnim();draw();};
+for(const[id,k]of[['vOrig','orig'],['vSpine','spine'],['vInk','ink'],['vDiff','diff'],['vGuide','guide']])$('#'+id).onchange=e=>{st.view[k]=e.target.checked;stopAnim();draw();};
 $('#play').onclick=play;$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);$('#speed').onchange=e=>{st.anim.speed=+e.target.value;};
 
 /* ---------- export / import ---------- */

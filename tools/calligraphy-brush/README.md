@@ -17,8 +17,15 @@ Single-file tool (`index.html`, no build, runs in the browser).
    - per-stroke coordinate descent on node positions, handle angles/lengths and the pressure profile, scored against the original
      with a smoothness penalty (bending energy of the spine, ripples in the pressure) so lines stay calligraphic;
    - strokes that add almost nothing (a stray loop round a cursor, a speck) are removed;
-   - optional: a separate nib angle per stroke.
-5. Export: filled SVG outline, spine paths only (paste into Illustrator and apply the brush), or JSON project.
+   - per-stroke brushes: a stroke whose own width bins fit a clearly different nib (angle, roundness) gets its own brush,
+     kept only if rendering with it matches the original better; near-identical brushes are merged;
+   - node merges are accepted only while the stroke's ink changes by less than 2%;
+   - steady hand: near-straight segments become exactly straight, handles at each node are made collinear,
+     straight runs snap to level/plumb or to a shared slant.
+   Saved projects from an older engine are re-analysed on open.
+5. Export: filled SVG outline, spine paths only grouped per brush (paste into Illustrator and apply each brush), or JSON project.
+
+View: guides (baseline and top line when the logo has them, slant lines at the logo's slant), strokes outlined in their brush colour, node count in the header.
 
 Rendering: each stroke is drawn as outline polygons (left edge forward, right edge back) between nib ellipses, split where the inner edge would fold on a tight curve, so wide strokes show no seams.
 
