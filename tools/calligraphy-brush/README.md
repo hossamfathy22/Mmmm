@@ -30,6 +30,13 @@ Single-file tool (`index.html`, no build, runs in the browser).
    - pruning scales with the stroke, so the small letters of a tagline are kept.
    Saved projects from an older engine are re-analysed on open.
 
+Pen lifts and order (from the videos): a line is cut where it turns sharply (the angle between its two arms, read just outside the
+bend, is over 75°, the arms are nearly straight, and the angle does not grow further out, so round curves, spirals and short flicks stay
+whole); in Arabic lines a run along the line that turns into a tall upright is cut there, and uprights are written from the top.
+Strokes are ordered line by line from the top: Arabic right to left with the pieces of one line kept together along the pen's path,
+then detached marks (dots, damma, hamza); Latin lines (many separate letters of even height) left to right. Short strokes are left
+alone by the steady-hand step.
+
 Reading the pen: auto tries both the strict flat-pen reading (one median width per direction, as in the videos) and the first
 engine's reading (every sample weighted, robust; a rounder nib with more pressure, better for designed lettering) and keeps the one
 whose drawing matches the logo better; it can also be chosen by hand.

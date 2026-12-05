@@ -239,6 +239,17 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
         <p>كلا الأسلوبين خارج نموذج القلم المائل، والأداة تقرّبهما بالضغط على طول الضربة.</p>
       </article>
       <article>
+        <h3>من أين يبدأ الحرف ومتى يُرفع القلم</h3>
+        <p>في «مكة» يرسم المصمم كل قطعة مستقيمة في ضربة: «ة/ه» الأخيرة ضربة، وكل مائلة من «ك» ضربة على خط الإرشاد المائل، والشرطة الأفقية فوق «ك» ضربة وحدها. وفي «أوسان» تبدأ الألف من أعلى إلى أسفل، ثم الواو، ثم «سا»، ثم النون، ثم المدّة، ثم النقاط والهمزة.</p>
+        <ul>
+          <li><b>رفع القلم عند الزاوية الحادة:</b> رأس حرف A، ومرفق «ك» (ضربة عليا وضربة سفلى)، وحيث تخرج الألف من السطر.</li>
+          <li><b>الألف والقوائم ضربة مستقلة من الأعلى</b>، وكذلك رأس «ر» يبدأ منه القلم.</li>
+          <li><b>الترتيب:</b> السطر العلوي أولًا؛ العربي من اليمين إلى اليسار والحرف بأجزائه متتالية على مسار القلم، ثم النقاط والحركات والشرطات. السطر اللاتيني من اليسار إلى اليمين حرفًا حرفًا.</li>
+          <li><b>المنحنى المستدير لا يُقطع:</b> لفّة «كالا» وكأس النون ورأس الواو تبقى ضربة واحدة، وكذلك الطرف القصير المعقوف.</li>
+          <li><b>اليد الثابتة لا تمسّ الضربات القصيرة</b> (سنّ النون والياء ورؤوس الحروف) حتى تبقى بشكلها.</li>
+        </ul>
+      </article>
+      <article>
         <h3>الخطوة الأخيرة في الفيديوهات: التصحيح بعد الفرشاة</h3>
         <p>في «مكة» يحدّد المصمم الضربة بعد تحويلها إلى شكل ويسحب نقاطها بالفأرة ليطابق الحافة. وفي «فيلاريه» يفتح الشكل في FontLab: النقاط عند أطراف المنحنيات (أعلى وأسفل ويمين ويسار)، ومقابضها أفقية أو عمودية، والزوايا المقصوصة حادة، والزوائد مستطيلات مسطحة.</p>
         <p>لذلك يمر الرسم بمرحلتين: الفرشاة تعطي الحركة والسُّمك (تطابق 86–96%)، ثم «التصحيح النهائي» يضبط الحافة على الأصل كما يفعل المصمم بيده (تطابق 98–99%). الفرق الباقي حواف بكسلات الصورة نفسها.</p>
@@ -511,7 +522,7 @@ function chainUp(G){
   for(const nd of nodes){const E=nd.ends;if(E.length<2)continue;const D=E.map(([ei,s])=>endDir(edges[ei],s,nd)),c=[];
     for(let i=0;i<E.length;i++)for(let j=i+1;j<E.length;j++)c.push([Math.acos(Math.max(-1,Math.min(1,-V.dot(D[i],D[j])))),i,j]);
     c.sort((a,b)=>a[0]-b[0]);const used=new Set();
-    for(const[dev,i,j]of c){if(used.has(i)||used.has(j))continue;if(E.length===2||dev<60*D2R){pair.set(K(...E[i]),E[j]);pair.set(K(...E[j]),E[i]);used.add(i);used.add(j);}}}
+    for(const[dev,i,j]of c){if(used.has(i)||used.has(j))continue;if(E.length===2&&(dev<70*D2R||Math.min(edges[E[i][0]].pts.length,edges[E[j][0]].pts.length)<G.est*1.2)||dev<60*D2R){pair.set(K(...E[i]),E[j]);pair.set(K(...E[j]),E[i]);used.add(i);used.add(j);}}}
   const used=new Uint8Array(edges.length),chains=[];
   const follow=(e,s)=>{const seq=[];let ce=e,cs=s,closed=false;
     for(;;){used[ce]=1;seq.push([ce,cs]);const nx=pair.get(K(ce,1-cs));if(!nx)break;if(used[nx[0]]){closed=nx[0]===seq[0][0]&&nx[1]===seq[0][1];break;}ce=nx[0];cs=nx[1];}
@@ -532,6 +543,27 @@ function toPoly(ch,G){
   const f=ch.seq[0],l=ch.seq[ch.seq.length-1],nA=N[f[1]?E[f[0]].b:E[f[0]].a],nB=N[l[1]?E[l[0]].a:E[l[0]].b];
   if(ch.closed&&out.length>6){out=trim(trim(out,nA,false),nA,true);out.push(out[0].slice());}
   return{pts:resample(smooth(out,3),2),freeA:!ch.closed&&nA.deg===1,freeB:!ch.closed&&nB.deg===1,closed:ch.closed};
+}
+/* the calligrapher lifts the pen at a sharp corner (the apex of A, the elbow of ك, where the alif rises from the line): cut a line where it turns
+   sharply within a short stretch. A corner turns all at once (the turn over a short window is nearly all of the turn over twice that window);
+   a tight round curve turns gradually, and stays one stroke */
+function splitCusps(L,est,dt){
+  const P=L.pts,n=P.length,k=Math.max(3,Math.round(.35*est/2));if(n<4*k)return[L];
+  /* at a thick elbow the spine turns over a stretch as long as the stroke is thick: the window follows the local half width */
+  /* the angle between the two arms, read just outside the bend (a thick elbow rounds the spine over about one stroke width);
+     a corner shows the same angle near and far, a round curve shows about twice the angle further out */
+  const kw=P.map(p=>Math.max(2,Math.round(bil(dt,st.W,p[0],p[1])/2))),cut=[];
+  const dir=(i,j)=>V.nrm(V.sub(P[Math.max(0,Math.min(n-1,j))],P[Math.max(0,Math.min(n-1,i))])),ang=(u,v)=>Math.acos(Math.max(-1,Math.min(1,V.dot(u,v))));
+  const near=i=>{const w=kw[i];return ang(dir(i-2*w,i-w),dir(i+w,i+2*w));},T=P.map((_,i)=>{const w=kw[i];return i<2*w||i>=n-2*w?0:near(i);});
+  for(let i=0;i<n;i++){const w=kw[i];if(T[i]<75*D2R)continue;let mx=true;for(let j=-w;j<=w;j++)if(j&&T[i+j]>T[i]+(j>0?0:1e-9)){mx=false;break;}if(!mx)continue;
+    if(i<4*w||i>=n-4*w)continue;const far=ang(dir(i-4*w,i-2*w),dir(i+2*w,i+4*w));if(far>1.4*T[i]&&far>T[i]+25*D2R)continue;
+    /* both arms nearly straight: a spiral tightening into its end, or a round bowl, curves all along its arms */
+    if(ang(dir(i-4*w,i-2*w),dir(i-2*w,i-w))>35*D2R||ang(dir(i+w,i+2*w),dir(i+2*w,i+4*w))>35*D2R)continue;
+    if(cut.length&&i-cut[cut.length-1]<3*w||(i-(cut.length?cut[cut.length-1]:0))*2<1.2*est||(n-1-i)*2<1.2*est)continue;cut.push(i);}
+  if(!cut.length)return[L];
+  if(L.closed){const c0=cut[0],R=P.slice(c0).concat(P.slice(1,c0+1));const sh=cut.map(c=>c-c0).slice(1);const out=[];let a=0;for(const c of sh.concat([R.length-1])){if(c-a>=3)out.push({pts:R.slice(a,c+1),freeA:true,freeB:true,closed:false});a=c;}return out.length?out:[L];}
+  const out=[];let a=0;for(const c of cut.concat([n-1])){if(c-a>=3)out.push({pts:P.slice(a,c+1),freeA:a?true:L.freeA,freeB:c<n-1?true:L.freeB,closed:false});a=c;}
+  return out.length?out:[L];
 }
 function bil(g,W,x,y){const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,i=y0*W+x0;return(g[i]*(1-fx)+g[i+1]*fx)*(1-fy)+(g[i+W]*(1-fx)+g[i+W+1]*fx)*fy;}
 function occ(x,y){const W=st.W,m=st.mask;if(x<0||y<0||x>=W-1||y>=st.H-1)return 0;const x0=x|0,y0=y|0,fx=x-x0,fy=y-y0,i=y0*W+x0;return(m[i]*(1-fx)+m[i+1]*fx)*(1-fy)+(m[i+W]*(1-fx)+m[i+W+1]*fx)*fy;}
@@ -641,17 +673,28 @@ function fitMarks(S,lab,nb){
   return out;
 }
 function order(S){
-  const info=S.map(s=>{const P=s.pts;let mx=-1e9,len=0;for(const q of P)mx=Math.max(mx,q[0]);for(let i=3;i<P.length;i+=3)len+=V.len(V.sub(P[i],P[i-3]));return{s,mx,len};});
+  const B=st.bands&&st.bands.length?st.bands:[{y0:0,y1:st.H,ltr:false}];
+  const info=S.map(s=>{const P=s.pts;let mx=-1e9,mn=1e9,len=0;for(const q of P){mx=Math.max(mx,q[0]);mn=Math.min(mn,q[0]);}for(let i=3;i<P.length;i+=3)len+=V.len(V.sub(P[i],P[i-3]));
+    const g=sampleStroke(s,3),cy=g[g.length>>1].y;let bk=0,bd=1e9;B.forEach((o,k)=>{const d=cy<o.y0?o.y0-cy:cy>o.y1?cy-o.y1:0;if(d<bd){bd=d;bk=k;}});return{s,mx,mn,len,bk};});
   const mk=1.6*(st.brush.size||1);
-  for(const o of info){const P=o.s.pts,a=P[0],b=P[P.length-1];if(b[0]-1.2*b[1]>a[0]-1.2*a[1]+.5){P.reverse();o.s.pp.reverse();}}
-  /* as the calligrapher writes: main strokes from right to left, then the dots and the hamza */
-  info.sort((u,v)=>((u.len<=mk)-(v.len<=mk))||v.mx-u.mx);
-  return info.map(o=>o.s);
+  /* where each stroke starts: an upright stroke from the top (the alif, the head of ر), the others from the side the script starts from */
+  for(const o of info){const P=o.s.pts,a=P[0],b=P[P.length-1],ltr=B[o.bk].ltr,dx=Math.abs(b[0]-a[0]),dy=Math.abs(b[1]-a[1]);
+    const key=q=>dy>1.2*dx?-q[1]:(ltr?-q[0]:q[0])-1.2*q[1];if(key(b)>key(a)+.5){P.reverse();o.s.pp.reverse();}}
+  /* as the calligrapher writes: line by line from the top; in each line the main strokes in the script's direction, then its dots and marks */
+  for(const o of info)o.mark=o.s.det!=null?o.s.det||o.len<=.5*mk:o.len<=mk;
+  info.sort((u,v)=>(u.bk-v.bk)||(B[u.bk].ltr?(u.mn+u.mx)-(v.mn+v.mx):(u.mark-v.mark)||v.mx-u.mx));
+  /* pieces of one line cut where the pen was lifted stay together, in the order the pen went along the line (from the end the script starts from) */
+  const out=[],done=new Set();
+  for(const o of info){if(done.has(o))continue;const G=o.s.grp!=null&&!B[o.bk].ltr&&!o.mark?info.filter(v=>v.s.grp===o.s.grp&&!v.mark&&!done.has(v)):[o];
+    G.sort((u,v)=>(u.s.seq-v.s.seq)*(u.s.grev?-1:1));for(const v of G){done.add(v);out.push(v);}}
+  return out.map(o=>o.s);
 }
 function analyze(mode){
   const FIT=mode==='press'?fitNibW:fitNib;
   const{W,H,mask}=st,dt=edt(mask,W,H),G=buildGraph(thin(mask,W,H),dt,W,H),J=G.nodes.filter(n=>n.deg>=3||n.j&&n.deg>=2);
-  const lines=chainUp(G).map(c=>toPoly(c,G)).filter(l=>l.pts.length);const all=[];
+  {const r=[];for(const e of G.edges)for(const p of e.pts)r.push(2*(dt[Math.round(p[1])*W+Math.round(p[0])]||0));r.sort((a,b)=>a-b);G.est=r[r.length>>1]||10;}
+  let lines=chainUp(G).map(c=>toPoly(c,G)).filter(l=>l.pts.length);const all=[];
+  {const r=[];for(const L of lines)for(const p of L.pts)r.push(2*bil(dt,W,p[0],p[1]));r.sort((a,b)=>a-b);const est=r[r.length>>1]||10;lines=lines.flatMap((L,gi)=>{const R=splitCusps(L,est,dt);if(R.length>1){const P=L.pts,a=P[0],b=P[P.length-1],key=q=>q[0]-1.2*q[1];R.forEach((X,j)=>{X.grp=gi;X.seq=j;X.grev=key(b)>key(a);});}return R;});}
   for(const L of lines){L.smp=widthSamples(L,dt,J);for(const o of L.smp)if(o.ok)all.push(o);}
   let fitAll=FIT(all);const lab=comps(mask,W,H,1);
   /* a logo is often a word in one pen and a line of text in another (a thin monoline tagline under a broad-pen word): split it into bands of
@@ -659,6 +702,28 @@ function analyze(mode){
   const rows=new Float64Array(H);for(let i=0;i<W*H;i++)if(mask[i])rows[i/W|0]++;
   const gapMin=Math.max(6,.45*fitAll.size),bands=[];for(let y=0,y0=-1,gap=0;y<=H;y++){const on=y<H&&rows[y]>0;
     if(on){if(y0<0)y0=y;gap=0;}else if(y0>=0){gap++;if(gap>=gapMin||y===H){bands.push([y0,y-gap]);y0=-1;gap=0;}}}
+  /* a line of Latin letters is written left to right: many separate letters of about the same height filling the band */
+  {const info=bands.map(r=>({y0:r[0],y1:r[1],h:[],big:0}));const cb=new Map();
+    for(let i=0;i<W*H;i++){const l=lab.lab[i];if(l<0)continue;let b=cb.get(l);if(!b){b=[1e9,-1,0];cb.set(l,b);}const y=i/W|0;if(y<b[0])b[0]=y;if(y>b[1])b[1]=y;b[2]++;}
+    for(const[l,b]of cb){const cy=(b[0]+b[1])/2,k=info.findIndex(o=>cy>=o.y0-gapMin&&cy<=o.y1+gapMin);if(k>=0){info[k].h.push([b[1]-b[0]+1,b[2]]);info[k].big=Math.max(info[k].big,b[2]);}}
+    st.bands=info.map(o=>{const hs=o.h.filter(v=>v[1]>=.15*o.big).map(v=>v[0]),m=hs.reduce((a,b)=>a+b,0)/(hs.length||1),sd=Math.sqrt(hs.reduce((a,b)=>a+(b-m)**2,0)/(hs.length||1));
+      return{y0:o.y0,y1:o.y1,ltr:hs.length>=4&&sd<.3*m&&m>.5*(o.y1-o.y0+1)};});}
+  /* in Arabic writing the alif and the other uprights are their own strokes, written from the top: where a stroke runs along the line and then
+     rises into a tall upright (or comes down one into the line), lift the pen where it turns */
+  {const est=fitAll.size,bandAt=y=>st.bands.findIndex(o=>y>=o.y0-gapMin&&y<=o.y1+gapMin);
+    lines=lines.flatMap(L=>{const P=L.pts,n=P.length,bk=bandAt(P[n>>1][1]);if(n<10||L.closed||bk>=0&&st.bands[bk].ltr)return[L];
+      /* the stretch before a point runs along the line and the stretch after it rises into a tall upright (or the other way round) */
+      const ag=i=>{const d=V.sub(P[Math.min(n-1,i+2)],P[Math.max(0,i-2)]);return Math.atan2(Math.abs(d[1]),Math.abs(d[0]))/D2R;},AG=P.map((_,i)=>ag(i));
+      const hs=Math.max(4,Math.round(.8*est/2)),mean=(i,j)=>{let t=0,c=0;for(let q=Math.max(0,i);q<=Math.min(n-1,j);q++){t+=AG[q];c++;}return c?t/c:0;};
+      const rise=(i,j)=>{let a=1e9,b=-1e9;for(let q=Math.max(0,i);q<=Math.min(n-1,j);q++){a=Math.min(a,P[q][1]);b=Math.max(b,P[q][1]);}return b-a;};
+      let cut=-1,best=0;
+      for(let c=hs;c<n-hs;c++){if(AG[c]<40||AG[c]>60)continue;
+        const f=mean(c-hs,c-1)<30&&mean(c+1,c+hs)>60&&rise(c,n-1)>=(L.freeB?.9:1.6)*est&&mean(c+1,n-1)>55,g=mean(c+1,c+hs)<30&&mean(c-hs,c-1)>60&&rise(0,c)>=(L.freeA?.9:1.6)*est&&mean(0,c-1)>55;
+        if(f||g){const sc=Math.abs(mean(c-hs,c-1)-mean(c+1,c+hs));if(sc>best){best=sc;cut=c;}}}
+      if(cut<3||cut>n-4)return[L];
+      const gi=L.grp??1e4+lines.indexOf(L),sq=L.seq??0,gr=L.grp!=null?L.grev:(q=>q[0]-1.2*q[1])(P[n-1])>(q=>q[0]-1.2*q[1])(P[0]);
+      const A={pts:P.slice(0,cut+1),freeA:L.freeA,freeB:true,closed:false,grp:gi,seq:sq,grev:gr},B2={pts:P.slice(cut),freeA:true,freeB:L.freeB,closed:false,grp:gi,seq:sq+.5,grev:gr};
+      for(const X of[A,B2])X.smp=widthSamples(X,dt,J);return[A,B2];});}
   const midY=L=>{const P=L.pts;return P[P.length>>1][1];},bandOf=L=>{const y=midY(L);let b=0;bands.forEach((r,k)=>{if(y>=r[0]-gapMin&&y<=r[1]+gapMin)b=k;});return b;};
   const lb=lines.map(bandOf),bfit=bands.map((_,k)=>{const S=[];lines.forEach((L,i)=>{if(lb[i]===k)for(const o of L.smp)if(o.ok)S.push(o);});const B=nibBins(S);if(B.length<6||S.length<40)return null;const f=mode==='press'?fitNibW(S):fitBins(B);return{...f,c:nibEval(B,f.ang*D2R,f.round).c,B,n:S.length};});
   bfit.forEach((f,k)=>{if(f){f.ink=0;for(let y=bands[k][0];y<=bands[k][1];y++)f.ink+=rows[y];}});
@@ -674,7 +739,7 @@ function analyze(mode){
   const build=(fit,own)=>{
     st.brush={ang:fit.ang,round:+fit.round.toFixed(3),size:+fit.size.toFixed(2),press:true};st.fit={...st.brush};const nb=nib(st.brush);
     let S=lines.map((L,i)=>{const o=own[i],sz=o&&o.size&&own.band?o.size:0;const t=o?makeStroke(L,nib({...st.brush,ang:o.ang,round:o.round,...(sz?{size:sz}:{})}),lab):makeStroke(L,nb,lab);
-      if(t){t.li=i;if(o){t.ang=o.ang;t.rnd=+o.round.toFixed(3);if(sz)t.sz=+(sz/st.brush.size).toFixed(3);t.alt=makeStroke(L,nb,lab);}}return t;}).filter(Boolean);
+      if(t){t.li=i;if(L.grp!=null){t.grp=L.grp;t.seq=L.seq;t.grev=L.grev;}if(o){t.ang=o.ang;t.rnd=+o.round.toFixed(3);if(sz)t.sz=+(sz/st.brush.size).toFixed(3);t.alt=makeStroke(L,nb,lab);}}return t;}).filter(Boolean);
     /* round dots thin down to almost nothing and get no line: give every ink blob its own pen mark; specks far smaller than the pen (a cursor, dust) are not ink */
     const e=Math.PI*nb.A*nb.B,midId=t=>{const g=sampleStroke(t,2),o=g[g.length>>1];return lab.lab[Math.round(o.y-.5)*W+Math.round(o.x-.5)];};
     S=S.filter(t=>sampleStroke(t,2).some(o=>{const id=lab.lab[Math.round(o.y-.5)*W+Math.round(o.x-.5)];return id>=0&&lab.size[id]>=.2*e;}));
@@ -682,7 +747,9 @@ function analyze(mode){
     for(let i=0;i<W*H;i++){const l=lab.lab[i];if(l<0||has.has(l)||lab.size[l]<.2*e)continue;const a=acc.get(l)||[0,0,0];a[0]+=i%W+.5;a[1]+=(i/W|0)+.5;a[2]++;acc.set(l,a);}
     for(const[l,a]of acc){const cx=a[0]/a[2],cy=a[1]/a[2];if(lab.lab[Math.floor(cy)*W+Math.floor(cx)]!==l)continue;
       S.push({pts:[[cx-.5,cy],[cx-.2,cy],[cx+.2,cy],[cx+.5,cy]],pp:Array(NP).fill(1),ax:[],v:0});}
-    st.strokes=order(fitMarks(S,lab,nb));bump();};
+    /* a mark is ink of its own and small (a dot, a damma, a hamza): it is written after the letters; a tooth is part of the letter's ink */
+    S=fitMarks(S,lab,nb);{const mx=Math.max(...lab.size),cnt=new Map(),ids=S.map(midId);ids.forEach(i=>cnt.set(i,(cnt.get(i)||0)+1));S.forEach((t,j)=>{const id=ids[j];t.det=id>=0&&cnt.get(id)===1&&lab.size[id]<.05*mx;});}
+    st.strokes=order(S);for(const t of st.strokes)delete t.det;bump();};
   cand.band=true;build(fitAll,cand);
   /* keep a stroke's own brush only if it is drawn clearly better with it (a taper can look like another nib); a band keeps its brush if its strokes gain on the whole;
      then read the main brush again from the other strokes only */
@@ -691,7 +758,7 @@ function analyze(mode){
   lines.forEach((L,i)=>{const b=bg[lb[i]];if(cand[i]&&cand[i]===bandCand[lb[i]]&&b[1]&&(b[0]/b[1]>.0002||b[0]>0&&cand[i].size<.3*st.brush.size))keep.add(i);});
   if(keep.size){const rest=[];lines.forEach((L,i)=>{if(!keep.has(i)&&(mb<0||lb[i]===mb))for(const o of L.smp)if(o.ok)rest.push(o);});const own=cand.map((c,i)=>keep.has(i)?c:null);own.band=true;build(rest.length>40?FIT(rest):fitAll,own);}
   else if(cand.some(Boolean))build(fitAll,cand.map(()=>null));
-  for(const t of st.strokes){delete t.alt;delete t.li;}unifyBrushes();
+  for(const t of st.strokes){delete t.alt;delete t.li;delete t.grp;delete t.seq;delete t.grev;}unifyBrushes();
 }
 
 
@@ -788,12 +855,12 @@ function smoothJoints(t,str){const P=t.pts;
     const sL=str[a/3-1],sR=str[a/3];if(sL&&sR)continue;const dir=sL?d1:sR?d2:V.nrm(V.add(d1,d2));
     if(!sL)P[a-1]=V.sub(P[a],V.mul(dir,l1));if(!sR)P[a+1]=V.add(P[a],V.mul(dir,l2));}}
 function steadyStroke(k){
-  const s0=st.strokes[k];if(strokeLen(s0)<=1.6*st.brush.size)return false;const sc=scorer(k),J=t=>{const v=sc(t);return v<0?-1:v-LAM*bend(t);},j0=J(s0);
+  const s0=st.strokes[k];if(strokeLen(s0)<=2.2*st.brush.size)return false;const sc=scorer(k),J=t=>{const v=sc(t);return v<0?-1:v-LAM*bend(t);},j0=J(s0);
   for(const mode of[3,1,2]){const t=cl(s0);let str=t.pts.length>3?Array((t.pts.length-1)/3).fill(false):[];if(mode&1)str=straighten(t);if(mode&2)smoothJoints(t,str);
     if(J(t)>=j0-3e-4&&strokeDiff(s0,t)<.015){const o=st.strokes[k];o.pts=t.pts.map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]);o.v++;return true;}}
   return false;}
 /* straight runs across the whole logo: snap to level, plumb, or the shared slant of the other straight runs (the parallel guides in the Makkah video) */
-function snapAngles(){const segs=[];st.strokes.forEach((s,k)=>{if(strokeLen(s)<=1.6*st.brush.size)return;const P=s.pts;
+function snapAngles(){const segs=[];st.strokes.forEach((s,k)=>{if(strokeLen(s)<=2.2*st.brush.size)return;const P=s.pts;
     for(let i=0;i+3<P.length;i+=3){const A=P[i],B=P[i+3],L=V.len(V.sub(B,A));if(L<st.brush.size*.8)continue;const u=V.nrm(V.sub(B,A));
       const n1=Math.abs((P[i+1][0]-A[0])*u[1]-(P[i+1][1]-A[1])*u[0]),n2=Math.abs((P[i+2][0]-A[0])*u[1]-(P[i+2][1]-A[1])*u[0]);if(n1>.05||n2>.05)continue;
       segs.push({k,i,L,a:((Math.atan2(-(B[1]-A[1]),B[0]-A[0])/D2R)%180+180)%180});}});
@@ -1116,7 +1183,7 @@ $('#cOut').onclick=()=>copy(`${svgHead()}<g fill="#000" fill-rule="nonzero">\n${
 $('#cSpn').onclick=()=>{const L=brushes();
   copy(`${svgHead()}\n${L.map((o,j)=>`<!-- Brush ${j+1}: Calligraphic Brush, Angle ${o.b.ang.toFixed(1)}deg, Roundness ${Math.round(o.b.round*100)}%, Size ${ptS(toPt(o.b.size))} at ${$('#mm').value} mm -->\n<g id="brush-${j+1}" fill="none" stroke="#000" stroke-width="1" data-angle="${o.b.ang.toFixed(1)}" data-roundness="${Math.round(o.b.round*100)}">\n${o.ids.map(i=>`<path id="stroke-${i}" d="${spineD(st.strokes[i-1])}"/>`).join('\n')}\n</g>`).join('\n')}\n</svg>`,'المسارات مجمّعة حسب الفرشاة:');};
 /* bump whenever analysis changes: projects saved by an older engine are re-analysed on open, so nobody keeps looking at old results */
-const ENGINE=11;
+const ENGINE=12;
 const proj=()=>({v:ENGINE,W:st.W,H:st.H,bw:st.bw,brush:st.brush,fit:st.fit,strokes:st.strokes.map(pack)});
 $('#cJson').onclick=()=>copy(JSON.stringify(proj()),'المشروع:');
 $('#lJson').onclick=()=>{try{const o=JSON.parse($('#out').value);if(!o.strokes||!o.brush)throw 0;pushUndo();
