@@ -147,8 +147,11 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
           <p class="small" style="margin:0 0 4px">الضغط على طول الضربة (اسحب الأعمدة):</p>
           <svg class="pp" id="pp" viewBox="0 0 200 64" preserveAspectRatio="none"></svg>
           <div class="small" style="display:flex;justify-content:space-between"><span>البداية</span><span>النهاية</span></div>
-          <div class="row" style="margin-top:8px"><label for="sAng">زاوية الضربة</label><input type="range" id="sAng" min="-90" max="90" step=".5"><input type="number" id="sAngN" min="-90" max="90" step=".5" aria-label="زاوية هذه الضربة بالدرجات"></div>
-          <div class="bar"><button id="sAngR" type="button">مثل الفرشاة</button><span class="small" id="sAngT"></span></div>
+          <p class="small" style="margin:10px 0 2px">فرشاة هذه الضربة: المصمم يغيّر الزاوية أو الاستدارة أو الحجم لبعض الضربات.</p>
+          <div class="row"><label for="sAng">الزاوية</label><input type="range" id="sAng" min="-90" max="90" step=".5"><input type="number" id="sAngN" min="-90" max="90" step=".5" aria-label="زاوية هذه الضربة بالدرجات"></div>
+          <div class="row"><label for="sRnd">الاستدارة %</label><input type="range" id="sRnd" min="2" max="100" step="1"><input type="number" id="sRndN" min="2" max="100" step="1" aria-label="استدارة هذه الضربة بالمئة"></div>
+          <div class="row"><label for="sSz">الحجم %</label><input type="range" id="sSz" min="30" max="200" step="1"><input type="number" id="sSzN" min="30" max="200" step="1" aria-label="حجم هذه الضربة نسبةً إلى حجم الفرشاة"></div>
+          <div class="bar"><button id="sAngR" type="button">مثل الفرشاة الرئيسية</button><span class="small" id="sAngT"></span></div>
           <div class="bar" style="margin-top:8px"><button id="sUp" type="button">تقديم</button><button id="sDown" type="button">تأخير</button><button id="sRev" type="button">عكس الاتجاه</button><button id="sDel" type="button">حذف</button></div>
         </div>
       </div>
@@ -493,21 +496,23 @@ function widthSamples(L,dt,J){
   for(const o of out){o.end=(L.freeA&&o.s<1.5*rm)||(L.freeB&&s-o.s<1.5*rm);o.ok=!o.nearJ&&!o.end&&!o.bad&&o.w>1;}
   return out;
 }
+/* one median width per 5° of direction, every direction weighted the same: long straight strokes give thousands of samples at one angle and the hairlines only a few,
+   yet the hairlines tell the roundness; the median shrugs off tapers, pressure and junctions */
+function nibBins(S0){const bins=Array.from({length:36},()=>[]);for(const o of S0)bins[Math.round(((o.th/D2R)%180+180)%180/5)%36].push(o.w);
+  const B=[];bins.forEach((v,k)=>{if(v.length>=3){v.sort((a,b)=>a-b);B.push({th:k*5*D2R,w:v[v.length>>1]});}});return B;}
+function nibEval(B,ph,r){let num=0,den=0;const g=B.map(o=>{const d=o.th-ph;return 2*Math.sqrt(Math.sin(d)**2+r*r*Math.cos(d)**2);});
+  B.forEach((o,i)=>{num+=o.w*g[i];den+=g[i]*g[i];});const a=num/(den||1e-9);let c=0;B.forEach((o,i)=>{c+=Math.abs(o.w-a*g[i]);});return{ph,r,a,c};}
+function fitBins(B){
+  let best={c:Infinity};
+  for(let dg=0;dg<180;dg+=1)for(let r=.02;r<=1.001;r+=.01){const e=nibEval(B,dg*D2R,Math.min(1,r));if(e.c<best.c)best=e;}
+  const b0=best;for(let dd=-1;dd<=1;dd+=.1)for(let dr=-.01;dr<=.01;dr+=.002){const e=nibEval(B,b0.ph+dd*D2R,Math.min(1,Math.max(.015,b0.r+dr)));if(e.c<best.c)best=e;}
+  let ang=best.ph/D2R;ang=((ang+90)%180+180)%180-90;return{ang:+ang.toFixed(1),round:best.r,size:2*best.a,c:best.c};}
 function fitNib(S0){
   const n=S0.length;
   if(n<6){const w=n?S0.map(s=>s.w).sort((a,b)=>a-b)[n>>1]:12;return{ang:45,round:1,size:Math.max(2,w)};}
-  /* one median width per 5° of direction, every direction weighted the same: long straight strokes give thousands of samples at one angle and the hairlines only a few,
-     yet the hairlines tell the roundness; the median shrugs off tapers, pressure and junctions */
-  const bins=Array.from({length:36},()=>[]);for(const o of S0)bins[Math.round(((o.th/D2R)%180+180)%180/5)%36].push(o.w);
-  const B=[];bins.forEach((v,k)=>{if(v.length>=3){v.sort((a,b)=>a-b);B.push({th:k*5*D2R,w:v[v.length>>1]});}});
+  const B=nibBins(S0);
   if(B.length<4){const w=S0.map(s=>s.w).sort((a,b)=>a-b);return{ang:45,round:1,size:Math.max(2,w[w.length>>1])};}
-  const ev=(ph,r)=>{let num=0,den=0;const g=B.map(o=>{const d=o.th-ph;return 2*Math.sqrt(Math.sin(d)**2+r*r*Math.cos(d)**2);});
-    B.forEach((o,i)=>{num+=o.w*g[i];den+=g[i]*g[i];});const a=num/(den||1e-9);let c=0;B.forEach((o,i)=>{c+=Math.abs(o.w-a*g[i]);});return{ph,r,a,c};};
-  let best={c:Infinity};
-  for(let dg=0;dg<180;dg+=1)for(let r=.02;r<=1.001;r+=.01){const e=ev(dg*D2R,Math.min(1,r));if(e.c<best.c)best=e;}
-  const b0=best;for(let dd=-1;dd<=1;dd+=.1)for(let dr=-.01;dr<=.01;dr+=.002){const e=ev(b0.ph+dd*D2R,Math.min(1,Math.max(.015,b0.r+dr)));if(e.c<best.c)best=e;}
-  let ang=best.ph/D2R;ang=((ang+90)%180+180)%180-90;
-  return{ang:+ang.toFixed(1),round:best.r,size:2*best.a};
+  return fitBins(B);
 }
 function extendEnd(P,p,nb){
   const n=P.length;if(n<3)return;const e=P[n-1],t=V.nrm(V.sub(e,P[Math.max(0,n-4)])),k=p[n-1],h=Math.abs(V.dot(sup(nb,t[0],t[1],k),t));
@@ -560,23 +565,37 @@ function analyze(){
   const{W,H,mask}=st,dt=edt(mask,W,H),G=buildGraph(thin(mask,W,H),dt,W,H),J=G.nodes.filter(n=>n.deg>=3||n.j&&n.deg>=2);
   const lines=chainUp(G).map(c=>toPoly(c,G)).filter(l=>l.pts.length);const all=[];
   for(const L of lines){L.smp=widthSamples(L,dt,J);for(const o of L.smp)if(o.ok)all.push(o);}
-  const fit=fitNib(all);st.brush={ang:fit.ang,round:+fit.round.toFixed(3),size:+fit.size.toFixed(2),press:true};st.fit={...st.brush};
-  const nb=nib(st.brush),lab=comps(mask,W,H,1);
-  let S=lines.map(L=>makeStroke(L,nb,lab)).filter(Boolean);
-  /* round dots thin down to almost nothing and get no line: give every ink blob its own pen mark; specks far smaller than the pen (a cursor, dust) are not ink */
-  const e=Math.PI*nb.A*nb.B,midId=t=>{const g=sampleStroke(t,2),o=g[g.length>>1];return lab.lab[Math.round(o.y-.5)*W+Math.round(o.x-.5)];};
-  S=S.filter(t=>sampleStroke(t,2).some(o=>{const id=lab.lab[Math.round(o.y-.5)*W+Math.round(o.x-.5)];return id>=0&&lab.size[id]>=.2*e;}));
-  const has=new Set(S.map(midId)),acc=new Map();
-  for(let i=0;i<W*H;i++){const l=lab.lab[i];if(l<0||has.has(l)||lab.size[l]<.2*e)continue;const a=acc.get(l)||[0,0,0];a[0]+=i%W+.5;a[1]+=(i/W|0)+.5;a[2]++;acc.set(l,a);}
-  for(const[l,a]of acc){const cx=a[0]/a[2],cy=a[1]/a[2];if(lab.lab[Math.floor(cy)*W+Math.floor(cx)]!==l)continue;
-    S.push({pts:[[cx-.5,cy],[cx-.2,cy],[cx+.2,cy],[cx+.5,cy]],pp:Array(NP).fill(1),ax:[],v:0});}
-  st.strokes=order(fitMarks(S,lab,nb));
+  const fitAll=fitNib(all),lab=comps(mask,W,H,1);
+  /* the designer sometimes changes the angle or roundness for one stroke: a stroke whose own widths turn through enough directions to read a nib,
+     and read one clearly better than the shared brush, is a candidate for its own brush */
+  const cand=lines.map(L=>{const B=nibBins(L.smp.filter(o=>o.ok));if(B.length<8)return null;const l=fitBins(B),g=nibEval(B,fitAll.ang*D2R,fitAll.round);
+    const dA=Math.abs(((l.ang-fitAll.ang+90)%180+180)%180-90),dR=Math.abs(Math.log(l.round/fitAll.round));
+    return l.c<.5*g.c&&l.round>=.05&&(dA>8||dR>Math.log(1.6))?l:null;});
+  const build=(fit,own)=>{
+    st.brush={ang:fit.ang,round:+fit.round.toFixed(3),size:+fit.size.toFixed(2),press:true};st.fit={...st.brush};const nb=nib(st.brush);
+    let S=lines.map((L,i)=>{const o=own[i];const t=o?makeStroke(L,nib({...st.brush,ang:o.ang,round:o.round}),lab):makeStroke(L,nb,lab);
+      if(t){t.li=i;if(o){t.ang=o.ang;t.rnd=+o.round.toFixed(3);t.alt=makeStroke(L,nb,lab);}}return t;}).filter(Boolean);
+    /* round dots thin down to almost nothing and get no line: give every ink blob its own pen mark; specks far smaller than the pen (a cursor, dust) are not ink */
+    const e=Math.PI*nb.A*nb.B,midId=t=>{const g=sampleStroke(t,2),o=g[g.length>>1];return lab.lab[Math.round(o.y-.5)*W+Math.round(o.x-.5)];};
+    S=S.filter(t=>sampleStroke(t,2).some(o=>{const id=lab.lab[Math.round(o.y-.5)*W+Math.round(o.x-.5)];return id>=0&&lab.size[id]>=.2*e;}));
+    const has=new Set(S.map(midId)),acc=new Map();
+    for(let i=0;i<W*H;i++){const l=lab.lab[i];if(l<0||has.has(l)||lab.size[l]<.2*e)continue;const a=acc.get(l)||[0,0,0];a[0]+=i%W+.5;a[1]+=(i/W|0)+.5;a[2]++;acc.set(l,a);}
+    for(const[l,a]of acc){const cx=a[0]/a[2],cy=a[1]/a[2];if(lab.lab[Math.floor(cy)*W+Math.floor(cx)]!==l)continue;
+      S.push({pts:[[cx-.5,cy],[cx-.2,cy],[cx+.2,cy],[cx+.5,cy]],pp:Array(NP).fill(1),ax:[],v:0});}
+    st.strokes=order(fitMarks(S,lab,nb));bump();};
+  build(fitAll,cand);
+  /* keep a stroke's own brush only if it is drawn clearly better with it (a taper can look like another nib); then read the main brush again from the other strokes only */
+  const keep=new Set();st.strokes.forEach((s,k)=>{if(!s.alt)return;const sc=scorer(k);if(sc(s)>sc(s.alt)+.003)keep.add(s.li);});
+  if(keep.size){const rest=[];lines.forEach((L,i)=>{if(!keep.has(i))for(const o of L.smp)if(o.ok)rest.push(o);});build(rest.length>40?fitNib(rest):fitAll,cand.map((c,i)=>keep.has(i)?c:null));}
+  else if(cand.some(Boolean))build(fitAll,cand.map(()=>null));
+  for(const t of st.strokes){delete t.alt;delete t.li;}unifyBrushes();
 }
 
+
 /* ---------- scoring & auto refinement ---------- */
-const BR=s=>s.ang==null?st.brush:{...st.brush,ang:s.ang};
+const BR=s=>s.ang==null&&s.rnd==null&&s.sz==null?st.brush:{...st.brush,...(s.ang!=null?{ang:s.ang}:{}),...(s.rnd!=null?{round:s.rnd}:{}),...(s.sz!=null?{size:st.brush.size*s.sz}:{})};
 const strokePath=(s,step)=>strokeD(sampleStroke(s,step),BR(s),st.brush.press);
-const cl=s=>({pts:s.pts.map(p=>p.slice()),pp:s.pp.slice(),ang:s.ang,ax:(s.ax||[]).slice(),v:0});
+const cl=s=>({pts:s.pts.map(p=>p.slice()),pp:s.pp.slice(),ang:s.ang,rnd:s.rnd,sz:s.sz,ax:(s.ax||[]).slice(),v:0});
 let evC=null,rgC=null;
 function renderMask(scale,step){const W=Math.ceil(st.W*scale),H=Math.ceil(st.H*scale);if(!evC||evC.width!==W||evC.height!==H)evC=mk(W,H);const x=ctx2(evC);
   x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);x.setTransform(scale,0,0,scale,0,0);x.fillStyle='#000';
@@ -672,7 +691,7 @@ async function optStroke(k,pass,perAng,tick){
     if(pass<2){const f=[1.1,1.04][pass];
       for(let j=0;j<NP;j+=2)for(const gg of[f,1/f]){const t=cl(s);for(let q=-3;q<=3;q++){const i=j+q;if(i>=0&&i<NP)t.pp[i]=Math.min(1.8,Math.max(.04,s.pp[i]*gg**Math.cos(q*Math.PI/8)));}take(t);}}
   }
-  const o=st.strokes[k];o.pts=s.pts.map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]);o.pp=s.pp.map(v=>+v.toFixed(3));o.ang=s.ang;o.ax=s.ax;o.v++;
+  const o=st.strokes[k];o.pts=s.pts.map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]);o.pp=s.pp.map(v=>+v.toFixed(3));o.ang=s.ang;o.rnd=s.rnd;o.sz=s.sz;o.ax=s.ax;o.v++;
 }
 async function refine(rounds){
   if(st.busy){st.cancel=true;return;}
@@ -699,7 +718,7 @@ async function refine(rounds){
     status(`ضبط نقاط المسارات والضغط${perAng?' والزاوية':''}… الجولة ${pass+1} من 3 · الضربة ${k+1} من ${n}`);await tick();await optStroke(k,pass,perAng,tick);if(k===st.sel)selUI();}
   /* a stroke that adds almost nothing (a stray loop around a cursor or a speck) is not part of the writing */
   if(!st.cancel){let base=iouHalf();for(let k=st.strokes.length-1;k>=0;k--){const s=st.strokes.splice(k,1)[0];const v=iouHalf();if(v>=base-.002){base=v;if(st.sel>=k)st.sel=-1;}else st.strokes.splice(k,0,s);}}
-  b.ang=+b.ang.toFixed(2);b.size=+b.size.toFixed(2);b.round=+b.round.toFixed(3);
+  b.ang=+b.ang.toFixed(2);b.size=+b.size.toFixed(2);b.round=+b.round.toFixed(3);unifyBrushes();
   for(const s of st.strokes)s.v++;bump();st.busy=false;const cx=st.cancel;st.cancel=false;$('#refine').textContent='تحسين الدقة';syncBrush();selUI();measure();draw();save();
   status(`${cx?'أُوقف التحسين':'جاهز'}: ${st.strokes.length} ضربة (${((performance.now()-t0)/1000).toFixed(1)} ث). اضغط «ارسم» لمشاهدة الرسم، أو اضغط على ضربة لتعديلها.`);
 }
@@ -757,7 +776,7 @@ function step(d){const A=st.anim,n=st.strokes.length;if(!n)return;A.playing=fals
 const stopAnim=()=>{const A=st.anim;if(A.on){A.on=false;A.playing=false;hud();}};
 
 /* ---------- undo, editing ---------- */
-const pack=s=>({pts:s.pts,pp:s.pp,...(s.ang!=null?{ang:s.ang}:{}),...(s.ax&&s.ax.length?{ax:s.ax}:{})}),unpack=s=>({pts:s.pts,pp:s.pp,ang:s.ang??null,ax:s.ax||[],v:0});
+const pack=s=>({pts:s.pts,pp:s.pp,...(s.ang!=null?{ang:s.ang}:{}),...(s.rnd!=null?{rnd:s.rnd}:{}),...(s.sz!=null?{sz:s.sz}:{}),...(s.ax&&s.ax.length?{ax:s.ax}:{})}),unpack=s=>({pts:s.pts,pp:s.pp,ang:s.ang??null,rnd:s.rnd??null,sz:s.sz??null,ax:s.ax||[],v:0});
 const snap=()=>JSON.stringify({b:st.brush,s:st.strokes.map(pack)});
 function restore(j){const o=JSON.parse(j);st.brush=o.b;st.strokes=o.s.map(unpack);st.sel=Math.min(st.sel,st.strokes.length-1);bump();syncBrush();selUI();draw();later();}
 function pushUndo(j){st.undo.push(j||snap());if(st.undo.length>60)st.undo.shift();st.redo=[];hud();}
@@ -791,10 +810,15 @@ $('#mEdit').onclick=()=>setMode('edit');$('#mPen').onclick=()=>setMode('pen');
 /* ---------- selected stroke panel ---------- */
 const ppS=$('#pp');
 function selUI(){const s=st.strokes[st.sel];$('#seltools').hidden=!s;$('#selhint').hidden=!!s;$('#selh').textContent=s?`الضربة ${st.sel+1} من ${st.strokes.length}`:'الضربة المحددة';
-  if(s){drawPP();const a=s.ang??st.brush.ang;$('#sAng').value=a;$('#sAngN').value=+a.toFixed(1);$('#sAngT').textContent=s.ang==null?'تتبع زاوية الفرشاة':'زاوية خاصة بهذه الضربة';}}
-let aPend=null;for(const id of['sAng','sAngN']){$('#'+id).addEventListener('input',e=>{const s=st.strokes[st.sel],v=+e.target.value;if(!s||isNaN(v))return;if(!aPend)aPend=snap();s.ang=v;s.v++;st.diffC=null;stopAnim();selUI();draw();ill();});
+  if(s){drawPP();const b=BR(s),a=b.ang,r=Math.round(b.round*100),z=Math.round((s.sz??1)*100);
+    $('#sAng').value=a;$('#sAngN').value=+a.toFixed(1);$('#sRnd').value=r;$('#sRndN').value=r;$('#sSz').value=z;$('#sSzN').value=z;
+    const own=[s.ang!=null&&'الزاوية',s.rnd!=null&&'الاستدارة',s.sz!=null&&'الحجم'].filter(Boolean);
+    $('#sAngT').textContent=own.length?`خاص بهذه الضربة: ${own.join('، ')}`:'تتبع الفرشاة الرئيسية';}}
+let aPend=null;
+for(const[ids,key,to]of[[['sAng','sAngN'],'ang',v=>v],[['sRnd','sRndN'],'rnd',v=>Math.min(1,Math.max(.02,v/100))],[['sSz','sSzN'],'sz',v=>Math.min(2,Math.max(.3,v/100))]])for(const id of ids){
+  $('#'+id).addEventListener('input',e=>{const s=st.strokes[st.sel],v=+e.target.value;if(!s||isNaN(v))return;if(!aPend)aPend=snap();s[key]=to(v);s.v++;st.diffC=null;stopAnim();selUI();draw();ill();});
   $('#'+id).addEventListener('change',()=>{if(aPend){pushUndo(aPend);aPend=null;}later();});}
-$('#sAngR').onclick=()=>{const s=st.strokes[st.sel];if(!s)return;pushUndo();s.ang=null;s.v++;selUI();draw();ill();later();};
+$('#sAngR').onclick=()=>{const s=st.strokes[st.sel];if(!s)return;pushUndo();s.ang=null;s.rnd=null;s.sz=null;s.v++;selUI();draw();ill();later();};
 function drawPP(){const s=st.strokes[st.sel];if(!s)return;const w=200/NP,y1=64-64/1.6;
   ppS.innerHTML=s.pp.map((v,i)=>{const h=Math.max(1,v/1.6*64);return`<rect x="${(200-(i+1)*w+1).toFixed(1)}" y="${(64-h).toFixed(1)}" width="${(w-2).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="currentColor"/>`;}).join('')+`<line x1="0" x2="200" y1="${y1}" y2="${y1}" stroke="#9a6326" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>`;
   ppS.style.color='var(--plum)';}
@@ -827,8 +851,22 @@ function drawNib(){const nb=nib(st.brush),c=80,R=62,mw=Math.max(2*nb.A,1e-6);let
   <path d="${d}Z" fill="color-mix(in srgb,var(--plum) 14%,transparent)" stroke="var(--plum)" stroke-width="1.5"/>
   <ellipse cx="80" cy="80" rx="${ea}" ry="${eb}" transform="rotate(${-st.brush.ang} 80 80)" fill="var(--brass)"/>
   <text x="80" y="154" text-anchor="middle" font-size="11" fill="var(--mut)">السُّمك حسب اتجاه الحركة</text>`;}
-function ill(){const b=st.brush,mm=+$('#mm').value||100,pt=b.size*(mm*72/25.4)/(st.bw||1);
-  $('#iA').textContent=`${b.ang.toFixed(1)}°`;const own=st.strokes.map((s,i)=>s.ang!=null?`${i+1}: ${s.ang.toFixed(1)}°`:null).filter(Boolean);$('#angs').hidden=!own.length;$('#angs').textContent=own.length?`زوايا خاصة (رقم الضربة: الزاوية) — أنشئ فرشاة لكل زاوية: ${own.join('، ')}`:'';$('#iR').textContent=`${Math.round(b.round*100)}%`;$('#iS').textContent=`${pt.toFixed(pt<10?2:1)} pt`;}
+/* a designer switches between a few brushes, not one per stroke: strokes whose own nib is within a few degrees and a little roundness of another share one brush,
+   and one that is that close to the main brush simply follows it */
+function unifyBrushes(){const m=st.brush,near=(a,r,b,q)=>Math.abs(((a-b+90)%180+180)%180-90)<=5&&Math.abs(Math.log(r/q))<=Math.log(1.25);
+  const own=st.strokes.filter(s=>s.ang!=null||s.rnd!=null);
+  for(const s of own){const a=s.ang??m.ang,r=s.rnd??m.round;if(near(a,r,m.ang,m.round)){s.ang=null;s.rnd=null;s.v++;}}
+  const G=[];for(const s of st.strokes.filter(s=>s.ang!=null||s.rnd!=null)){const a=s.ang??m.ang,r=s.rnd??m.round;let g=G.find(g=>near(a,r,g.a,g.r));if(!g){g={a,r,S:[]};G.push(g);}g.S.push(s);
+    g.a=g.S.reduce((t,u)=>t+(u.ang??m.ang),0)/g.S.length;g.r=Math.exp(g.S.reduce((t,u)=>t+Math.log(u.rnd??m.round),0)/g.S.length);}
+  for(const g of G)for(const s of g.S){s.ang=+g.a.toFixed(1);s.rnd=+g.r.toFixed(3);s.v++;}}
+/* the brushes the logo uses, as Illustrator would need them: the main one, then every stroke that was drawn with other settings */
+function brushes(){const L=[];st.strokes.forEach((s,i)=>{const b=BR(s),k=`${b.ang.toFixed(1)}|${Math.round(b.round*100)}|${b.size.toFixed(1)}`;let e=L.find(o=>o.k===k);if(!e){e={k,b,ids:[]};L.push(e);}e.ids.push(i+1);});
+  const m=st.brush,mk=`${m.ang.toFixed(1)}|${Math.round(m.round*100)}|${m.size.toFixed(1)}`;L.sort((u,v)=>(v.k===mk)-(u.k===mk));return L;}
+const toPt=sz=>{const mm=+$('#mm').value||100;return sz*(mm*72/25.4)/(st.bw||1);},ptS=v=>`${v.toFixed(v<10?2:1)} pt`;
+function ill(){const b=st.brush;
+  $('#iA').textContent=`${b.ang.toFixed(1)}°`;$('#iR').textContent=`${Math.round(b.round*100)}%`;$('#iS').textContent=ptS(toPt(b.size));
+  const L=brushes(),ex=L.filter(o=>o.k!==`${b.ang.toFixed(1)}|${Math.round(b.round*100)}|${b.size.toFixed(1)}`);$('#angs').hidden=!ex.length;
+  $('#angs').innerHTML=ex.length?'فرش إضافية (أنشئ فرشاة لكل سطر):<br>'+ex.map((o,j)=>`<b>فرشاة ${j+2}</b>: ${o.b.ang.toFixed(1)}° · ${Math.round(o.b.round*100)}% · ${ptS(toPt(o.b.size))} — الضربات ${o.ids.join('، ')}`).join('<br>'):'';}
 $('#mm').oninput=ill;
 $('#refine').onclick=()=>{if(!st.busy)pushUndo();refine(3);};
 $('#reanal').onclick=()=>{if(!st.mask||st.busy)return;pushUndo();runAnalysis(st.gt);};
@@ -839,8 +877,11 @@ $('#play').onclick=play;$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>s
 const svgHead=()=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${st.W} ${st.H}" width="${st.W}" height="${st.H}">`;
 async function copy(t,msg){$('#out').value=t;try{await navigator.clipboard.writeText(t);$('#outmsg').textContent=msg+' نُسخ إلى الحافظة.';}catch(_){$('#out').select();$('#outmsg').textContent=msg+' حدّد النص في المربع وانسخه.';}}
 $('#cOut').onclick=()=>copy(`${svgHead()}<g fill="#000" fill-rule="nonzero">\n${st.strokes.map(s=>`<path d="${strokePath(s,1.5)}"/>`).join('\n')}\n</g></svg>`,'الشكل المعبأ:');
-$('#cSpn').onclick=()=>{const b=st.brush;copy(`${svgHead()}\n<!-- Calligraphic Brush: Angle ${b.ang.toFixed(1)}deg, Roundness ${Math.round(b.round*100)}%, Size ${b.size.toFixed(1)}px (${$('#iS').textContent} at ${$('#mm').value} mm) -->\n<g fill="none" stroke="#000" stroke-width="1">\n${st.strokes.map((s,i)=>`<path id="stroke-${i+1}"${s.ang!=null?` data-angle="${s.ang.toFixed(1)}"`:''} d="${spineD(s)}"/>`).join('\n')}\n</g></svg>`,'المسارات:');};
-const proj=()=>({v:1,W:st.W,H:st.H,bw:st.bw,brush:st.brush,fit:st.fit,strokes:st.strokes.map(pack)});
+$('#cSpn').onclick=()=>{const L=brushes();
+  copy(`${svgHead()}\n${L.map((o,j)=>`<!-- Brush ${j+1}: Calligraphic Brush, Angle ${o.b.ang.toFixed(1)}deg, Roundness ${Math.round(o.b.round*100)}%, Size ${ptS(toPt(o.b.size))} at ${$('#mm').value} mm -->\n<g id="brush-${j+1}" fill="none" stroke="#000" stroke-width="1" data-angle="${o.b.ang.toFixed(1)}" data-roundness="${Math.round(o.b.round*100)}">\n${o.ids.map(i=>`<path id="stroke-${i}" d="${spineD(st.strokes[i-1])}"/>`).join('\n')}\n</g>`).join('\n')}\n</svg>`,'المسارات مجمّعة حسب الفرشاة:');};
+/* bump whenever analysis changes: projects saved by an older engine are re-analysed on open, so nobody keeps looking at old results */
+const ENGINE=8;
+const proj=()=>({v:ENGINE,W:st.W,H:st.H,bw:st.bw,brush:st.brush,fit:st.fit,strokes:st.strokes.map(pack)});
 $('#cJson').onclick=()=>copy(JSON.stringify(proj()),'المشروع:');
 $('#lJson').onclick=()=>{try{const o=JSON.parse($('#out').value);if(!o.strokes||!o.brush)throw 0;pushUndo();
     if(o.W!==st.W||o.H!==st.H){st.mask=null;st.origC=null;st.W=o.W;st.H=o.H;st.gt=null;}
@@ -882,6 +923,7 @@ drawNib();hud();
   if(!o||!o.p||!o.p.strokes||!o.m){demo();return;}
   const im=new Image();im.onload=()=>{const c=mk(o.p.W,o.p.H),x=ctx2(c);x.drawImage(im,0,0);const d=x.getImageData(0,0,o.p.W,o.p.H).data,m=new Uint8Array(o.p.W*o.p.H);
     for(let i=0;i<m.length;i++)m[i]=d[i*4+3]>127?1:0;setMask(m,o.p.W,o.p.H);st.bw=o.p.bw||st.bw;st.brush=o.p.brush;st.fit=o.p.fit;st.gt=o.gt;
+    if((o.p.v||1)<ENGINE){status('حُدّثت الأداة منذ آخر مرة: أُعيد تحليل شعارك بالمحرك الجديد…');runAnalysis(o.gt);return;}
     st.strokes=o.p.strokes.map(unpack);bump();syncBrush();selUI();measure();draw();status('استُعيد آخر مشروع عملت عليه.');};
   im.onerror=demo;im.src=o.m;})();
 }
