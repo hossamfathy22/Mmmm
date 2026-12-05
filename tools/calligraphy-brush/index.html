@@ -683,6 +683,8 @@ async function refine(rounds){
     status(`ضبط الفرشاة… الجولة ${r+1} من ${rounds} · التطابق ${(best*100).toFixed(1)}%`);await tick();
     for(const[k,steps,mode]of tries){const sp=steps[Math.min(r,steps.length-1)];
       for(const sg of[1,-1]){for(let rep=0;rep<4;rep++){const old=b[k];b[k]=mode==='add'?old+sg*sp:old*(1+sg*sp);if(k==='round')b[k]=Math.min(1,Math.max(.02,b[k]));
+        /* the brush must stay the one the drawing shows: the match may nudge it, not re-invent it (pressure takes up the rest) */
+        if(st.fit&&(k==='round'&&Math.abs(Math.log(b[k]/st.fit.round))>Math.log(1.2)||k==='ang'&&Math.abs(b[k]-st.fit.ang)>4)){b[k]=old;break;}
         const v=iouHalf();if(v>best+1e-5)best=v;else{b[k]=old;break;}}}}
     await tick();
     const g=[1.06,1.02][Math.min(r,1)];
