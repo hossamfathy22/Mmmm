@@ -60,3 +60,17 @@ View: guides (baseline and top line when the logo has them, slant lines at the l
 Rendering: each stroke is drawn as outline polygons (left edge forward, right edge back) between nib ellipses, split where the inner edge would fold on a tight curve, so wide strokes show no seams.
 
 Built-in demo «أوسان» is drawn with a known brush (35°, 12%) so extraction can be verified.
+
+Honest number: Illustrator's calligraphic brush has no pressure (without a tablet), so the header also shows «في Illustrator», the match
+of the same paths drawn with a fixed nib, which is what pasting the spines and applying the brush gives. Typical gap: Turkiana 93.0%
+with pressure, 77.3% with a fixed nib. Turning pressure off («كما في الفيديو») refits the paths for a fixed nib, as the designer draws
+in the videos (Turkiana 81.2%, then 97.1% after the final correction). The spine export carries a warning with that number and, when
+pressure is on, a faint outline guide group under the paths for the Width Tool.
+
+Diagnostics card: the three numbers (with pressure, fixed nib, after correction) with what the gap between them means, the margin
+between the two pen readings as a confidence, the three weakest regions (nib-sized cells ranked by mismatched pixels, numbered on the
+canvas), and a notice while refining that the numbers are not final yet.
+
+Tests: `node tests/run.js [images-dir]` draws the demo and each logo listed in tests/baseline.json that is found in the folder
+(default tests/images, not committed: the logos belong to their owners), and fails if a number drops more than 0.5 points;
+`--update` rewrites the baseline.

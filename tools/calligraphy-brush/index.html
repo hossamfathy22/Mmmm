@@ -57,6 +57,8 @@ input[type=number]{width:100%;min-height:38px;border:1px solid var(--line);borde
 .toggles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px}
 .pp{width:100%;height:84px;background:var(--bg);border:1px solid var(--line);border-radius:10px;touch-action:none;display:block}
 .small{font-size:13px;color:var(--mut)}
+.dg{width:100%;border-collapse:collapse;font-size:14px;margin:4px 0 6px}.dg td{padding:3px 2px;border-bottom:1px solid #eee5ea}.dg td.num{text-align:left}
+.busy{background:#fff4dc;border:1px solid #edd49a;border-radius:8px;padding:6px 9px;font-size:13px;margin:0 0 8px}
 .num{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
 textarea{width:100%;min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace;direction:ltr;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:8px}
 .ill{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0;text-align:center}
@@ -94,7 +96,7 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
   <section class="stage" aria-label="لوحة الرسم">
     <div class="cv" id="cvbox">
       <canvas id="cv" aria-label="الشعار مرسومًا بالفرشاة"></canvas>
-      <div class="hud"><span class="chip">التطابق <b id="iou" class="num">—</b></span><span class="chip">ضمن 1px <b id="tol" class="num">—</b></span><span class="chip" id="cnt">—</span></div>
+      <div class="hud"><span class="chip">التطابق <b id="iou" class="num">—</b></span><span class="chip">ضمن 1px <b id="tol" class="num">—</b></span><span class="chip" title="ما تعطيه المسارات حين تُلصق في Illustrator بفرشاة خطية ثابتة: Illustrator لا ينقل الضغط">في Illustrator <b id="iouI" class="num">—</b></span><span class="chip" id="cnt">—</span></div>
       <div class="legend" id="legend"><i style="background:#1c1c1c"></i>متطابق<i style="background:#d8432b"></i>ناقص من الرسم<i style="background:#2b6ed8"></i>زائد عن الأصل</div>
     </div>
     <div class="bar">
@@ -126,9 +128,17 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
       <div class="row"><label for="siz">الحجم px</label><input type="range" id="siz" min="2" max="160" step=".5"><input type="number" id="sizN" min="1" max="400" step=".5" aria-label="الحجم بالبكسل"></div>
       <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="method">قراءة القلم</label><select id="method"><option value="auto" selected>تلقائي: الأقرب للشعار</option><option value="pen">قلم مسطح كما في الفيديوهات</option><option value="press">قلم أكثر استدارة بالضغط (المحرك الأول)</option></select></div>
       <p class="small" id="methodv"></p>
-      <label class="chk"><input type="checkbox" id="press" checked> الضغط: ترقيق الأطراف لكل ضربة</label>
+      <label class="chk"><input type="checkbox" id="press" checked> الضغط: ترقيق الأطراف لكل ضربة (أطفئه لوضع «كما في الفيديو»: سنّ ثابت كما في Illustrator)</label>
       <label class="chk"><input type="checkbox" id="perAng"> زاوية سنّ خاصة لكل ضربة (عند تحسين الدقة)</label>
       <div class="bar"><button id="refine" type="button">تحسين الدقة</button><button id="reanal" type="button">إعادة التحليل</button></div>
+    </section>
+
+    <section class="card" id="dgCard">
+      <h2>التشخيص: ماذا تعني الأرقام</h2>
+      <p class="busy" id="dgBusy" hidden>⏳ التحسين جارٍ: الأرقام ليست نهائية بعد، انتظر كلمة «جاهز».</p>
+      <div id="dgBody"><p class="small">ارفع شعارًا لتظهر الأرقام.</p></div>
+      <label class="chk"><input type="checkbox" id="vWorst"> أظهر أضعف المواضع على اللوحة</label>
+      <div class="bar"><button id="dgVideo" type="button">ارسم كما في الفيديو (بلا ضغط)</button></div>
     </section>
 
     <section class="card">
@@ -257,6 +267,13 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
         <p>لذلك يمر الرسم بمرحلتين: الفرشاة تعطي الحركة والسُّمك (تطابق 86–96%)، ثم «التصحيح النهائي» يضبط الحافة على الأصل كما يفعل المصمم بيده (تطابق 98–99%). الفرق الباقي حواف بكسلات الصورة نفسها.</p>
       </article>
       <article>
+        <h3>الرقم الصادق: ماذا سيظهر في Illustrator؟</h3>
+        <p>الفرشاة الخطية في Illustrator سنّ ثابت: الزاوية والاستدارة والحجم، بلا ضغط إلا مع قلم لوحي. أما الأداة فترقّق أطراف كل ضربة بالضغط لتقترب من الأصل. لذلك تعرض رقمين: «التطابق» برسمها هي، و«في Illustrator» بالمسارات نفسها بسنّ ثابت، وهو ما ستراه فعلًا حين تلصق المسارات وتطبّق الفرشاة. الفرق بينهما يقول لك كم من شكل الشعار جاء من الضغط أو من التعديل باليد بعد الفرشاة.</p>
+        <p><b>وضع «كما في الفيديو»:</b> يطفئ الضغط ويعيد ضبط المسارات لسنّ ثابت، كما يرسم المصمم في الفيديوهات، فيصير ما تراه هو ما ستحصل عليه. ثم يأتي التصحيح النهائي كما في FontLab ليُكمل الباقي.</p>
+        <p><b>التصدير:</b> مع الضغط يُصدَّر تحت المسارات دليل باهت للشكل الحقيقي؛ اقفله وعدّل الأطراف فوقه بأداة Width (Shift+W).</p>
+        <p><b>التشخيص:</b> يشرح الأرقام، ويقول كم الأداة واثقة من قراءة القلم (الفرق بين الطريقتين)، ويرقّم على اللوحة أضعف ثلاثة مواضع لتبدأ بها التعديل.</p>
+      </article>
+      <article>
         <h3>ما أضافته الأداة مما تعلّمناه</h3>
         <p><b>فرشاة لكل ضربة عند الحاجة:</b> قد يغيّر المصمم زاوية القلم أو استدارته لضربة واحدة. الأداة تقيس كل ضربة وحدها، ولا تعطيها فرشاة خاصة إلا إذا صار الرسم أقرب للأصل بها. تظهر كل فرشاة بلون في اللوحة وفي قائمة «الفرش المستخدمة»، ويمكنك تعديل زاوية الضربة المحددة واستدارتها وحجمها.</p>
         <p><b>فرشاة لكل جزء من الشعار:</b> كثيراً ما تُكتب الكلمة بقلم عريض والسطر تحتها (مثل «SALON» أو «TURKIANA») بقلم رفيع مستدير. الأداة تقسم الشعار إلى أسطر بينها فراغ، وتقيس فرشاة كل سطر بحجمها، وتأخذ الفرشاة الرئيسية من الجزء الأكبر.</p>
@@ -290,7 +307,7 @@ const D2R=Math.PI/180,NP=20;
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
 const ctx2=c=>c.getContext('2d',{willReadFrequently:true});
 const st={W:0,H:0,mask:null,maskH:null,origC:null,diffC:null,bw:1,brush:{ang:35,round:.12,size:40,press:true},fit:null,gt:null,
-  strokes:[],sel:-1,mode:'edit',view:{orig:true,spine:true,ink:false,diff:false,guide:true,fix:false,cells:true},anim:{on:false,playing:false,k:0,u:1,last:0,hold:0,speed:1},
+  strokes:[],sel:-1,mode:'edit',view:{orig:true,spine:true,ink:false,diff:false,guide:true,fix:false,cells:true,worst:false},anim:{on:false,playing:false,k:0,u:1,last:0,hold:0,speed:1},
   undo:[],redo:[],iou:null,busy:false,vt:{sc:1,ox:0,oy:0}};
 const status=t=>{$('#status').textContent=t;};
 
@@ -805,7 +822,17 @@ function measure(){
     if(a&&b){id.data[o]=28;id.data[o+1]=28;id.data[o+2]=28;id.data[o+3]=255;}else if(b){id.data[o]=216;id.data[o+1]=67;id.data[o+2]=43;id.data[o+3]=255;}else if(a){id.data[o]=43;id.data[o+1]=110;id.data[o+2]=216;id.data[o+3]=255;}}
   let far=0;for(let y=1;y<H-1;y++)for(let xx=1;xx<W-1;xx++){const i=y*W+xx,a=d[i*4+3]>127;if(a===!!m[i])continue;let near=false;
     for(let k=-1;k<=1&&!near;k++)for(let j=-1;j<=1;j++){const q=i+k*W+j;if((d[q*4+3]>127)===!!m[q]){near=true;break;}}if(!near)far++;}
-  x.putImageData(id,0,0);st.diffC=c;st.iou=U?I/U:0;st.tol=U?1-far/U:0;hud();
+  x.putImageData(id,0,0);st.diffC=c;st.iou=U?I/U:0;st.tol=U?1-far/U:0;
+  /* the honest number: Illustrator's calligraphic brush has no pressure, so the pasted paths draw with a fixed nib */
+  if(st.brush.press){st.brush.press=false;const e=renderMask(1,1);st.brush.press=true;let I2=0,U2=0;for(let i=0;i<W*H;i++){const a=e[i*4+3]>127,b=m[i];if(a&&b)I2++;if(a||b)U2++;}st.iouIll=U2?I2/U2:0;}
+  else st.iouIll=st.iou;
+  /* where the drawing is weakest: cells about one nib wide, ranked by how many pixels disagree */
+  const g=Math.max(8,Math.round(st.brush.size||10)),gw=Math.ceil(W/g),gh=Math.ceil(H/g),G=new Float64Array(gw*gh);let tot=0;
+  for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){const i=y*W+xx;if((d[i*4+3]>127)!==!!m[i]){G[((y/g)|0)*gw+((xx/g)|0)]++;tot++;}}
+  const ord=[...G.keys()].sort((a,b)=>G[b]-G[a]),wk=[];
+  for(const k of ord){if(wk.length>=3||G[k]<Math.max(6,.08*g*g))break;const cx=k%gw,cy=(k/gw)|0;if(wk.some(o=>Math.abs(o.cx-cx)<=1&&Math.abs(o.cy-cy)<=1))continue;
+    let n=0;for(let j=-1;j<=1;j++)for(let q=-1;q<=1;q++){const X=cx+q,Y=cy+j;if(X>=0&&Y>=0&&X<gw&&Y<gh)n+=G[Y*gw+X];}wk.push({cx,cy,x:(cx+.5)*g,y:(cy+.5)*g,r:g*1.5,n});}
+  st.worst={g,tot,list:wk};hud();
 }
 let mT=0;const later=()=>{clearTimeout(mT);mT=setTimeout(()=>{measure();draw();save();},250);};
 /* score of the whole logo when stroke k is replaced by a candidate: only the stroke's neighbourhood is re-rendered */
@@ -934,7 +961,7 @@ async function optStroke(k,pass,perAng,tick){
 }
 async function refine(rounds){
   if(st.busy){st.cancel=true;return;}
-  if(!st.strokes.length||!st.mask)return;st.busy=true;st.cancel=false;$('#refine').textContent='إيقاف التحسين';
+  if(!st.strokes.length||!st.mask)return;st.busy=true;st.cancel=false;$('#refine').textContent='إيقاف التحسين';diag();
   const tick=()=>new Promise(r=>setTimeout(r,0)),t0=performance.now();let best=iouHalf();const b=st.brush;
   const tries=[['ang',[2,.6,.2],'add'],['size',[.05,.02,.008],'mul'],['round',[.15,.06,.02],'mul']];
   for(let r=0;r<rounds&&!st.cancel;r++){
@@ -1002,6 +1029,7 @@ function draw(){fitBox();
       if(i===st.sel){x.fillStyle='#fff';x.fillRect(P[0][0]-h/4,P[0][1]-h/4,h/2,h/2);}});
     if(tip)drawPen(x,tip,px,tipB);
   }
+  if(Vw.worst&&!A.on){if(!st.worst)measure();drawWorst(x,px);}
   if(penPts&&penPts.length>1){x.lineWidth=2*px;x.strokeStyle='#9a6326';x.beginPath();penPts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke();}
 }
 /* the designer's guides: the baseline and the top of the letter bodies (the two strongest rows of ink), and slanted lines along the logo's main slant:
@@ -1080,14 +1108,40 @@ function drawFix(x,px){const f=fixShape();x.fillStyle='#141014';x.fill(f.path,'e
   const re=/[MLC]([^MLCZ]+)/g;let m;x.fillStyle='#fff';x.strokeStyle='#1f7a8c';x.lineWidth=px;const h=4*px;
   while((m=re.exec(f.d))){const v=m[1].trim().split(/\s+/).map(Number);const X=v[v.length-2],Y=v[v.length-1];x.fillRect(X-h/2,Y-h/2,h,h);x.strokeRect(X-h/2,Y-h/2,h,h);}
   fixHud();}
-function fixHud(){const f=st.fix;if(!f){$('#fxIou').textContent='—';$('#fxN').textContent='';return;}$('#fxIou').textContent=(f.iou*100).toFixed(1)+'%';$('#fxN').textContent=`· ${f.nodes} نقطة`;}
+function fixHud(){const f=st.fix;diag();if(!f){$('#fxIou').textContent='—';$('#fxN').textContent='';return;}$('#fxIou').textContent=(f.iou*100).toFixed(1)+'%';$('#fxN').textContent=`· ${f.nodes} نقطة`;}
 function line(x,a,b){x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();}
 function drawPen(x,o,px,br){const nb=nib(br),k=st.brush.press?o.p:1;x.save();x.translate(o.x,o.y);
   x.save();x.rotate(-br.ang*D2R);x.beginPath();x.ellipse(0,0,Math.max(nb.A*k,1),Math.max(nb.B*k,.5),0,0,Math.PI*2);x.fillStyle='rgba(79,31,71,.35)';x.fill();x.lineWidth=1.5*px;x.strokeStyle='#4f1f47';x.stroke();x.restore();
   x.rotate(-50*D2R);const L=70*px,w=7*px;x.beginPath();x.moveTo(0,0);x.lineTo(w*1.6,-w);x.lineTo(L,-w);x.lineTo(L,w);x.lineTo(w*1.6,w);x.closePath();x.fillStyle='#9a6326';x.fill();x.strokeStyle='#4a2c10';x.lineWidth=px;x.stroke();x.restore();}
-function hud(){$('#iou').textContent=st.iou==null?'—':(st.iou*100).toFixed(1)+'%';$('#tol').textContent=st.iou==null?'—':(st.tol*100).toFixed(1)+'%';
+function hud(){$('#iou').textContent=st.iou==null?'—':(st.iou*100).toFixed(1)+'%';$('#iouI').textContent=st.iou==null||st.iouIll==null?'—':(st.iouIll*100).toFixed(1)+'%';diag();$('#tol').textContent=st.iou==null?'—':(st.tol*100).toFixed(1)+'%';
   const n=st.strokes.length,A=st.anim,nn=st.strokes.reduce((t,s)=>t+(s.pts.length-1)/3+1,0);$('#cnt').textContent=A.on?`الضربة ${A.k+1} من ${n}`:`${n} ضربة · ${nn} نقطة`;
   $('#play').textContent=A.playing?'❚❚ إيقاف':'▶ ارسم';$('#undo').disabled=!st.undo.length;$('#redo').disabled=!st.redo.length;}
+
+/* ---------- diagnostics: what the numbers mean, how sure the tool is, where it is weakest ---------- */
+const pc=v=>v==null?'—':(v*100).toFixed(1)+'%';
+function diag(){const el=$('#dgBody');if(!el)return;
+  $('#dgBusy').hidden=!st.busy;
+  if(st.iou==null){el.innerHTML='<p class="small">ارفع شعارًا لتظهر الأرقام.</p>';return;}
+  const pr=st.brush.press,a=pr?st.iou:null,b=st.iouIll,f=st.fix&&!st.busy?st.fix.iou:null,gap=pr&&a!=null&&b!=null?a-b:0;
+  let rd;
+  if(!pr)rd='أنت في وضع «كما في الفيديو»: سنّ ثابت بلا ضغط، فهذا الرقم هو ما ستراه في Illustrator.';
+  else if(gap<.02)rd='الشعار مكتوب بقلم ثابت تقريبًا: الفرشاة وحدها تكفي في Illustrator، والضغط لا يضيف إلا قليلًا.';
+  else if(gap<.08)rd='في الشعار ضغط متوسط: ارسم بالفرشاة في Illustrator ثم عدّل الأطراف بأداة Width، أو خذ الشكل المصحّح.';
+  else rd='سُمك الشعار يتغير كثيرًا (ضغط أو أشكال رُسمت باليد بعد الفرشاة): الفرشاة تعطيك الهيكل، والتصحيح النهائي ضروري هنا كما يفعل المصمم في FontLab.';
+  let mc='';
+  if(st.methodIou){const m=Math.abs(st.methodIou.pen-st.methodIou.press)*100;
+    mc=m<.5?`الطريقتان متقاربتان جدًا (الفرق ${m.toFixed(1)} نقطة): الاختيار بينهما غير حاسم، جرّب الأخرى من «قراءة القلم».`
+      :m<2?`الفرق بين الطريقتين ${m.toFixed(1)} نقطة: ثقة متوسطة في قراءة القلم.`:`الفرق بين الطريقتين ${m.toFixed(1)} نقطة: ثقة عالية في قراءة القلم.`;}
+  const W=st.worst,ws=W&&W.list.length&&W.tot?Math.round(W.list.reduce((t,o)=>t+o.n,0)/W.tot*100):0;
+  el.innerHTML=`<table class="dg"><tr><td>الفرشاة بالضغط</td><td class="num">${pr?pc(a):'— (مطفأ)'}</td></tr>
+    <tr><td>بلا ضغط: في Illustrator</td><td class="num"><b>${pc(b)}</b></td></tr>
+    <tr><td>بعد التصحيح النهائي</td><td class="num">${pc(f)}</td></tr></table>
+    <p class="small">${rd}</p>${mc?`<p class="small">${mc}</p>`:''}
+    <p class="small">${W&&W.list.length?`أضعف ${W.list.length} مواضع تجمع ${ws}% من الفرق كله، وهي مرقّمة على اللوحة حين تفعّل الخيار أدناه.`:'لا موضع ضعيف بارز: الفرق موزّع على الحواف.'}</p>`;
+  $('#dgVideo').textContent=pr?'ارسم كما في الفيديو (بلا ضغط)':'أعد الضغط';}
+function drawWorst(x,px){const W=st.worst;if(!W||!W.list.length)return;x.save();x.lineWidth=2*px;x.font=`bold ${14*px}px sans-serif`;x.textAlign='center';x.textBaseline='middle';
+  W.list.forEach((o,i)=>{x.strokeStyle='rgba(216,67,43,.9)';x.setLineDash([5*px,4*px]);x.beginPath();x.arc(o.x,o.y,o.r,0,7);x.stroke();x.setLineDash([]);
+    const tx=o.x+o.r*.75,ty=o.y-o.r*.75;x.fillStyle='#d8432b';x.beginPath();x.arc(tx,ty,9*px,0,7);x.fill();x.fillStyle='#fff';x.fillText(String(i+1),tx,ty+.5*px);});x.restore();}
 
 /* ---------- playback ---------- */
 function play(){const A=st.anim;if(A.playing){A.playing=false;hud();return;}if(!st.strokes.length)return;
@@ -1164,7 +1218,12 @@ let pend=null;
 for(const[r,n,to]of ctl){const on=e=>{if(!pend)pend=snap();const v=+e.target.value;if(isNaN(v))return;st.brush[key[r]]=to(v);bump();stopAnim();syncBrush(e.target);draw();};
   for(const id of[r,n]){$('#'+id).addEventListener('input',on);$('#'+id).addEventListener('change',()=>{if(pend){pushUndo(pend);pend=null;}later();});}}
 $('#perAng').onchange=e=>{if(st.busy){e.target.checked=!e.target.checked;return;}pushUndo();if(e.target.checked)refine(1);else{for(const s of st.strokes){s.ang=null;s.v++;}selUI();ill();draw();later();}};
-$('#press').onchange=e=>{pushUndo();st.brush.press=e.target.checked;bump();draw();later();};
+const setPress=v=>{if(st.busy)return false;pushUndo();st.brush.press=v;$('#press').checked=v;for(const s of st.strokes)s.v++;bump();draw();
+  /* the paths were fitted for the other pen: fit them again for this one, as the designer would redraw with a fixed nib */
+  if(st.strokes.length&&st.mask)refine(2);else later();return true;};
+$('#press').onchange=e=>{if(!setPress(e.target.checked))e.target.checked=!e.target.checked;};
+$('#dgVideo').onclick=()=>setPress(!st.brush.press);
+$('#vWorst').onchange=e=>{st.view.worst=e.target.checked;draw();};
 function syncBrush(src){const b=st.brush;for(const[r,n,,from]of ctl){const v=from(b[key[r]]);for(const id of[r,n]){const el=$('#'+id);if(el!==src)el.value=v;}}$('#press').checked=b.press!==false;drawNib();ill();
   const f=st.fit;$('#fitv').textContent=f?`${f.ang}° · ${Math.round(f.round*100)}% · ${f.size.toFixed(1)}px`:'—';
   $('#gtline').hidden=!st.gt;if(st.gt)$('#gtv').textContent=`${st.gt.ang}° · ${Math.round(st.gt.round*100)}% · ${st.gt.size}px`;}
@@ -1207,8 +1266,12 @@ $('#cFix').onclick=()=>{if(!st.strokes.length)return;const f=fixShape();fixHud()
   copy(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${st.W} ${st.H}" width="${st.W}" height="${st.H}">\n<!-- الشكل بعد التصحيح النهائي: ${f.nodes} نقطة، تطابق ${(f.iou*100).toFixed(1)}% -->\n<path fill="#000" fill-rule="evenodd" d="${f.d}"/>\n</svg>`,'الشكل المصحّح جاهز للصق في Illustrator أو FontLab.');};
 async function copy(t,msg){$('#out').value=t;try{await navigator.clipboard.writeText(t);$('#outmsg').textContent=msg+' نُسخ إلى الحافظة.';}catch(_){$('#out').select();$('#outmsg').textContent=msg+' حدّد النص في المربع وانسخه.';}}
 $('#cOut').onclick=()=>copy(`${svgHead()}<g fill="#000" fill-rule="nonzero">\n${st.strokes.map(s=>`<path d="${strokePath(s,1.5)}"/>`).join('\n')}\n</g></svg>`,'الشكل المعبأ:');
-$('#cSpn').onclick=()=>{const L=brushes();
-  copy(`${svgHead()}\n${L.map((o,j)=>`<!-- Brush ${j+1}: Calligraphic Brush, Angle ${o.b.ang.toFixed(1)}deg, Roundness ${Math.round(o.b.round*100)}%, Size ${ptS(toPt(o.b.size))} at ${$('#mm').value} mm -->\n<g id="brush-${j+1}" fill="none" stroke="#000" stroke-width="1" data-angle="${o.b.ang.toFixed(1)}" data-roundness="${Math.round(o.b.round*100)}">\n${o.ids.map(i=>`<path id="stroke-${i}" d="${spineD(st.strokes[i-1])}"/>`).join('\n')}\n</g>`).join('\n')}\n</svg>`,'المسارات مجمّعة حسب الفرشاة:');};
+$('#cSpn').onclick=()=>{const L=brushes(),pr=st.brush.press,ill=st.iouIll!=null?(st.iouIll*100).toFixed(1)+'%':'—';
+  /* Illustrator's calligraphic brush has no pressure: a faint locked layer of the real outlines sits under the paths, so the Width Tool can follow it */
+  const guide=`<g id="outline-guide" opacity="0.25" fill="#c0392b" stroke="none">\n<!-- دليل باهت: الشكل كما رسمته الأداة بالضغط. اقفل هذه المجموعة وعدّل السُّمك فوقها بأداة Width (Shift+W) -->\n${st.strokes.map((t,i)=>`<path id="outline-${i+1}" d="${strokePath(t,1.5)}"/>`).join('\n')}\n</g>`;
+  copy(`${svgHead()}\n<!-- تنبيه: Illustrator لا ينقل الضغط. بفرشاة ثابتة تعطي هذه المسارات تطابقًا ${ill} (رقم «في Illustrator» في الأداة). -->\n${pr?guide+'\n':''}${L.map((o,j)=>`<!-- Brush ${j+1}: Calligraphic Brush, Angle ${o.b.ang.toFixed(1)}deg, Roundness ${Math.round(o.b.round*100)}%, Size ${ptS(toPt(o.b.size))} at ${$('#mm').value} mm -->\n<g id="brush-${j+1}" fill="none" stroke="#000" stroke-width="1" data-angle="${o.b.ang.toFixed(1)}" data-roundness="${Math.round(o.b.round*100)}">\n${o.ids.map(i=>`<path id="stroke-${i}" d="${spineD(st.strokes[i-1])}"/>`).join('\n')}\n</g>`).join('\n')}\n</svg>`,
+    pr?`المسارات مجمّعة حسب الفرشاة، وتحتها دليل باهت للشكل الحقيقي. تنبيه: Illustrator لا ينقل الضغط، فالفرشاة الثابتة تعطي ${ill}؛ عدّل الأطراف بأداة Width فوق الدليل، أو استعمل وضع «كما في الفيديو».`
+      :`المسارات مجمّعة حسب الفرشاة (وضع «كما في الفيديو»: ما تراه هنا هو ما سيظهر في Illustrator، ${ill}).`);};
 /* bump whenever analysis changes: projects saved by an older engine are re-analysed on open, so nobody keeps looking at old results */
 const ENGINE=13;
 const proj=()=>({v:ENGINE,W:st.W,H:st.H,bw:st.bw,brush:st.brush,fit:st.fit,strokes:st.strokes.map(pack)});
@@ -1232,7 +1295,7 @@ function chooseMethod(){
 }
 function runAnalysis(gt){
   status('جارٍ استخراج الهيكل وقياس السُّمك…');stopAnim();
-  setTimeout(()=>{try{const t0=performance.now();chooseMethod();st.gt=gt||null;st.sel=-1;st.view.ink=false;$('#vInk').checked=false;bump();syncBrush();selUI();measure();draw();
+  setTimeout(()=>{try{const t0=performance.now(),keepP=st.brush.press!==false;chooseMethod();if(!keepP){st.brush.press=false;$('#press').checked=false;}st.gt=gt||null;st.sel=-1;st.view.ink=false;$('#vInk').checked=false;bump();syncBrush();selUI();measure();draw();
       const MN={pen:'قلم مسطح',press:'قلم أكثر استدارة بالضغط'};$('#methodv').textContent=st.methodIou?`جُرّبت الطريقتان: القلم المسطح ${(st.methodIou.pen*100).toFixed(1)}% · الأكثر استدارة ${(st.methodIou.press*100).toFixed(1)}% ← اختير «${MN[st.method]}».`:`الطريقة: ${MN[st.method]}.`;
       status(`استُخرجت ${st.strokes.length} ضربة في ${Math.round(performance.now()-t0)} ms. جارٍ تحسين الدقة…`);refine(3);}
     catch(err){console.error(err);status('تعذّر التحليل: '+err.message);}},30);
