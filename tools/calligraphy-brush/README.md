@@ -5,7 +5,8 @@ Single-file tool (`index.html`, no build, runs in the browser).
 1. Upload a logo written with a calligraphy pen (dark on light, light on dark, or transparent PNG).
 2. The tool skeletonises it, measures stroke width along the normal at every point, and fits the
    nib model `w(θ) = 2·√(a²·sin²(θ−φ) + b²·cos²(θ−φ))` → Angle φ, Roundness b/a, Size 2a
-   (the three fields of Illustrator's *Calligraphic Brush Options*).
+   (the three fields of Illustrator's *Calligraphic Brush Options*). The fit uses one median width per 5° of
+   direction, all directions weighted equally, so the few hairline samples still decide the roundness.
 3. Strokes are ordered as the calligrapher writes them: main strokes right to left, then dots and hamza.
    Round dots that thin to nothing get their own short pen mark. Each stroke becomes one spine path with few Bézier nodes plus a pressure profile (tapers),
    then the brush is refined against the original (IoU) and the logo is re-drawn stroke by stroke.

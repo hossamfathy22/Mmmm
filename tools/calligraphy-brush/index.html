@@ -210,6 +210,18 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
         <p>هنا السُّمك من الضغط لا من ميل السن، فالفرشاة شبه مستديرة (الأداة تجد استدارة نحو <span class="num">58%</span>) ومنحنى الضغط هو الذي يرسم القطرة والخصر. أربع ضربات فقط تكفي للشعار كله.</p>
       </article>
       <article>
+        <h3>فيديو «مكة»: القيم الكاملة لنافذة الفرشاة</h3>
+        <p>تظهر نافذة Calligraphic Brush Options كاملة: <span class="num">Angle 40°</span>، <span class="num">Roundness 15%</span>، <span class="num">Size 15 pt</span>، والتباين صفر في الثلاثة، أي قلم ثابت بلا ضغط.</p>
+        <p>ثم يرسم الكلمة بأربع ضربات فقط، ويمدّ خطوط إرشاد مائلة موازية يضبط عليها الضربات القطرية وأطرافها، وخطّين أفقيين للسطر وأعلى الحروف.</p>
+        <p>لكن أطراف الضربات المقصوصة في الرسم نفسه مائلة نحو 55° لا 40°، والأداة تقرأ 59° من الشعار النهائي. فالأرجح أنه غيّر الفرشاة أو دوّر الضربات بعد تلك اللقطة.</p>
+      </article>
+      <article>
+        <h3>«حبشتكلات» و«فيلاريه»: أنواع أخرى من الفرش</h3>
+        <p>«حبشتكلات»: فرشاة فنية (Art Brush) غليظة في أولها تدقّ حتى رأس مدبّب، تُمطّ على طول كل ضربة. هنا السُّمك من شكل الفرشاة على طول المسار، لا من الاتجاه.</p>
+        <p>«فيلاريه»: خط أحادي السمك بأطراف مقصوصة مستقيمة، ثم في FontLab أضاف المصمم زوائد أفقية (سيريفات) أعلى الحروف وصحّح النقاط واحدة واحدة.</p>
+        <p>كلا الأسلوبين خارج نموذج القلم المائل، والأداة تقرّبهما بالضغط على طول الضربة.</p>
+      </article>
+      <article>
         <h3>النقل إلى Illustrator</h3>
         <ol>
           <li>اضغط «نسخ المسارات فقط» واحفظ النص كملف ‎.svg‎ أو الصقه في Illustrator.</li>
@@ -482,18 +494,18 @@ function widthSamples(L,dt,J){
   return out;
 }
 function fitNib(S0){
-  const stp=Math.max(1,Math.floor(S0.length/3000)),S=S0.filter((_,i)=>i%stp===0),n=S.length;
-  if(n<6){const w=n?S.map(s=>s.w).sort((a,b)=>a-b)[n>>1]:12;return{ang:45,round:1,size:Math.max(2,w)};}
-  const w=S.map(s=>s.w),kk=w.map(v=>Math.max(1.2,.1*v)),s2=new Float64Array(n),c2=new Float64Array(n);
-  /* width-space fit: w = a·2√(sin²(θ−φ)+r²cos²(θ−φ)); a by weighted least squares, cost truncated so tapers and junctions can't pull it */
-  const ev=(ph,r,wt)=>{let num=0,den=0;for(let i=0;i<n;i++){const d=S[i].th-ph;s2[i]=Math.sin(d)**2;c2[i]=Math.cos(d)**2;}
-    const g=new Float64Array(n);for(let i=0;i<n;i++){g[i]=2*Math.sqrt(s2[i]+r*r*c2[i]);const o=wt?wt[i]:1;num+=o*w[i]*g[i];den+=o*g[i]*g[i];}
-    const a=num/(den||1e-9);let c=0;for(let i=0;i<n;i++)c+=Math.min(Math.abs(w[i]-a*g[i]),kk[i]);return{ph,r,a,c,g};};
-  const R=[];for(let r=.02;r<1;r*=1.1)R.push(r);R.push(1);
+  const n=S0.length;
+  if(n<6){const w=n?S0.map(s=>s.w).sort((a,b)=>a-b)[n>>1]:12;return{ang:45,round:1,size:Math.max(2,w)};}
+  /* one median width per 5° of direction, every direction weighted the same: long straight strokes give thousands of samples at one angle and the hairlines only a few,
+     yet the hairlines tell the roundness; the median shrugs off tapers, pressure and junctions */
+  const bins=Array.from({length:36},()=>[]);for(const o of S0)bins[Math.round(((o.th/D2R)%180+180)%180/5)%36].push(o.w);
+  const B=[];bins.forEach((v,k)=>{if(v.length>=3){v.sort((a,b)=>a-b);B.push({th:k*5*D2R,w:v[v.length>>1]});}});
+  if(B.length<4){const w=S0.map(s=>s.w).sort((a,b)=>a-b);return{ang:45,round:1,size:Math.max(2,w[w.length>>1])};}
+  const ev=(ph,r)=>{let num=0,den=0;const g=B.map(o=>{const d=o.th-ph;return 2*Math.sqrt(Math.sin(d)**2+r*r*Math.cos(d)**2);});
+    B.forEach((o,i)=>{num+=o.w*g[i];den+=g[i]*g[i];});const a=num/(den||1e-9);let c=0;B.forEach((o,i)=>{c+=Math.abs(o.w-a*g[i]);});return{ph,r,a,c};};
   let best={c:Infinity};
-  for(let dg=0;dg<180;dg+=2)for(const r of R){const e=ev(dg*D2R,r);if(e.c<best.c)best=e;}
-  for(let it=0;it<3;it++){const wt=w.map((v,i)=>{const q=(v-best.a*best.g[i])/kk[i];return 1/(1+q*q);}),b0=best;
-    for(let dd=-2;dd<=2;dd+=.25)for(let k=-4;k<=4;k++){const r=Math.min(1,Math.max(.015,b0.r*1.035**k)),e=ev(b0.ph+dd*D2R,r,wt);if(e.c<best.c)best=e;}}
+  for(let dg=0;dg<180;dg+=1)for(let r=.02;r<=1.001;r+=.01){const e=ev(dg*D2R,Math.min(1,r));if(e.c<best.c)best=e;}
+  const b0=best;for(let dd=-1;dd<=1;dd+=.1)for(let dr=-.01;dr<=.01;dr+=.002){const e=ev(b0.ph+dd*D2R,Math.min(1,Math.max(.015,b0.r+dr)));if(e.c<best.c)best=e;}
   let ang=best.ph/D2R;ang=((ang+90)%180+180)%180-90;
   return{ang:+ang.toFixed(1),round:best.r,size:2*best.a};
 }
@@ -861,7 +873,7 @@ const taper=([a,m,b])=>Array.from({length:NP},(_,i)=>{const u=i/(NP-1);return u<
 function demo(){const c=mk(DEMO.W,DEMO.H),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#111';
   for(const[p,t]of DEMO.s)x.fill(new Path2D(strokeD(sampleStroke({pts:crPts(p),pp:taper(t)},1),DEMO.brush,true)));loadImage(c,DEMO.brush);}
 $('#demo').onclick=demo;
-window.__fsh=st;window.__fshF={renderMask,measure,analyze,sampleStroke,strokeD,nib,iouHalf,simplify,mergeAt,scorer,bend};
+window.__fsh=st;window.__fshF={renderMask,measure,analyze,sampleStroke,strokeD,nib,iouHalf,simplify,mergeAt,scorer,bend,edt,thin,buildGraph,chainUp,toPoly,widthSamples,fitNib,wModel};
 new ResizeObserver(()=>draw()).observe(box);
 drawNib();hud();
 (()=>{let o=null;try{o=JSON.parse(localStorage.getItem('fsh-proj')||'null');}catch(_){}
