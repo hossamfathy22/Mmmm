@@ -32,12 +32,15 @@ applying the brush in Illustrator gives without a tablet; the final correction i
 
 ## Drawing methods (from the videos)
 
+Default (engine 18): the fixed flat pen, because the aim is what Illustrator actually draws when the spines are pasted and the
+brushes applied; the number shown is then that match. Auto is still there for the closest drawing on screen.
+
 | Option | Where it is in the videos | What the tool does |
 |---|---|---|
-| تلقائي (Auto, default) | — | tries the methods below on the logo and keeps the most accurate |
+| تلقائي (Auto) | — | tries the methods below on the logo and keeps the most accurate on screen (may use pressure) |
 | قلم خطّي بالضغط (flat pen with pressure) | Paintbrush with a tablet in Illustrator | the flatter of the two pen readings, a pressure profile per stroke |
 | فرشاة أكثر استدارة بالضغط (rounder brush with pressure) | «مغزل» (pointed crescents, round dot), «كالا», the iPad (Apple Pencil) in «عزنا بطعنا», the Art brush of «حبشتكلات» | the rounder of the two pen readings, pressure does the rest |
-| قلم خطّي ثابت بلا ضغط (fixed flat pen) | «صنعاء/عدن», «عزنا بطعنا», «شاي/شات», «هلا/بِشت/على», «مكة»: Variation 0 in every brush dialog | the reading of the videos (Auto tries both), refined with pressure first; each stroke's median pressure then becomes its brush size and the paths are refitted for the fixed nib |
+| قلم خطّي ثابت (fixed flat pen, **default**: what Illustrator draws) | «صنعاء/عدن», «عزنا بطعنا», «شاي/شات», «هلا/بِشت/على», «مكة»: Variation 0 in every brush dialog | the reading of the videos (Auto tries both), refined with pressure first; each stroke's median pressure then becomes its brush size and the paths are refitted for the fixed nib |
 | قلم دائري أحادي السمك (monoline round pen) | «جلمود» (loops), then Expand | roundness 100%, size = median stroke width |
 
 Two methods of the videos are not brushes: the FontLab skeleton with a flat or parallelogram nib, then Expand and node editing
@@ -61,6 +64,13 @@ How many brushes: a designer draws a logo with one to three brushes per line, no
 of each line are grouped by brush (long strokes weigh more); a second or third brush stays only if the strokes it changes get clearly
 better. The grouping is kept only if the drawing loses at most 0.1 point; otherwise the earlier grouping (one brush per distinct
 reading, near-identical brushes merged) stays.
+
+## Speed
+
+Dots are scored by counting the pixels within one nib of the push (in the nib's own frame) instead of drawing every trial on a
+canvas, a fixed nib skips the pressure trials, and a stroke trial reads back only its own box: the analysis takes about half the
+time, the whole run about 20% less, with the same results. Shorter refining (one pass, or the fixed fit without the pressure stage)
+was tried and rejected: up to 4.7 points lower on some logos.
 
 ## The designer's steps (card «خطوات المصمم لهذا الشعار»)
 

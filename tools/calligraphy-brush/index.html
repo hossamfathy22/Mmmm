@@ -142,7 +142,7 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
       <div class="row"><label for="ang">الزاوية</label><input type="range" id="ang" min="-90" max="90" step=".5"><input type="number" id="angN" min="-90" max="90" step=".5" aria-label="الزاوية بالدرجات"></div>
       <div class="row"><label for="rnd">الاستدارة %</label><input type="range" id="rnd" min="2" max="100" step="1"><input type="number" id="rndN" min="2" max="100" step="1" aria-label="الاستدارة بالمئة"></div>
       <div class="row"><label for="siz">الحجم px</label><input type="range" id="siz" min="2" max="160" step=".5"><input type="number" id="sizN" min="1" max="400" step=".5" aria-label="الحجم بالبكسل"></div>
-      <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="method">طريقة الرسم</label><select id="method"><option value="auto" selected>تلقائي: الأدق على هذا الشعار</option><option value="press">قلم خطّي بالضغط (Illustrator بقلم لوحي)</option><option value="round">فرشاة أكثر استدارة بالضغط («مغزل»، «كالا»، الآيباد)</option><option value="fixed">قلم خطّي ثابت بلا ضغط («شاي»، «هلا»، «مكة»)</option><option value="mono">قلم دائري أحادي السمك («جلمود»)</option></select></div>
+      <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="method">طريقة الرسم</label><select id="method"><option value="fixed" selected>قلم خطّي ثابت: ما يرسمه Illustrator فعلًا («شاي»، «هلا»، «مكة»)</option><option value="auto">تلقائي: الأدق على الشاشة (قد يستعمل الضغط)</option><option value="press">قلم خطّي بالضغط (Illustrator بقلم لوحي)</option><option value="round">فرشاة أكثر استدارة بالضغط («مغزل»، «كالا»، الآيباد)</option><option value="mono">قلم دائري أحادي السمك («جلمود»)</option></select></div>
       <p class="small" id="methodv"></p>
       <label class="chk"><input type="checkbox" id="press"> الضغط (Size: Pressure): كل ضربة ترقّ وتغلظ على طولها</label>
       <label class="chk"><input type="checkbox" id="perAng"> زاوية سنّ خاصة لكل ضربة (عند تحسين الدقة)</label>
@@ -739,10 +739,15 @@ function fitMarks(S,lab,nb){
   /* a dot is one short push of the pen: the nib set down and moved a little, which leaves a parallelogram (a diamond when the nib is turned for it).
      The main pen angle comes first; a dot gets its own pen angle only if that draws it clearly better */
   const fitBlob=(px,s0)=>{let x0=1e9,y0=1e9,x1=-1,y1=-1,cx=0,cy=0;for(const i of px){const x=i%W,y=i/W|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);cx+=x;cy+=y;}
-    const area=px.length;cx=cx/area+.5;cy=cy/area+.5;const m=Math.ceil(nb.A)+4,w=x1-x0+1+2*m,h=y1-y0+1+2*m,c=mk(w,h),x=ctx2(c),loc=new Uint8Array(w*h);
+    const area=px.length;cx=cx/area+.5;cy=cy/area+.5;const m=Math.ceil(nb.A)+4,w=x1-x0+1+2*m,h=y1-y0+1+2*m,loc=new Uint8Array(w*h);
     for(const i of px)loc[((i/W|0)-y0+m)*w+i%W-x0+m]=1;
-    const score=t=>{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);x.setTransform(1,0,0,1,m-x0,m-y0);x.fill(new Path2D(strokeD(sampleStroke(t,.7),t.ang!=null?{...st.brush,ang:t.ang}:st.brush,true)));
-      const d=x.getImageData(0,0,w,h).data;let I=0,U=0;for(let i=0;i<w*h;i++){const a=d[i*4+3]>127,b=loc[i];if(a&&b)I++;if(a||b)U++;}return U?I/U:0;};
+    /* a straight push of the nib covers the points within one nib of the segment (measured in the nib's own frame, where the nib is a circle):
+       counted directly, without drawing on a canvas, which made the analysis slow on a phone */
+    let nIn=0;for(let i=0;i<w*h;i++)nIn+=loc[i];
+    const score=t=>{const nb=nib(t.ang!=null?{...st.brush,ang:t.ang}:st.brush),k=t.pp[0],A=nb.A*k,B=Math.max(.3,nb.B*k),P=t.pts[0],Q=t.pts[3];
+      const fu=(X,Y)=>(X*nb.ux+Y*nb.uy)/A,fv=(X,Y)=>(X*nb.vx+Y*nb.vy)/B,pu=fu(P[0],P[1]),pv=fv(P[0],P[1]),du=fu(Q[0],Q[1])-pu,dv=fv(Q[0],Q[1])-pv,dd=du*du+dv*dv||1e-9;
+      let I=0,U=nIn;for(let ly=0;ly<h;ly++){const Y=ly+y0-m+.5;for(let lx=0;lx<w;lx++){const X=lx+x0-m+.5,qu=fu(X,Y)-pu,qv=fv(X,Y)-pv,s=Math.max(0,Math.min(1,(qu*du+qv*dv)/dd)),eu=qu-s*du,ev=qv-s*dv;
+        if(eu*eu+ev*ev<=1){if(loc[ly*w+lx])I++;else U++;}}}return U?I/U:0;};
     const search=a=>{const nb2=a==null?nb:nib({...st.brush,ang:a});let b={v:-1};const mkT=(dg,L,kk)=>{const t=line(cx,cy,dg,L,kk);if(a!=null)t.ang=+a.toFixed(1);return t;};
       for(let dg=0;dg<180;dg+=6){let L=(area-e)/wModel(nb2,dg*D2R),kk=1;if(L<1){L=1;kk=Math.max(.2,Math.sqrt(area/e));}const t=mkT(dg,L,kk),v=score(t);if(v>b.v)b={t,v,dg,L,kk};}
       for(let it=0;it<3;it++)for(const[dd,fl,fk]of[[3,1,1],[-3,1,1],[1,1,1],[-1,1,1],[0,1.12,1],[0,.89,1],[0,1,1.08],[0,1,.93]]){const t=mkT(b.dg+dd,b.L*fl,Math.min(1.6,b.kk*fk)),v=score(t);if(v>b.v)b={t,v,dg:b.dg+dd,L:b.L*fl,kk:Math.min(1.6,b.kk*fk)};}
@@ -922,8 +927,16 @@ function scorer(k){
   x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);x.setTransform(1,0,0,1,-X,-Y);x.fillStyle='#000';
   st.strokes.forEach((t,i)=>{if(i!==k)x.fill(geo(t).path);});
   const d0=x.getImageData(0,0,w,h).data;for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const i=yy*w+xx;oth[i]=d0[i*4+3]>127?1:0;mm[i]=m[(yy+Y)*W+xx+X];}
-  const ev=t=>{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);x.setTransform(1,0,0,1,-X,-Y);x.fill(new Path2D(strokePath(t,1.4)));const d=x.getImageData(0,0,w,h).data;let I=0,U=0;
-    for(let i=0;i<w*h;i++){const a=oth[i]||d[i*4+3]>127,b=mm[i];if(a&&b)I++;if(a||b)U++;}return[I,U];};
+  /* the candidate is read back only inside its own box: outside it the region holds the other strokes alone, counted once (a phone reads pixels slowly) */
+  const cI=new Int32Array((w+1)*(h+1)),cU=new Int32Array((w+1)*(h+1));
+  for(let yy=0;yy<h;yy++){let ri=0,ru=0;for(let xx=0;xx<w;xx++){const i=yy*w+xx;if(oth[i]&&mm[i])ri++;if(oth[i]||mm[i])ru++;const q=(yy+1)*(w+1)+xx+1;cI[q]=cI[q-w-1]+ri;cU[q]=cU[q-w-1]+ru;}}
+  const box=(A,a0,b0,a1,b1)=>A[b1*(w+1)+a1]-A[b0*(w+1)+a1]-A[b1*(w+1)+a0]+A[b0*(w+1)+a0];
+  const ev=t=>{const g=sampleStroke(t,1.4),bb=BR(t),e=bb.size*.5*(st.brush.press?Math.max(1,...t.pp):1)+3;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+    for(const o of g){x0=Math.min(x0,o.x);x1=Math.max(x1,o.x);y0=Math.min(y0,o.y);y1=Math.max(y1,o.y);}
+    const a0=Math.max(0,Math.floor(x0-e-X)),b0=Math.max(0,Math.floor(y0-e-Y)),a1=Math.min(w,Math.ceil(x1+e-X)),b1=Math.min(h,Math.ceil(y1+e-Y));
+    let I=box(cI,0,0,w,h)-(a1>a0&&b1>b0?box(cI,a0,b0,a1,b1):0),U=box(cU,0,0,w,h)-(a1>a0&&b1>b0?box(cU,a0,b0,a1,b1):0);if(a1<=a0||b1<=b0)return[I,U];
+    const bw=a1-a0,bh=b1-b0;x.setTransform(1,0,0,1,0,0);x.clearRect(a0,b0,bw,bh);x.setTransform(1,0,0,1,-X,-Y);x.fill(new Path2D(strokeD(g,bb,st.brush.press)));const d=x.getImageData(a0,b0,bw,bh).data;
+    for(let yy=0;yy<bh;yy++)for(let xx=0;xx<bw;xx++){const i=(yy+b0)*w+xx+a0,a=oth[i]||d[(yy*bw+xx)*4+3]>127,b=mm[i];if(a&&b)I++;if(a||b)U++;}return[I,U];};
   const[It,Ut]=counts(1),r0=ev(s),Io=It-r0[0],Uo=Ut-r0[1],lim=st.brush.size*.6+2;
   return t=>{for(const o of sampleStroke(t,5))if(o.x<X+lim||o.y<Y+lim||o.x>X+w-lim||o.y>Y+h-lim)return-1;const r=ev(t);return(Io+r[0])/(Uo+r[1]);};
 }
@@ -1029,7 +1042,7 @@ async function optStroke(k,pass,perAng,tick){
     for(const[dx,dy]of[[dl,0],[-dl,0],[0,dl],[0,-dl]])take(xf(cl(s),p=>[p[0]+dx,p[1]+dy]));
     for(const sg of[1,-1])take(xf(cl(s),p=>rotAbout(p,c,sg*[6,3,1.5][pass]*D2R)));
     for(const f of[hf,1/hf])take(xf(cl(s),p=>[c[0]+(p[0]-c[0])*f,c[1]+(p[1]-c[1])*f]));
-    for(const f of[1.06,1/1.06]){const t=cl(s);t.pp=t.pp.map(v=>Math.min(1.8,v*f));take(t);}
+    if(st.brush.press)for(const f of[1.06,1/1.06]){const t=cl(s);t.pp=t.pp.map(v=>Math.min(1.8,v*f));take(t);}
   }else{
     for(let a=0;a<s.pts.length;a+=3){
       for(const[dx,dy]of[[dl,0],[-dl,0],[0,dl],[0,-dl]]){const t=cl(s);for(const i of[a-1,a,a+1])if(t.pts[i]){t.pts[i][0]+=dx;t.pts[i][1]+=dy;}take(t);}
@@ -1046,7 +1059,8 @@ async function optStroke(k,pass,perAng,tick){
           if(sg<0&&strokeLen(s)<2.2*B)break;P[i0]=V.add(P[i0],u);P[i1]=V.add(P[i1],u);if(!take(t))break;}
       }}
     await tick();
-    if(pass<2){const f=[1.1,1.04][pass];
+    /* pressure only matters with a pressure brush: a fixed nib skips these trials */
+    if(pass<2&&st.brush.press){const f=[1.1,1.04][pass];
       for(let j=0;j<NP;j+=2)for(const gg of[f,1/f]){const t=cl(s);for(let q=-3;q<=3;q++){const i=j+q;if(i>=0&&i<NP)t.pp[i]=Math.min(1.8,Math.max(.04,s.pp[i]*gg**Math.cos(q*Math.PI/8)));}take(t);}}
   }
   const o=st.strokes[k];o.pts=s.pts.map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]);o.pp=s.pp.map(v=>+v.toFixed(3));o.ang=s.ang;o.rnd=s.rnd;o.sz=s.sz;o.ax=s.ax;o.v++;
@@ -1066,7 +1080,7 @@ async function refine(rounds,more){
         const v=iouHalf();if(v>best+1e-5)best=v;else{b[k]=old;break;}}}}
     await tick();
     const g=[1.06,1.02][Math.min(r,1)];
-    for(const s of st.strokes){for(const f of[g,1/g]){const old=s.pp.slice();s.pp=s.pp.map(v=>Math.min(1.8,v*f));const v=iouHalf();if(v>best+1e-5)best=v;else s.pp=old;}}
+    if(b.press)for(const s of st.strokes){for(const f of[g,1/g]){const old=s.pp.slice();s.pp=s.pp.map(v=>Math.min(1.8,v*f));const v=iouHalf();if(v>best+1e-5)best=v;else s.pp=old;}}
   }
   for(const s of st.strokes)s.v++;bump();
   if(!st.cancel){status('وضع النقاط عند أطراف المنحنيات كما يفعل المصمم…');await tick();
@@ -1074,8 +1088,8 @@ async function refine(rounds,more){
   if(!st.cancel){status('تقليل النقاط: أقل عدد ممكن من النقاط مثل مسارات المصمم…');await tick();for(let k=0;k<st.strokes.length&&!st.cancel;k++){try{await simplify(k,tick);}catch(e){console.error(e);}await tick();}}
   if(!st.cancel){status('عدد الفرش: كم فرشاة استعمل المصمم فعلًا؟');await tick();guardBrushes();}
   const n=st.strokes.length,perAng=$('#perAng').checked;
-  for(let pass=0;pass<3&&!st.cancel;pass++)for(let k=0;k<n&&!st.cancel;k++){
-    status(`ضبط نقاط المسارات والضغط${perAng?' والزاوية':''}… الجولة ${pass+1} من 3 · الضربة ${k+1} من ${n}`);await tick();await optStroke(k,pass,perAng,tick);if(k===st.sel)selUI();}
+  const NPASS=st.passes||3;for(let pass=0;pass<NPASS&&!st.cancel;pass++)for(let k=0;k<n&&!st.cancel;k++){
+    status(`ضبط نقاط المسارات والضغط${perAng?' والزاوية':''}… الجولة ${pass+1} من ${NPASS} · الضربة ${k+1} من ${n}`);await tick();await optStroke(k,pass,perAng,tick);if(k===st.sel)selUI();}
   if(!st.cancel){status('اليد الثابتة: خطوط مستقيمة تمامًا، ووصلات ناعمة، وخطوط موازية للإرشاد…');await tick();
     for(let k=0;k<st.strokes.length;k++)steadyStroke(k);for(let r=0;r<4&&snapAngles();r++);for(let k=0;k<st.strokes.length;k++)steadyStroke(k);}
   /* a stroke that adds almost nothing (a stray loop around a cursor or a speck) is not part of the writing */
@@ -1468,7 +1482,7 @@ $('#cSpn').onclick=()=>{const L=brushes(),pr=st.brush.press,ill=st.iouIll!=null?
     pr?`المسارات مجمّعة حسب الفرشاة، وتحتها دليل باهت للشكل الحقيقي. تنبيه: Illustrator لا ينقل الضغط، فالفرشاة الثابتة تعطي ${ill}؛ عدّل الأطراف بأداة Width فوق الدليل، أو استعمل وضع «كما في الفيديو».`
       :`المسارات مجمّعة حسب الفرشاة (وضع «كما في الفيديو»: ما تراه هنا هو ما سيظهر في Illustrator، ${ill}).`);};
 /* bump whenever analysis changes: projects saved by an older engine are re-analysed on open, so nobody keeps looking at old results */
-const ENGINE=17;
+const ENGINE=18;
 const proj=()=>({v:ENGINE,W:st.W,H:st.H,bw:st.bw,brush:st.brush,fit:st.fit,strokes:st.strokes.map(pack)});
 $('#cJson').onclick=()=>copy(JSON.stringify(proj()),'المشروع:');
 $('#lJson').onclick=()=>{try{const o=JSON.parse($('#out').value);if(!o.strokes||!o.brush)throw 0;pushUndo();
@@ -1512,9 +1526,10 @@ function runAnalysis(gt){
       st.gt=gt||null;st.sel=-1;st.view.ink=false;$('#vInk').checked=false;st.brush.press=true;bump();syncBrush();selUI();measure();draw();showMethod();
       status(`استُخرجت ${st.strokes.length} ضربة في ${Math.round(performance.now()-t0)} ms. جارٍ تحسين الدقة…`);
       st.tight=!!M&&!M.press;if(M&&M.press){await refine(3);showMethod();return;}
+      if(M&&KN.direct){toFixed();st.method=st.mono?'mono':'fixed';const cx0=await refine(3);st.tight=false;showMethod();doneMsg(t0,cx0);return;}
       /* the paths are first fitted with pressure, which settles where each stroke is thin or thick */
-      let cx=await refine(3,md==='auto'?'جارٍ تجربة الطرق على شعارك…':'المرحلة الثانية: الضربات نفسها بسنّ ثابت بلا ضغط…');
-      if(cx===undefined&&st.busy)return;
+      if(M&&KN.p1)st.passes=KN.p1;let cx=await refine(KN.r1||3,md==='auto'?'جارٍ تجربة الطرق على شعارك…':'المرحلة الثانية: الضربات نفسها بسنّ ثابت بلا ضغط…');
+      st.passes=0;if(cx===undefined&&st.busy)return;
       const cand=[];let tryFixed=!M||!M.press;
       if(md==='auto'&&!cx){st.method=pressKind();const A=grab();cand.push(A);
         /* a fixed nib (Illustrator as is) is tried only where the strokes drawn without their pressure already come near: elsewhere it cannot win */
