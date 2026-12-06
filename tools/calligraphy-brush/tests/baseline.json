@@ -1,37 +1,37 @@
 {
  "demo": {
-  "brush": 90.3,
-  "illustrator": 90.3,
+  "brush": 95.4,
+  "illustrator": 87,
   "corrected": 98.8,
   "strokes": 7
  },
  "bakeel.png": {
-  "brush": 76,
-  "illustrator": 76,
+  "brush": 94.9,
+  "illustrator": 64.4,
   "corrected": 99.2,
-  "strokes": 12
+  "strokes": 11
  },
  "calla.png": {
-  "brush": 77.8,
-  "illustrator": 77.8,
-  "corrected": 98.6,
+  "brush": 95.3,
+  "illustrator": 70.3,
+  "corrected": 99.6,
   "strokes": 4
  },
  "calla_ai.png": {
-  "brush": 76.5,
-  "illustrator": 76.5,
-  "corrected": 98.4,
+  "brush": 94.5,
+  "illustrator": 57.7,
+  "corrected": 99.3,
   "strokes": 23
  },
  "khubza.jpg": {
-  "brush": 81.4,
-  "illustrator": 81.4,
-  "corrected": 98,
+  "brush": 88.3,
+  "illustrator": 75.7,
+  "corrected": 98.3,
   "strokes": 52
  },
  "maghzal.png": {
-  "brush": 86.4,
-  "illustrator": 86.4,
+  "brush": 96.7,
+  "illustrator": 79,
   "corrected": 99.3,
   "strokes": 10
  },
@@ -42,26 +42,26 @@
   "strokes": 4
  },
  "owsan_clean.png": {
-  "brush": 85.6,
-  "illustrator": 85.6,
+  "brush": 92.8,
+  "illustrator": 75.1,
   "corrected": 99.4,
   "strokes": 9
  },
  "thamania.jpg": {
-  "brush": 87.3,
-  "illustrator": 87.3,
+  "brush": 90.4,
+  "illustrator": 74.8,
   "corrected": 99.2,
   "strokes": 14
  },
  "turkiana.jpg": {
-  "brush": 85.7,
-  "illustrator": 85.7,
+  "brush": 93,
+  "illustrator": 77.3,
   "corrected": 98.9,
   "strokes": 52
  },
  "two.png": {
-  "brush": 96.3,
-  "illustrator": 96.3,
+  "brush": 96.6,
+  "illustrator": 96.6,
   "corrected": 98.7,
   "strokes": 7
  }

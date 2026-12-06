@@ -1,101 +1,163 @@
 # فرشاة الشعار الخطية — Calligraphic brush from a logo
 
-Single-file tool (`index.html`, no build, runs in the browser).
+Single-file tool (`index.html`, no build, runs in the browser). Upload a logo written with a calligraphy pen. The tool finds the
+brushes (the three fields of Illustrator's *Calligraphic Brush Options*: Angle, Roundness, Size), the strokes and the order they are
+written in, and redraws the logo stroke by stroke, as the designer in the videos does in Illustrator and FontLab. It then lists the
+designer's steps for that logo: the brush dialogs to create, the strokes to draw, the edits, Expand and the export.
 
-1. Upload a logo written with a calligraphy pen (dark on light, light on dark, or transparent PNG).
-2. The tool skeletonises it, measures stroke width along the normal at every point, and fits the
-   nib model `w(θ) = 2·√(a²·sin²(θ−φ) + b²·cos²(θ−φ))` → Angle φ, Roundness b/a, Size 2a
-   (the three fields of Illustrator's *Calligraphic Brush Options*). The fit uses one median width per 5° of
-   direction, all directions weighted equally, so the few hairline samples still decide the roundness.
-3. Strokes are ordered as the calligrapher writes them: main strokes right to left, then dots and hamza.
-   Round dots that thin to nothing get their own short pen mark. Each stroke becomes one spine path with few Bézier nodes plus a pressure profile (tapers),
-   then the brush is refined against the original (IoU) and the logo is re-drawn stroke by stroke.
-4. Refinement (button «تحسين الدقة», runs automatically after analysis, can be stopped):
-   - global nib (angle, roundness, size) and per-stroke pressure gain;
-   - designer-style nodes: anchors only at stroke ends and at horizontal/vertical extremes, handles there kept level/plumb;
-   - fewest nodes: neighbouring segments are merged (and re-settled) while the drawing stays the same, usually 3–5 anchors per stroke as in the designer's paths;
-   - per-stroke coordinate descent on node positions, handle angles/lengths and the pressure profile, scored against the original
-     with a smoothness penalty (bending energy of the spine, ripples in the pressure) so lines stay calligraphic;
-   - strokes that add almost nothing (a stray loop round a cursor, a speck) are removed;
-   - per-stroke brushes: a stroke whose own width bins fit a clearly different nib (angle, roundness) gets its own brush,
-     kept only if rendering with it matches the original better; near-identical brushes are merged;
-   - node merges are accepted only while the stroke's ink changes by less than 2%;
-   - steady hand: near-straight segments become exactly straight, handles at each node are made collinear,
-     straight runs snap to level/plumb or to a shared slant.
-   - per-band brushes: the logo is split into bands of writing separated by clear space (a word and a tagline); each band's nib is
-     read on its own, including its size, the main brush comes from the band with the most ink, and a band keeps its own brush
-     if its strokes are drawn better with it on the whole.
-   - dots: each dot is one short push of the pen (a parallelogram); a dot may take its own pen angle when that draws it clearly
-     better (diamond dots), and two touching dots are cut at their waist and drawn separately;
-   - pruning scales with the stroke, so the small letters of a tagline are kept.
-   Saved projects from an older engine are re-analysed on open.
+The criterion is the match with the uploaded logo: a change goes in only if it does not lower the match on the test logos.
 
-Pen lifts and order (from the videos): a line is cut where it turns sharply (the angle between its two arms, read just outside the
-bend, is over 75°, the arms are nearly straight, and the angle does not grow further out, so round curves, spirals and short flicks stay
-whole); in Arabic lines a run along the line that turns into a tall upright is cut there, and uprights are written from the top.
-Strokes are ordered line by line from the top: Arabic right to left with the pieces of one line kept together along the pen's path,
-then detached marks (dots, damma, hamza); Latin lines (many separate letters of even height) left to right. Short strokes are left
-alone by the steady-hand step.
+## Accuracy on the test logos
 
-Letters: inside each word part (one piece of ink) of an Arabic line, a column holding only the thin joining stroke on the baseline
-(one run, on the baseline, no thicker than the joins, with enough ink on both sides) is a border between two letters, as in Arabic
-OCR. Each stroke belongs to the letter where the pen starts it; main strokes are ordered word part by word part from the right,
-letter by letter, and from the top inside a letter. The borders can be shown on the canvas.
+Match of the drawing with the logo (IoU at full resolution, %), by engine:
 
-Reading the pen: auto tries both the strict flat-pen reading (one median width per direction, as in the videos) and the first
-engine's reading (every sample weighted, robust; a rounder nib with more pressure, better for designed lettering) and keeps the one
-whose drawing matches the logo better; it can also be chosen by hand.
+| Logo | 10c6713 | Engine 16 (fixed nib by default) | Engine 17 (Auto) | Auto chose | Illustrator, fixed nib (E17) | After final correction (E16 → E17) |
+|---|---|---|---|---|---|---|
+| demo «أوسان» | 95.4 | 90.3 | **95.4** | flat pen with pressure | 87.0 | 98.8 → 98.8 |
+| bakeel | 94.9 | 76.0 | **94.9** | flat pen with pressure | 64.4 | 99.2 → 99.2 |
+| calla | 95.3 | 77.8 | **95.3** | rounder brush with pressure | 70.3 | 98.6 → 99.6 |
+| calla_ai | 94.5 | 76.5 | **94.5** | rounder brush with pressure | 57.7 | 98.4 → 99.3 |
+| khubza | 88.3 | 81.4 | **88.3** | flat pen with pressure | 75.7 | 98.0 → 98.3 |
+| maghzal | 96.7 | 86.4 | **96.7** | rounder brush with pressure | 79.0 | 99.3 → 99.3 |
+| makkah | 96.2 | 97.1 | **97.1** | fixed flat pen | 97.1 | 99.5 → 99.5 |
+| owsan | 92.8 | 85.6 | **92.8** | flat pen with pressure | 75.1 | 99.4 → 99.4 |
+| thamania | 90.4 | 87.3 | **90.4** | flat pen with pressure | 74.8 | 99.2 → 99.2 |
+| turkiana | 93.0 | 85.7 | **93.0** | flat pen with pressure | 77.3 | 98.9 → 98.9 |
+| two | 95.7 | 96.3 | **96.6** | fixed flat pen | 96.6 | 98.7 → 98.7 |
 
-Final correction (as the designer does in FontLab after Expand Appearance): within a chosen reach of the drawing's edge the original
-edge decides, further away the brush drawing stays. The result is traced into closed outlines with sharp corners at the pen's cut ends,
-nodes at horizontal/vertical extremes with level/plumb handles, and curves fitted to a chosen tolerance; optional: fill the parts the
-brush never reached. Typical match 98–99%. Exported as one SVG path (even-odd).
+Engine 16 made the fixed nib of the videos the default. Measured afterwards on every logo, that lowered the match almost everywhere
+(«بكيل» 94.9 → 76.0, «كالا» 95.3 → 77.8). Engine 17 makes the drawing method a choice, and «تلقائي» (Auto) keeps the method
+that draws each logo best. «Illustrator» is the match of the same paths drawn with a fixed nib, which is what pasting the spines and
+applying the brush in Illustrator gives without a tablet; the final correction is the outline fit described below.
 
-Screenshots: app bars (solid blocks touching the edge across the picture), frame and ruler lines are dropped, and only the biggest
-shape and the shapes near it are kept, so a screenshot of Illustrator or a phone can be uploaded as it is.
-5. Export: filled SVG outline, spine paths only grouped per brush (paste into Illustrator and apply each brush), or JSON project.
+## Drawing methods (from the videos)
 
-View: guides (baseline and top line when the logo has them, slant lines at the logo's slant), strokes outlined in their brush colour, node count in the header.
+| Option | Where it is in the videos | What the tool does |
+|---|---|---|
+| تلقائي (Auto, default) | — | tries the methods below on the logo and keeps the most accurate |
+| قلم خطّي بالضغط (flat pen with pressure) | Paintbrush with a tablet in Illustrator | the flatter of the two pen readings, a pressure profile per stroke |
+| فرشاة أكثر استدارة بالضغط (rounder brush with pressure) | «مغزل» (pointed crescents, round dot), «كالا», the iPad (Apple Pencil) in «عزنا بطعنا», the Art brush of «حبشتكلات» | the rounder of the two pen readings, pressure does the rest |
+| قلم خطّي ثابت بلا ضغط (fixed flat pen) | «صنعاء/عدن», «عزنا بطعنا», «شاي/شات», «هلا/بِشت/على», «مكة»: Variation 0 in every brush dialog | the reading of the videos (Auto tries both), refined with pressure first; each stroke's median pressure then becomes its brush size and the paths are refitted for the fixed nib |
+| قلم دائري أحادي السمك (monoline round pen) | «جلمود» (loops), then Expand | roundness 100%, size = median stroke width |
 
-Rendering: each stroke is drawn as outline polygons (left edge forward, right edge back) between nib ellipses, split where the inner edge would fold on a tight curve, so wide strokes show no seams.
+Two methods of the videos are not brushes: the FontLab skeleton with a flat or parallelogram nib, then Expand and node editing
+(«أوسان», the second workshop video), and geometric construction with the Pen tool and rectangles («برادا», the angular «جلمود»,
+«فيلاريه», the Kufic «عزنا», «درب الحياة»). Both end in an outline; the final correction gives that outline directly.
 
-Built-in demo «أوسان» is drawn with a known brush (35°, 12%) so extraction can be verified.
+Auto: the pen is read two ways: the reading of the videos (one median width per direction, every direction weighted equally) and
+the first engine's reading (every sample weighted, better for designed lettering with cut ends). Either can come out the flatter. The
+reading that draws the logo better before refining is kept, with one exception: when the two find clearly different nibs (roundness
+more than 1.5× apart), the reading of the videos is kept unless the other draws better by more than 1.5 points, because with pressure
+a rounder nib can mimic a flatter one and the match alone cannot tell them apart. The strokes are then refined with pressure. When
+pressure gains less than 6 points over the same paths drawn with a fixed nib, the strokes are also refitted for a fixed nib from both
+readings, and the candidate with the best full-resolution match is kept; a fixed nib within 0.1 point of the best wins, since that is
+what Illustrator draws. The line under the method says what was tried and what won, and the diagnostics card how far the two readings
+agree.
 
-Honest number: Illustrator's calligraphic brush has no pressure (without a tablet), so the header also shows «في Illustrator», the match
-of the same paths drawn with a fixed nib, which is what pasting the spines and applying the brush gives. Typical gap: Turkiana 93.0%
-with pressure, 77.3% with a fixed nib. Turning pressure off («كما في الفيديو») refits the paths for a fixed nib, as the designer draws
-in the videos (Turkiana 81.2%, then 97.1% after the final correction). The spine export carries a warning with that number and, when
-pressure is on, a faint outline guide group under the paths for the Width Tool.
-
-Diagnostics card: the three numbers (with pressure, fixed nib, after correction) with what the gap between them means, the margin
-between the two pen readings as a confidence, the three weakest regions (nib-sized cells ranked by mismatched pixels, numbered on the
-canvas), and a notice while refining that the numbers are not final yet.
-
-Tests: `node tests/run.js [images-dir]` draws the demo and each logo listed in tests/baseline.json that is found in the folder
-(default tests/images, not committed: the logos belong to their owners), and fails if a number drops more than 0.5 points;
-`--update` rewrites the baseline.
-
-Fixed nib by default (as in the videos): the analysis is refined with pressure first (it settles where each stroke is thin), each
-stroke's median pressure then becomes its own brush size (a fatha or a hairline gets a smaller brush), and the paths are refined again
-for the fixed nib: ends are lengthened or shortened along the stroke. What the fixed nib cannot reach is left to the final correction,
-as the designer does, rather than patched with short strokes (tried: they raised the match but broke the flow of the line). Measured on
-the test logos, the number that Illustrator gives rose, e.g. Turkiana 77.3% → 86.8%, Thamania 75.5% → 86.9%. Pressure is still an option.
-
-Truth benchmark: `node tests/truth.js [images-dir] [--n=4] [--update]` redraws real writing movements (the demo's strokes and the
-spines read from each local logo) with a random brush of known angle, roundness and size, with and without pressure, and compares the
-brush the tool reads with the true one. It showed angle within about 1°, size within a few percent, and roundness read too round
-(median 23%) because refining let the match round the nib up; refining now keeps roundness within 5% and angle within 1.5° of the
-first reading (roundness error about halved, at a cost of at most 0.4 points of match).
-
-Reading the pen, revised: the brush is now read with the flat pen of the videos by default. Choosing between the two readings by how well
-the drawing matches let the rounder reading win while pressure hid its error; on the truth benchmark (44 runs) the flat pen alone gives
-roundness 11.7% median error (was 18.1%), angle 1.0° (was 1.3°). The aim of the tool is the right brush for any logo, not the closest
-copy of one logo. The remaining large errors are very thin nibs (hairlines of 3–5 px), at the limit of the picture's resolution.
+How far refining may move the brush from the reading: with pressure ×1.2 in roundness and 4° in angle (pressure takes up the rest);
+for a fixed nib ×1.05 and 1.5°, which draws the logo best there.
 
 How many brushes: a designer draws a logo with one to three brushes per line, not one per stroke. After the first refining, the strokes
-of each line (band) are grouped by brush (angle, roundness, size; long strokes weigh more): the main line keeps the main brush as read,
-every distinct stroke brush is tried as the seed of a second and then a third brush, and a further brush stays only if the strokes it
-changes get clearly better (the same test as pruning: a gain of a quarter of their own ink, or 0.4% of the whole). The paths are then
-refined on those brushes. Truth benchmark, now with two-brush logos and per-stroke errors (44 runs): right number of brushes 25 (was 19),
-mean brushes found 2.1 (was 2.6, true 1.5), per-stroke roundness error 12.8% (was 16.3%), angle 1.1° (0.9°), size 4.2% (3.4%).
-Shape match costs 1–1.5 points on some logos.
+of each line are grouped by brush (long strokes weigh more); a second or third brush stays only if the strokes it changes get clearly
+better. The grouping is kept only if the drawing loses at most 0.1 point; otherwise the earlier grouping (one brush per distinct
+reading, near-identical brushes merged) stays.
+
+## The designer's steps (card «خطوات المصمم لهذا الشعار»)
+
+1. Create the brushes: one *Calligraphic Brush Options* dialog per brush, as Illustrator shows it (Name, Angle, Roundness, Size; Fixed,
+   or Pressure with its Variation), and which strokes use it. Sizes are in pt for a logo of the chosen width.
+2. Draw the strokes in order with the Paintbrush (B): for each, what it is (dot, dash, bowl, loop, upright, slant, curve), which way the
+   pen moves, and the letters it usually belongs to. Clicking one selects it on the canvas.
+3. Edit as the designer does: move points and handles with Direct Selection (A), copy repeated parts with Alt-drag («شاي» → «شات»,
+   the diagonals of «مكة»).
+4. Object → Expand Appearance, then correct the edges to the original (the final correction's number).
+5. Export: the spine paths to apply the brushes to in Illustrator, or the filled SVG as it is.
+
+## What the videos show
+
+Brush settings in each video (every dialog has Variation 0, a fixed nib):
+
+| Logo | Angle | Roundness | Size |
+|---|---|---|---|
+| صنعاء، عدن | 67° | 18% | 15 pt |
+| عزنا بطعنا | 85° | 7% | 15 pt |
+| شاي شات | 68° | 10% | 10 pt |
+| هلا، بِشت، على | 68° | 12% | 15 pt |
+| مكة | 40° | 15% | 15 pt |
+| مغزل | 70° | 13% | 15 pt |
+
+The hand, letter by letter (Paintbrush, right to left, word by word, uprights from the top; a letter is often its own stroke that
+overlaps the joint):
+
+- ا: one stroke from the top down; after س in «شاي» the pen comes along the line and goes up into it in the same stroke.
+- ل: an upright from the top whose foot turns right into the previous letter, a stroke of its own over the joint («هلا», «على»).
+- لا: lam down, then alif as a slant from the top left to the meeting point, then a short base («هلا»).
+- س ش: from the right, the first tooth down, the next two up and down, then the long kashida, one stroke («شاي»); the dots of ش come
+  after the word: a dash for two dots and a rhombus above.
+- final ي ى: a stroke of its own from the head: a small hook, down to the left, then a tail back to the right under the line.
+- initial هـ: one figure-8 stroke («هلا»).
+- ع: the head hook first, then the body («على»); in «عدن» the tail is a stroke the designer moves, scales, deletes and redraws longer.
+- ص: one loop, starting low left with a hairline going up along the nib («صنعاء»).
+- initial بـ: a short tooth down, then along the line («بِشت»); final ـت: a short upturn, its dots one dash («شات»).
+- و: head, then tail in the same stroke; ن: the bowl, then its dot («أوسان»).
+- «مكة»: م a small loop; each diagonal of ك a stroke on a slanted guide; the bar of ك a stroke of its own; ة one stroke.
+- Dots and harakat: after the letter or the whole word; a dot is one short push (a rhombus with the flat pen, a disc with the round
+  brush of «مغزل»).
+- Repeats are copied, not redrawn: «شاي» → «شات», the diagonals of «مكة».
+
+## How it works
+
+1. The logo is skeletonised and the stroke width is measured along the normal at every point (dark on light, light on dark, or a
+   transparent PNG). Screenshots: app bars, frame and ruler lines are dropped and only the main shape and the shapes near it are kept.
+2. The nib model `w(θ) = 2·√(a²·sin²(θ−φ) + b²·cos²(θ−φ))` gives Angle φ, Roundness b/a, Size 2a.
+3. Pen lifts and order: a line is cut where it turns sharply (over 75° between nearly straight arms, read just outside the bend), and
+   in Arabic lines where a run along the line turns into a tall upright; uprights are written from the top. Lines are taken from the
+   top; Arabic right to left with the pieces of one line kept together along the pen's path, then detached marks (dots, damma,
+   hamza); Latin lines left to right. Letters: inside each word part, a column holding only the thin joining stroke on the baseline is
+   a border between two letters; each stroke belongs to the letter where the pen starts it.
+4. Each stroke becomes one spine with few Bézier nodes plus a pressure profile, and is refined against the original:
+   - nodes only at stroke ends and at horizontal/vertical extremes, handles level/plumb there; neighbouring segments merged while the
+     stroke's ink changes by less than 2% (usually 3–5 anchors per stroke, as in the designer's paths);
+   - per-stroke coordinate descent on node positions, handles and the pressure profile, with a smoothness penalty;
+   - steady hand: near-straight segments become straight, handles collinear, straight runs snap to level/plumb or a shared slant;
+   - per-band brushes (a word and a tagline), dots as one short push each (diamond dots may take their own angle, touching dots are
+     cut at the waist), strokes that add almost nothing are removed.
+5. Final correction (as the designer does in FontLab after Expand Appearance): within a chosen reach of the drawing's edge the
+   original edge decides, further away the brush drawing stays. Traced into closed outlines with sharp corners at the pen's cut ends,
+   nodes at extremes with level/plumb handles. Typical match 98–99.5%.
+6. Export: filled SVG outline (one even-odd path), spine paths grouped per brush (paste into Illustrator and apply each brush; with
+   pressure a faint outline guide comes along for the Width tool), or the JSON project. Saved projects from an older engine are
+   re-analysed on open.
+
+Diagnostics card: the three numbers (with pressure, fixed nib, after correction) and what the gap between them means, how close the
+two pen readings came, and the three weakest regions numbered on the canvas.
+
+Rendering: each stroke is drawn as outline polygons between nib ellipses, split where the inner edge would fold on a tight curve.
+
+## Truth benchmark: does the tool find the brush?
+
+`node tests/truth.js [images-dir] [--n=4] [--update]` redraws real writing movements (the demo's strokes and the spines read from
+each local logo) with a random brush of known angle, roundness and size, with and without pressure, sometimes with a second smaller
+brush for the shortest third of the strokes, and compares the brushes the tool reads with the true ones (44 runs).
+
+| | Engine 16 (fixed nib by default) | Engine 17 (Auto) |
+|---|---|---|
+| match of the drawing (median) | 89.4% | 95.2% |
+| roundness error, median (fixed / pressure runs) | 12.4% (9.0 / 25.3) | 18.2% (8.7 / 24.1) |
+| roundness error over 50% | 6 runs | 9 runs |
+| angle error, median | 1.1° | 1.7° |
+| size error, median | 4.0% | 8.7% |
+| right number of brushes | 25 of 44 | 22 of 44 |
+| brushes found, mean (true 1.5) | 2.1 | 1.5 |
+
+Auto draws these drawings far better, and without pressure it reads the brush as well as before. With pressure the brush is read less
+exactly than when the fixed nib was forced: a rounder nib with other pressure draws nearly the same shape, and size and pressure trade
+against each other. The largest errors are very thin nibs (hairlines of 3–5 px), at the limit of the picture's resolution. The
+preference for the reading of the videos when the two readings disagree (above) brought the mean roundness error from 32% to 30% and
+changed nothing on the test logos.
+
+## Tests
+
+`node tests/run.js [images-dir]` draws the demo and each logo listed in `tests/baseline.json` that is found in the folder (default
+`tests/images`, not committed: the logos belong to their owners) and fails if a number drops more than 0.5 points; `--update` rewrites
+the baseline.
