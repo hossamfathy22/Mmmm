@@ -91,3 +91,11 @@ Reading the pen, revised: the brush is now read with the flat pen of the videos 
 the drawing matches let the rounder reading win while pressure hid its error; on the truth benchmark (44 runs) the flat pen alone gives
 roundness 11.7% median error (was 18.1%), angle 1.0° (was 1.3°). The aim of the tool is the right brush for any logo, not the closest
 copy of one logo. The remaining large errors are very thin nibs (hairlines of 3–5 px), at the limit of the picture's resolution.
+
+How many brushes: a designer draws a logo with one to three brushes per line, not one per stroke. After the first refining, the strokes
+of each line (band) are grouped by brush (angle, roundness, size; long strokes weigh more): the main line keeps the main brush as read,
+every distinct stroke brush is tried as the seed of a second and then a third brush, and a further brush stays only if the strokes it
+changes get clearly better (the same test as pruning: a gain of a quarter of their own ink, or 0.4% of the whole). The paths are then
+refined on those brushes. Truth benchmark, now with two-brush logos and per-stroke errors (44 runs): right number of brushes 25 (was 19),
+mean brushes found 2.1 (was 2.6, true 1.5), per-stroke roundness error 12.8% (was 16.3%), angle 1.1° (0.9°), size 4.2% (3.4%).
+Shape match costs 1–1.5 points on some logos.

@@ -276,6 +276,7 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
         <h3>الرقم الصادق: ماذا سيظهر في Illustrator؟</h3>
         <p>الفرشاة الخطية في Illustrator سنّ ثابت: الزاوية والاستدارة والحجم، بلا ضغط إلا مع قلم لوحي. أما الأداة فترقّق أطراف كل ضربة بالضغط لتقترب من الأصل. لذلك تعرض رقمين: «التطابق» برسمها هي، و«في Illustrator» بالمسارات نفسها بسنّ ثابت، وهو ما ستراه فعلًا حين تلصق المسارات وتطبّق الفرشاة. الفرق بينهما يقول لك كم من شكل الشعار جاء من الضغط أو من التعديل باليد بعد الفرشاة.</p>
         <p><b>وضع «كما في الفيديو» هو الأساس الآن:</b> سنّ ثابت بلا ضغط، كما يرسم المصمم، فما تراه هو ما ستحصل عليه. تُضبط المسارات أولًا بالضغط لتعرف أين ترقّ كل ضربة، ثم يتحوّل ذلك إلى فرشاة أصغر للضربات الرفيعة (فتحة، شعرة)، وتطول الضربة أو تقصر من طرفها. ما لا يصله القلم الثابت يُترك للتصحيح النهائي، كما يفعل المصمم، بدل ترقيعه بضربات تكسر انسياب الخط. رفع هذا الرقم الصادق في الشعارات المختبرة، مثلًا تركيانا من 77% إلى 87%. ويبقى الضغط خيارًا لمن يريد شكلًا أنعم داخل الأداة.</p>
+        <p><b>كم فرشاة استعمل المصمم؟</b> المصمم يرسم الشعار بفرشاة أو اثنتين أو ثلاث لكل سطر، لا بفرشاة لكل ضربة. كانت الأداة تعطي كل ضربة قراءتها الخاصة، فتتفاوت ضربات الحرف الواحد. الآن تُجمع الضربات في فرش السطر: الرئيسية كما قُرئت، وفرشاة إضافية (للحركات مثلًا) لا تبقى إلا إذا أفادت الضربات التي تخصها فعلًا. على الشعارات التجريبية المعروفة الفرش صار عدد الفرش صحيحًا في 25 من 44 بدل 19.</p>
         <p><b>هل الأداة تجد الفرشاة الصحيحة؟</b> نرسم حركات حقيقية بفرشاة نعرفها، ثم نطلب من الأداة قراءتها. الزاوية تُقرأ بخطأ نحو درجة واحدة، والحجم بخطأ صغير. أما الاستدارة فكانت تُقرأ أكثر استدارة مما هي، لأن خطوة تحسين الدقة كانت تدوّر السن لتملأ الشكل. الآن تبقى قريبة من القراءة الأولى. ووجدنا أن اختيار «القراءة الأكثر استدارة» لأنها تطابق الشكل أكثر كان يخدعنا: الضغط يخفي خطأها. فصارت الفرشاة تُقرأ دائمًا بالقلم المسطح كما في الفيديوهات، ونزل خطأ الاستدارة من 23% إلى 12% والزاوية إلى درجة واحدة.</p>
         <p><b>التصدير:</b> مع الضغط يُصدَّر تحت المسارات دليل باهت للشكل الحقيقي؛ اقفله وعدّل الأطراف فوقه بأداة Width (Shift+W).</p>
         <p><b>التشخيص:</b> يشرح الأرقام، ويقول كم الأداة واثقة من قراءة القلم (الفرق بين الطريقتين)، ويرقّم على اللوحة أضعف ثلاثة مواضع لتبدأ بها التعديل.</p>
@@ -462,7 +463,7 @@ function prep(src){
   const fg=comps(m,W,H,1),minA=Math.max(12,W*H*2e-5);for(let i=0;i<W*H;i++)if(fg.lab[i]>=0&&fg.size[fg.lab[i]]<minA)m[i]=0;
   const bgc=comps(m,W,H,0),minH=Math.max(10,W*H*1.5e-5);for(let i=0;i<W*H;i++){const l=bgc.lab[i];if(l>=0&&!bgc.touch[l]&&bgc.size[l]<minH)m[i]=1;}
   for(let x=0;x<W;x++){m[x]=0;m[(H-1)*W+x]=0;}for(let y=0;y<H;y++){m[y*W]=0;m[y*W+W-1]=0;}
-  setMask(m,W,H);st.T=T;
+  setMask(m,W,H);st.T=T;st.crop={sx,sy,T};
 }
 function setMask(m,W,H){
   st.W=W;st.H=H;st.mask=m;
@@ -995,6 +996,7 @@ async function refine(rounds,more){
   if(!st.cancel){status('وضع النقاط عند أطراف المنحنيات كما يفعل المصمم…');await tick();
     st.strokes.forEach((s,k)=>{if(s.ax&&s.ax.length||strokeLen(s)<=1.6*st.brush.size)return;const t=renode(s);if(!t)return;const sc=scorer(k),v0=sc(s),v1=sc(t);if(v1>=v0-.004){s.pts=t.pts;s.ax=t.ax;s.v++;}});}
   if(!st.cancel){status('تقليل النقاط: أقل عدد ممكن من النقاط مثل مسارات المصمم…');await tick();for(let k=0;k<st.strokes.length&&!st.cancel;k++){try{await simplify(k,tick);}catch(e){console.error(e);}await tick();}}
+  if(!st.cancel){status('عدد الفرش: كم فرشاة استعمل المصمم فعلًا؟');await tick();limitBrushes();}
   const n=st.strokes.length,perAng=$('#perAng').checked;
   for(let pass=0;pass<3&&!st.cancel;pass++)for(let k=0;k<n&&!st.cancel;k++){
     status(`ضبط نقاط المسارات والضغط${perAng?' والزاوية':''}… الجولة ${pass+1} من 3 · الضربة ${k+1} من ${n}`);await tick();await optStroke(k,pass,perAng,tick);if(k===st.sel)selUI();}
@@ -1004,7 +1006,7 @@ async function refine(rounds,more){
   /* the bar scales with the stroke: a small letter of a tagline adds little to the whole, yet it is real writing if it adds a fair share of its own ink */
   if(!st.cancel){let base=iouHalf();const U=counts(.5)[1]||1;for(let k=st.strokes.length-1;k>=0;k--){const s=st.strokes.splice(k,1)[0],b=BR(s),own=strokeLen(s)*b.size*Math.max(.15,b.round)*(s.pp.reduce((a,v)=>a+v,0)/NP)/4/U;
     const v=iouHalf();if(v>=base-Math.min(.002,.25*own)){base=v;if(st.sel>=k)st.sel=-1;}else st.strokes.splice(k,0,s);}}
-  b.ang=+b.ang.toFixed(2);b.size=+b.size.toFixed(2);b.round=+b.round.toFixed(3);unifyBrushes();
+  b.ang=+b.ang.toFixed(2);b.size=+b.size.toFixed(2);b.round=+b.round.toFixed(3);if(perAng)unifyBrushes();else limitBrushes();
   for(const s of st.strokes)s.v++;bump();st.busy=false;const cx=st.cancel;st.cancel=false;$('#refine').textContent='تحسين الدقة';syncBrush();selUI();measure();try{fixShape();fixHud();}catch(e){console.error(e);}draw();save();
   if(more&&!cx){status('المرحلة الثانية: إعادة ضبط المسارات لسنّ ثابت كما في الفيديو…');return cx;}
   status(`${cx?'أُوقف التحسين':'جاهز'}: ${st.strokes.length} ضربة (${((performance.now()-t0)/1000).toFixed(1)} ث). اضغط «ارسم» لمشاهدة الرسم، أو اضغط على ضربة لتعديلها.`);
@@ -1263,6 +1265,43 @@ function unifyBrushes(){const m=st.brush,Z=s=>s.sz??1,own=s=>s.ang!=null||s.rnd!
   const G=[];for(const s of st.strokes.filter(own)){const a=s.ang??m.ang,r=s.rnd??m.round,z=Z(s);let g=G.find(g=>near(a,r,z,g.a,g.r,g.z));if(!g){g={a,r,z,S:[]};G.push(g);}g.S.push(s);
     g.a=g.S.reduce((t,u)=>t+(u.ang??m.ang),0)/g.S.length;g.r=Math.exp(g.S.reduce((t,u)=>t+Math.log(u.rnd??m.round),0)/g.S.length);g.z=Math.exp(g.S.reduce((t,u)=>t+Math.log(Z(u)),0)/g.S.length);}
   for(const g of G)for(const s of g.S){s.ang=+g.a.toFixed(1);s.rnd=+g.r.toFixed(3);s.sz=Math.abs(Math.log(g.z))<.01?null:+g.z.toFixed(3);s.v++;}}
+/* a designer draws a logo with one to three brushes (the Brushes panel), not one per stroke: per-stroke readings scatter around the true
+   brushes and make a letter's strokes uneven. The strokes are grouped by brush (angle, roundness, size; long strokes weigh more), the main
+   brush stays as read, and each further brush must earn its place: it is kept only if the drawing gets clearly closer to the logo */
+function limitBrushes(){
+  const m=st.brush,S=st.strokes;if(S.length<2)return 1;
+  /* each line of the logo (a word, a tagline) gets its own one or two brushes, as the designer makes a brush per line */
+  const B=st.bands&&st.bands.length?st.bands:[{y0:0,y1:st.H}];
+  const it=S.map(s=>{const b=BR(s),g=sampleStroke(s,3),cy=g[g.length>>1].y;let bk=0,bd=1e9;B.forEach((o,k)=>{const d=cy<o.y0?o.y0-cy:cy>o.y1?cy-o.y1:0;if(d<bd){bd=d;bk=k;}});
+    return{s,bk,a:b.ang,r:b.round,z:b.size,w:(g[g.length-1].s||1)*b.size};});
+  const dist=(p,q)=>{const da=Math.abs(((p.a-q.a)%180+270)%180-90)/12,dr=Math.log(p.r/q.r)/Math.log(1.5),dz=Math.log(p.z/q.z)/Math.log(1.35);return da*da+dr*dr+dz*dz;};
+  const center=G=>{let sx=0,sy=0,lr=0,lz=0,W=0;for(const x of G){const t=2*x.a*D2R;sx+=Math.cos(t)*x.w;sy+=Math.sin(t)*x.w;lr+=Math.log(x.r)*x.w;lz+=Math.log(x.z)*x.w;W+=x.w;}
+    return{a:Math.atan2(sy,sx)/2/D2R,r:Math.exp(lr/W),z:Math.exp(lz/W)};};
+  const M={a:m.ang,r:m.round,z:m.size,main:true},snapM=c=>dist(c,M)<1?M:c;
+  const bw=B.map((_,k)=>it.filter(x=>x.bk===k).reduce((t,x)=>t+x.w,0)),mb=bw.indexOf(Math.max(...bw));
+  /* strokes go to the nearest brush; a brush that is not the main one settles at the weighted centre of its strokes */
+  const assign=(X,C0)=>{let C=C0.slice(),A=[];for(let r=0;r<8;r++){A=X.map(x=>{let k=0,bd=1e18;C.forEach((c,j)=>{const d=dist(x,c);if(d<bd){bd=d;k=j;}});return k;});
+      C=C.map((c,j)=>{if(c.main||c.fixed)return c;const G=X.filter((_,i)=>A[i]===j);return G.length?snapM(center(G)):c;});}
+    return{C,cs:X.map((x,i)=>C[A[i]])};};
+  const put=(X,cs)=>X.forEach((x,i)=>{const c=cs[i],s=x.s;if(c.main){s.ang=null;s.rnd=null;s.sz=null;}else{s.ang=+c.a.toFixed(1);s.rnd=+c.r.toFixed(3);s.sz=+(c.z/m.size).toFixed(3);}s.v++;});
+  const kt=.004,U=counts(.5)[1]||1;
+  /* a further brush is judged by the strokes it changes, not by the whole logo: a fatha is small, yet the right brush matters as much to it */
+  const share=X=>X.reduce((t,s)=>{const b=BR(s);return t+strokeLen(s)*b.size*Math.max(.15,b.round)*(st.brush.press?s.pp.reduce((a,v)=>a+v,0)/NP:1);},0)/4/U;
+  const bands=B.map((_,k)=>({k,X:it.filter(x=>x.bk===k)})).filter(o=>o.X.length);
+  for(const o of bands){const f=o.k===mb?M:{...snapM(center(o.X))};if(!f.main)f.fixed=false;o.C=[f];const g=assign(o.X,o.C);o.C=g.C;put(o.X,g.cs);}
+  let base=iouHalf(),K=0;
+  for(const o of bands){
+    for(let k=2;k<=3;k++){const prev=o.X.map(x=>({ang:x.s.ang,rnd:x.s.rnd,sz:x.s.sz}));let best=null;
+      /* every distinct stroke brush is tried as the seed of the new brush */
+      const seen=new Set(),seeds=o.X.filter(x=>{const key=`${Math.round(x.a/3)}|${Math.round(Math.log(x.r)*8)}|${Math.round(Math.log(x.z)*10)}`;if(seen.has(key)||o.C.some(c=>dist(x,c)<1))return false;seen.add(key);return true;});
+      for(const sd of seeds){const g=assign(o.X,[...o.C,{a:sd.a,r:sd.r,z:sd.z}]);put(o.X,g.cs);
+        const moved=o.X.filter((x,i)=>x.s.ang!==prev[i].ang||x.s.rnd!==prev[i].rnd||x.s.sz!==prev[i].sz).map(x=>x.s);
+        const v=iouHalf(),need=Math.min(kt,.25*share(moved));if(moved.length&&v>base+need&&(!best||v-need>best.sc))best={sc:v-need,v,C:g.C,cs:g.cs};
+        o.X.forEach((x,i)=>{Object.assign(x.s,prev[i]);});}
+      if(!best){o.X.forEach(x=>x.s.v++);break;}
+      o.C=best.C;put(o.X,best.cs);base=best.v;}
+    K+=new Set(o.X.map(x=>JSON.stringify([x.s.ang,x.s.rnd,x.s.sz]))).size;}
+  return K;}
 /* the brushes the logo uses, as Illustrator would need them: the main one, then every stroke that was drawn with other settings */
 function brushes(){const L=[];st.strokes.forEach((s,i)=>{const b=BR(s),k=`${b.ang.toFixed(1)}|${Math.round(b.round*100)}|${b.size.toFixed(1)}`;let e=L.find(o=>o.k===k);if(!e){e={k,b,ids:[]};L.push(e);}e.ids.push(i+1);});
   const m=st.brush,mk=`${m.ang.toFixed(1)}|${Math.round(m.round*100)}|${m.size.toFixed(1)}`;L.sort((u,v)=>(v.k===mk)-(u.k===mk));return L;}
@@ -1294,7 +1333,7 @@ $('#cSpn').onclick=()=>{const L=brushes(),pr=st.brush.press,ill=st.iouIll!=null?
     pr?`المسارات مجمّعة حسب الفرشاة، وتحتها دليل باهت للشكل الحقيقي. تنبيه: Illustrator لا ينقل الضغط، فالفرشاة الثابتة تعطي ${ill}؛ عدّل الأطراف بأداة Width فوق الدليل، أو استعمل وضع «كما في الفيديو».`
       :`المسارات مجمّعة حسب الفرشاة (وضع «كما في الفيديو»: ما تراه هنا هو ما سيظهر في Illustrator، ${ill}).`);};
 /* bump whenever analysis changes: projects saved by an older engine are re-analysed on open, so nobody keeps looking at old results */
-const ENGINE=15;
+const ENGINE=16;
 const proj=()=>({v:ENGINE,W:st.W,H:st.H,bw:st.bw,brush:st.brush,fit:st.fit,strokes:st.strokes.map(pack)});
 $('#cJson').onclick=()=>copy(JSON.stringify(proj()),'المشروع:');
 $('#lJson').onclick=()=>{try{const o=JSON.parse($('#out').value);if(!o.strokes||!o.brush)throw 0;pushUndo();
@@ -1349,7 +1388,7 @@ const taper=([a,m,b])=>Array.from({length:NP},(_,i)=>{const u=i/(NP-1);return u<
 function demo(){const c=mk(DEMO.W,DEMO.H),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#111';
   for(const[p,t]of DEMO.s)x.fill(new Path2D(strokeD(sampleStroke({pts:crPts(p),pp:taper(t)},1),DEMO.brush,true)));loadImage(c,DEMO.brush);}
 $('#demo').onclick=demo;
-window.__fsh=st;window.__fshF={fixShape,strokeDiff,optStroke,cl,renderMask,measure,analyze,sampleStroke,strokeD,nib,iouHalf,simplify,mergeAt,scorer,bend,edt,thin,buildGraph,chainUp,toPoly,widthSamples,fitNib,wModel};
+window.__fsh=st;window.__fshF={BR,brushes,fixShape,strokeDiff,optStroke,cl,renderMask,measure,analyze,sampleStroke,strokeD,nib,iouHalf,simplify,mergeAt,scorer,bend,edt,thin,buildGraph,chainUp,toPoly,widthSamples,fitNib,wModel};
 new ResizeObserver(()=>draw()).observe(box);
 drawNib();hud();
 (()=>{let o=null;try{o=JSON.parse(localStorage.getItem('fsh-proj')||'null');}catch(_){}
