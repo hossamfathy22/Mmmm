@@ -72,6 +72,21 @@ canvas, a fixed nib skips the pressure trials, and a stroke trial reads back onl
 time, the whole run about 20% less, with the same results. Shorter refining (one pass, or the fixed fit without the pressure stage)
 was tried and rejected: up to 4.7 points lower on some logos.
 
+Each stroke is drawn once, on a canvas the size of the logo, and kept until it changes; the whole logo is then put together from these
+pieces (strokes overlaid as the canvas overlays them) instead of being drawn again and read back for every trial. A candidate tried
+twice is scored once, and path numbers are written without `toFixed`. The pixels are the same as before (checked on every call over
+whole runs), so every result is unchanged to the decimal, in all methods. Times on a simulated phone (CPU 4× slower):
+
+| Logo | Before | Now |
+|---|---|---|
+| Turkiana (52 strokes) | 86 s | 53 s |
+| bakeel | 38 s | 30 s |
+| Makkah | 28 s | 24 s |
+
+What is left is mostly drawing each trial stroke and reading its box back. A fixed nib can be computed without a canvas (the exact
+sweep of the nib along the path, `window.__knobs={exact:true}`): 30× faster per stroke and within 0.5% of the canvas, but the search
+then settles slightly differently (up to 0.4 points lower on 3 of 11 logos), so it stays off.
+
 ## The designer's steps (card «خطوات المصمم لهذا الشعار»)
 
 1. Create the brushes: one *Calligraphic Brush Options* dialog per brush, as Illustrator shows it (Name, Angle, Roundness, Size; Fixed,

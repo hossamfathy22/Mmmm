@@ -439,7 +439,8 @@ function sampleStroke(s,step){
 /* union of: nib ellipses at the ends and sharp turns + outline polygons (left edge forward, right edge back) for the runs between them; all wound the same way */
 function strokeD(samp,br,press,upto){
   const nb=nib(br),n=Math.min(upto??samp.length,samp.length);if(n<1)return'';
-  const f=v=>v.toFixed(1),rot=f(-br.ang),ex=.35;let d='';
+  /* one decimal, the same number toFixed(1) gives, without its slow formatting (toFixed itself only where a value sits on a half) */
+  const f=v=>{const t=v*10,r=Math.round(t);return Math.abs(t-r)>.4999?v.toFixed(1):''+r/10;},rot=f(-br.ang),ex=.35;let d='';
   const ell=o=>{const k=press?o.p:1,a=nb.A*k,b=nb.B*k,x1=o.x+nb.ux*a,y1=o.y+nb.uy*a,x2=o.x-nb.ux*a,y2=o.y-nb.uy*a;
     d+=`M${f(x1)} ${f(y1)}A${f(a)} ${f(b)} ${rot} 0 1 ${f(x2)} ${f(y2)}A${f(a)} ${f(b)} ${rot} 0 1 ${f(x1)} ${f(y1)}Z`;};
   let L=[],R=[],ld=null,cnt=0;
@@ -892,25 +893,69 @@ const BR=s=>s.ang==null&&s.rnd==null&&s.sz==null?st.brush:{...st.brush,...(s.ang
 const strokePath=(s,step)=>strokeD(sampleStroke(s,step),BR(s),st.brush.press);
 const cl=s=>({pts:s.pts.map(p=>p.slice()),pp:s.pp.slice(),ang:s.ang,rnd:s.rnd,sz:s.sz,ax:(s.ax||[]).slice(),v:0});
 let evC=null,rgC=null;
+/* ---------- the fixed nib without a canvas ----------
+   In the nib's own frame (along the nib and across it, each divided by its half length) the nib is a unit circle and each step of the path
+   sweeps a capsule. A row of pixels crosses a capsule in one interval, so a stroke is filled row by row with a few square roots, with no canvas
+   to draw on and read back: reading pixels back is what made the tool slow on a phone. Pixel centres are tested, as the canvas does */
+function rasterFixed(g,br,ox,oy,sc,w,h,buf){
+  const nb=nib(br),A=nb.A,B=Math.max(.25,nb.B),ux=nb.ux/A,uy=nb.uy/A,vx=nb.vx/B,vy=nb.vy/B,qa=ux*ux+vx*vx;
+  const ex=Math.sqrt((A*nb.ux)**2+(B*nb.vx)**2),ey=Math.sqrt((A*nb.uy)**2+(B*nb.vy)**2),n=g.length;if(!n)return;
+  let lo=0,hi=0,has=false;
+  const disc=(cu,cv,pu,pv)=>{const b=2*(ux*(cu-pu)+vx*(cv-pv)),c=(cu-pu)**2+(cv-pv)**2-1,D=b*b-4*qa*c;if(D<0)return;const r=Math.sqrt(D);
+    const x0=(-b-r)/(2*qa),x1=(-b+r)/(2*qa);if(!has){lo=x0;hi=x1;has=true;}else{if(x0<lo)lo=x0;if(x1>hi)hi=x1;}};
+  const lin=(m,c,l,u)=>{if(Math.abs(m)<1e-12)return c>=l&&c<=u?[-1e9,1e9]:null;const a=(l-c)/m,b=(u-c)/m;return a<b?[a,b]:[b,a];};
+  for(let i=0;i<Math.max(1,n-1);i++){const P=g[i],Q=g[Math.min(n-1,i+1)],pu=P.x*ux+P.y*uy,pv=P.x*vx+P.y*vy,qu=Q.x*ux+Q.y*uy,qv=Q.x*vx+Q.y*vy,du=qu-pu,dv=qv-pv,L2=du*du+dv*dv,L=Math.sqrt(L2);
+    const ly0=Math.max(0,Math.ceil((Math.min(P.y,Q.y)-ey-oy)*sc-.5)),ly1=Math.min(h-1,Math.floor((Math.max(P.y,Q.y)+ey-oy)*sc-.5));
+    for(let ly=ly0;ly<=ly1;ly++){const yc=oy+(ly+.5)/sc,cu=uy*yc,cv=vy*yc;has=false;
+      if(i===0)disc(cu,cv,pu,pv);disc(cu,cv,qu,qv);
+      if(L2>1e-12){const t=lin((ux*du+vx*dv)/L2,((cu-pu)*du+(cv-pv)*dv)/L2,0,1),q=t&&lin((-ux*dv+vx*du)/L,(-(cu-pu)*dv+(cv-pv)*du)/L,-1,1);
+        if(t&&q){const a=Math.max(t[0],q[0]),b=Math.min(t[1],q[1]);if(a<=b){if(!has){lo=a;hi=b;has=true;}else{if(a<lo)lo=a;if(b>hi)hi=b;}}}}
+      if(!has)continue;const lx0=Math.max(0,Math.ceil((lo-ox)*sc-.5)),lx1=Math.min(w-1,Math.floor((hi-ox)*sc-.5)),row=ly*w;for(let lx=lx0;lx<=lx1;lx++)buf[row+lx]=1;}}
+}
+/* the exact sweep instead of the canvas, for a fixed nib: off until it matches the canvas numbers on every test logo */
+const EXA=()=>!!(window.__knobs||{}).exact;
+/* how much of each pixel one stroke covers (0–255), inside its own box, kept until the stroke changes: the search changes one stroke at a time,
+   so the whole logo is no longer drawn again and read back for every trial (that read-back was most of the time on a phone) */
+const covCache=new WeakMap(),hF=new Float64Array(1),hI=new Int32Array(hF.buffer),cvS={};
+function strokeCov(s,scale,step){const g=sampleStroke(s,step),b=BR(s),pr=st.brush.press,ex=!pr&&EXA();
+  let h=2166136261;const mx=v=>{hF[0]=v;h=Math.imul(h^hI[0],16777619);h=Math.imul(h^hI[1],16777619);};mx(pr?1:0);mx(ex?1:0);mx(b.ang);mx(b.round);mx(b.size);mx(g.length);
+  for(const o of g){mx(o.x);mx(o.y);if(pr)mx(o.p);}
+  let C=covCache.get(s);if(!C){C=new Map();covCache.set(s,C);}const key=scale+'|'+step,e=C.get(key);if(e&&e.h===h)return e;
+  const nb=nib(b);let pm=1,x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const o of g){if(pr&&o.p>pm)pm=o.p;if(o.x<x0)x0=o.x;if(o.x>x1)x1=o.x;if(o.y<y0)y0=o.y;if(o.y>y1)y1=o.y;}
+  const r=Math.max(nb.A,nb.B)*pm+3,W=Math.ceil(st.W*scale),H=Math.ceil(st.H*scale);
+  const X=Math.max(0,Math.floor((x0-r)*scale)),Y=Math.max(0,Math.floor((y0-r)*scale)),bw=Math.max(0,Math.min(W,Math.ceil((x1+r)*scale))-X),bh=Math.max(0,Math.min(H,Math.ceil((y1+r)*scale))-Y);
+  const bits=new Uint8Array(bw*bh);
+  if(bw&&bh){if(ex){rasterFixed(g,b,X/scale,Y/scale,scale,bw,bh,bits);for(let i=0;i<bw*bh;i++)bits[i]*=255;}
+    /* drawn where it sits on a canvas the size of the logo: shifted onto a small canvas, the same edge comes out a shade different */
+    else{const c=cvS[scale]&&cvS[scale].width===W&&cvS[scale].height===H?cvS[scale]:(cvS[scale]=mk(W,H)),x=ctx2(c);
+      x.setTransform(1,0,0,1,0,0);x.clearRect(X,Y,bw,bh);x.setTransform(scale,0,0,scale,0,0);x.fillStyle='#000';x.fill(new Path2D(strokeD(g,b,pr)));
+      const d=x.getImageData(X,Y,bw,bh).data;for(let i=0;i<bw*bh;i++)bits[i]=d[i*4+3];}}
+  const E={h,X,Y,bw,bh,bits};C.set(key,E);return E;}
+/* which pixels the drawing covers (1 or 0); cv: the whole logo on one canvas, as it is shown */
+function renderCov(scale,step,cv){const W=Math.ceil(st.W*scale),H=Math.ceil(st.H*scale),o=new Uint8Array(W*H);
+  /* the strokes are laid over each other as the canvas does (source-over, rounded down as the canvas rounds it), so edges where two strokes meet come out the same */
+  if(!cv){for(const s of st.strokes){const e=strokeCov(s,scale,step);for(let yy=0;yy<e.bh;yy++){const r=(yy+e.Y)*W+e.X,q=yy*e.bw;for(let xx=0;xx<e.bw;xx++){const a=e.bits[q+xx];
+      if(a){const i=r+xx;o[i]=a+((o[i]*(256-a))>>8);}}}}for(let i=0;i<W*H;i++)o[i]=o[i]>127?1:0;return o;}
+  const d=renderMask(scale,step);for(let i=0;i<W*H;i++)o[i]=d[i*4+3]>127?1:0;return o;}
 function renderMask(scale,step){const W=Math.ceil(st.W*scale),H=Math.ceil(st.H*scale);if(!evC||evC.width!==W||evC.height!==H)evC=mk(W,H);const x=ctx2(evC);
   x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);x.setTransform(scale,0,0,scale,0,0);x.fillStyle='#000';
   for(const s of st.strokes)x.fill(new Path2D(strokePath(s,step)));return x.getImageData(0,0,W,H).data;}
-function counts(sc){const d=renderMask(sc,sc<1?2:1.2),m=sc<1?st.maskH:st.mask;let I=0,U=0;for(let i=0;i<m.length;i++){const a=d[i*4+3]>127,b=m[i];if(a&&b)I++;if(a||b)U++;}return[I,U];}
+function counts(sc){const d=renderCov(sc,sc<1?2:1.2),m=sc<1?st.maskH:st.mask;let I=0,U=0;for(let i=0;i<m.length;i++){const a=d[i],b=m[i];if(a&&b)I++;if(a||b)U++;}return[I,U];}
 function iouHalf(){const[I,U]=counts(.5);return U?I/U:0;}
 function measure(){
   if(!st.mask||!st.strokes.length){st.iou=null;st.diffC=null;hud();return;}
-  const d=renderMask(1,1),m=st.mask,W=st.W,H=st.H,c=mk(W,H),x=ctx2(c),id=x.createImageData(W,H);let I=0,U=0;
-  for(let i=0;i<W*H;i++){const a=d[i*4+3]>127,b=m[i];if(a&&b)I++;if(a||b)U++;const o=i*4;
+  const d=renderCov(1,1,1),m=st.mask,W=st.W,H=st.H,c=mk(W,H),x=ctx2(c),id=x.createImageData(W,H);let I=0,U=0;
+  for(let i=0;i<W*H;i++){const a=d[i],b=m[i];if(a&&b)I++;if(a||b)U++;const o=i*4;
     if(a&&b){id.data[o]=28;id.data[o+1]=28;id.data[o+2]=28;id.data[o+3]=255;}else if(b){id.data[o]=216;id.data[o+1]=67;id.data[o+2]=43;id.data[o+3]=255;}else if(a){id.data[o]=43;id.data[o+1]=110;id.data[o+2]=216;id.data[o+3]=255;}}
-  let far=0;for(let y=1;y<H-1;y++)for(let xx=1;xx<W-1;xx++){const i=y*W+xx,a=d[i*4+3]>127;if(a===!!m[i])continue;let near=false;
-    for(let k=-1;k<=1&&!near;k++)for(let j=-1;j<=1;j++){const q=i+k*W+j;if((d[q*4+3]>127)===!!m[q]){near=true;break;}}if(!near)far++;}
+  let far=0;for(let y=1;y<H-1;y++)for(let xx=1;xx<W-1;xx++){const i=y*W+xx,a=!!d[i];if(a===!!m[i])continue;let near=false;
+    for(let k=-1;k<=1&&!near;k++)for(let j=-1;j<=1;j++){const q=i+k*W+j;if(!!d[q]===!!m[q]){near=true;break;}}if(!near)far++;}
   x.putImageData(id,0,0);st.diffC=c;st.iou=U?I/U:0;st.tol=U?1-far/U:0;
   /* the honest number: Illustrator's calligraphic brush has no pressure, so the pasted paths draw with a fixed nib */
-  if(st.brush.press){st.brush.press=false;const e=renderMask(1,1);st.brush.press=true;let I2=0,U2=0;for(let i=0;i<W*H;i++){const a=e[i*4+3]>127,b=m[i];if(a&&b)I2++;if(a||b)U2++;}st.iouIll=U2?I2/U2:0;}
+  if(st.brush.press){st.brush.press=false;const e=renderCov(1,1,1);st.brush.press=true;let I2=0,U2=0;for(let i=0;i<W*H;i++){const a=e[i],b=m[i];if(a&&b)I2++;if(a||b)U2++;}st.iouIll=U2?I2/U2:0;}
   else st.iouIll=st.iou;
   /* where the drawing is weakest: cells about one nib wide, ranked by how many pixels disagree */
   const g=Math.max(8,Math.round(st.brush.size||10)),gw=Math.ceil(W/g),gh=Math.ceil(H/g),G=new Float64Array(gw*gh);let tot=0;
-  for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){const i=y*W+xx;if((d[i*4+3]>127)!==!!m[i]){G[((y/g)|0)*gw+((xx/g)|0)]++;tot++;}}
+  for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){const i=y*W+xx;if(!!d[i]!==!!m[i]){G[((y/g)|0)*gw+((xx/g)|0)]++;tot++;}}
   const ord=[...G.keys()].sort((a,b)=>G[b]-G[a]),wk=[];
   for(const k of ord){if(wk.length>=3||G[k]<Math.max(6,.08*g*g))break;const cx=k%gw,cy=(k/gw)|0;if(wk.some(o=>Math.abs(o.cx-cx)<=1&&Math.abs(o.cy-cy)<=1))continue;
     let n=0;for(let j=-1;j<=1;j++)for(let q=-1;q<=1;q++){const X=cx+q,Y=cy+j;if(X>=0&&Y>=0&&X<gw&&Y<gh)n+=G[Y*gw+X];}wk.push({cx,cy,x:(cx+.5)*g,y:(cy+.5)*g,r:g*1.5,n});}
@@ -925,18 +970,25 @@ function scorer(k){
   if(!rgC||rgC.width<w||rgC.height<h)rgC=mk(Math.max(w,rgC?rgC.width:0),Math.max(h,rgC?rgC.height:0));
   const x=ctx2(rgC),oth=new Uint8Array(w*h),mm=new Uint8Array(w*h);
   x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);x.setTransform(1,0,0,1,-X,-Y);x.fillStyle='#000';
-  st.strokes.forEach((t,i)=>{if(i!==k)x.fill(geo(t).path);});
-  const d0=x.getImageData(0,0,w,h).data;for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const i=yy*w+xx;oth[i]=d0[i*4+3]>127?1:0;mm[i]=m[(yy+Y)*W+xx+X];}
+  const fx=!st.brush.press&&EXA();
+  if(fx)st.strokes.forEach((t,i)=>{if(i!==k)rasterFixed(geo(t).samp,BR(t),X,Y,1,w,h,oth);});
+  else{st.strokes.forEach((t,i)=>{if(i!==k)x.fill(geo(t).path);});const d0=x.getImageData(0,0,w,h).data;for(let i=0;i<w*h;i++)oth[i]=d0[i*4+3]>127?1:0;}
+  for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++)mm[yy*w+xx]=m[(yy+Y)*W+xx+X];
   /* the candidate is read back only inside its own box: outside it the region holds the other strokes alone, counted once (a phone reads pixels slowly) */
   const cI=new Int32Array((w+1)*(h+1)),cU=new Int32Array((w+1)*(h+1));
   for(let yy=0;yy<h;yy++){let ri=0,ru=0;for(let xx=0;xx<w;xx++){const i=yy*w+xx;if(oth[i]&&mm[i])ri++;if(oth[i]||mm[i])ru++;const q=(yy+1)*(w+1)+xx+1;cI[q]=cI[q-w-1]+ri;cU[q]=cU[q-w-1]+ru;}}
   const box=(A,a0,b0,a1,b1)=>A[b1*(w+1)+a1]-A[b0*(w+1)+a1]-A[b1*(w+1)+a0]+A[b0*(w+1)+a0];
-  const ev=t=>{const g=sampleStroke(t,1.4),bb=BR(t),e=bb.size*.5*(st.brush.press?Math.max(1,...t.pp):1)+3;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  /* the search tries some candidates more than once: a candidate's score is kept under a fingerprint of exactly what would be drawn */
+  const memo=new Map(),ev=t=>{const g=sampleStroke(t,1.4),bb=BR(t),pr=st.brush.press;let h1=2166136261,h2=40503;const mx=v=>{hF[0]=v;for(const q of[hI[0],hI[1]]){h1=Math.imul(h1^q,16777619);h2=Math.imul(h2^q,2246822519)+374761393|0;}};
+    mx(bb.ang);mx(bb.round);mx(bb.size);mx(pr?1:0);mx(g.length);for(const o of g){mx(o.x);mx(o.y);if(pr)mx(o.p);}const key=h1+','+h2,got=memo.get(key);if(got)return got;const r=ev0(t,g,bb);memo.set(key,r);return r;},
+    ev0=(t,g,bb)=>{const e=bb.size*.5*(st.brush.press?Math.max(1,...t.pp):1)+3;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
     for(const o of g){x0=Math.min(x0,o.x);x1=Math.max(x1,o.x);y0=Math.min(y0,o.y);y1=Math.max(y1,o.y);}
     const a0=Math.max(0,Math.floor(x0-e-X)),b0=Math.max(0,Math.floor(y0-e-Y)),a1=Math.min(w,Math.ceil(x1+e-X)),b1=Math.min(h,Math.ceil(y1+e-Y));
     let I=box(cI,0,0,w,h)-(a1>a0&&b1>b0?box(cI,a0,b0,a1,b1):0),U=box(cU,0,0,w,h)-(a1>a0&&b1>b0?box(cU,a0,b0,a1,b1):0);if(a1<=a0||b1<=b0)return[I,U];
-    const bw=a1-a0,bh=b1-b0;x.setTransform(1,0,0,1,0,0);x.clearRect(a0,b0,bw,bh);x.setTransform(1,0,0,1,-X,-Y);x.fill(new Path2D(strokeD(g,bb,st.brush.press)));const d=x.getImageData(a0,b0,bw,bh).data;
-    for(let yy=0;yy<bh;yy++)for(let xx=0;xx<bw;xx++){const i=(yy+b0)*w+xx+a0,a=oth[i]||d[(yy*bw+xx)*4+3]>127,b=mm[i];if(a&&b)I++;if(a||b)U++;}return[I,U];};
+    const bw=a1-a0,bh=b1-b0;let cov;
+    if(fx){cov=new Uint8Array(bw*bh);rasterFixed(g,bb,X+a0,Y+b0,1,bw,bh,cov);}
+    else{x.setTransform(1,0,0,1,0,0);x.clearRect(a0,b0,bw,bh);x.setTransform(1,0,0,1,-X,-Y);x.fill(new Path2D(strokeD(g,bb,st.brush.press)));const d=x.getImageData(a0,b0,bw,bh).data;cov=new Uint8Array(bw*bh);for(let i=0;i<bw*bh;i++)cov[i]=d[i*4+3]>127?1:0;}
+    for(let yy=0;yy<bh;yy++)for(let xx=0;xx<bw;xx++){const i=(yy+b0)*w+xx+a0,a=oth[i]||cov[yy*bw+xx],b=mm[i];if(a&&b)I++;if(a||b)U++;}return[I,U];};
   const[It,Ut]=counts(1),r0=ev(s),Io=It-r0[0],Uo=Ut-r0[1],lim=st.brush.size*.6+2;
   return t=>{for(const o of sampleStroke(t,5))if(o.x<X+lim||o.y<Y+lim||o.x>X+w-lim||o.y>Y+h-lim)return-1;const r=ev(t);return(Io+r[0])/(Uo+r[1]);};
 }
@@ -970,8 +1022,9 @@ let dfC=null;
 function strokeDiff(a,b){const ga=sampleStroke(a,1.5),gb=sampleStroke(b,1.5),m=st.brush.size*1.2+4;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   for(const o of ga.concat(gb)){x0=Math.min(x0,o.x);x1=Math.max(x1,o.x);y0=Math.min(y0,o.y);y1=Math.max(y1,o.y);}
   const X=Math.floor(x0-m),Y=Math.floor(y0-m),w=Math.ceil(x1-x0+2*m),h=Math.ceil(y1-y0+2*m);if(!dfC||dfC.width<w||dfC.height<h)dfC=mk(Math.max(w,dfC?dfC.width:0),Math.max(h,dfC?dfC.height:0));
-  const x=ctx2(dfC),r=(t,g)=>{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);x.setTransform(1,0,0,1,-X,-Y);x.fill(new Path2D(strokeD(g,BR(t),st.brush.press)));return x.getImageData(0,0,w,h).data;};
-  const da=r(a,ga),db=r(b,gb);let A=0,D=0;for(let i=3;i<da.length;i+=4){const p=da[i]>127,q=db[i]>127;if(p)A++;if(p!==q)D++;}return A?D/A:1;}
+  const x=ctx2(dfC),r=(t,g)=>{const o=new Uint8Array(w*h);if(!st.brush.press&&EXA()){rasterFixed(g,BR(t),X,Y,1,w,h,o);return o;}
+    x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);x.setTransform(1,0,0,1,-X,-Y);x.fill(new Path2D(strokeD(g,BR(t),st.brush.press)));const d=x.getImageData(0,0,w,h).data;for(let i=0;i<w*h;i++)o[i]=d[i*4+3]>127?1:0;return o;};
+  const da=r(a,ga),db=r(b,gb);let A=0,D=0;for(let i=0;i<da.length;i++){const p=da[i],q=db[i];if(p)A++;if(p!==q)D++;}return A?D/A:1;}
 async function simplify(k,tick){
   if(st.strokes[k].pts.length<=7||strokeLen(st.strokes[k])<=1.6*st.brush.size)return 0;
   const sc=scorer(k),J=t=>{const v=sc(t);return v<0?-1:v-LAM*bend(t)-MU*ripple(t.pp);};let n=0;const orig=cl(st.strokes[k]);
@@ -1205,7 +1258,7 @@ function fitLoop(L,tol){
 }
 function fixShape(){
   const r=+$('#fxR').value,gap=$('#fxGap').checked,q=+$('#fxQ').value;if(st.fix&&st.fix.r===r&&st.fix.gap===gap&&st.fix.q===q)return st.fix;
-  const W=st.W,H=st.H,O=st.mask,dd=renderMask(1,1),R=new Uint8Array(W*H);for(let i=0;i<W*H;i++)R[i]=dd[i*4+3]>127?1:0;
+  const W=st.W,H=st.H,O=st.mask,R=renderCov(1,1);
   const dmax=r/100*st.brush.size,dIn=edt(R,W,H),inv=new Uint8Array(W*H);for(let i=0;i<W*H;i++)inv[i]=1-R[i];const dOut=edt(inv,W,H);
   const F=new Uint8Array(W*H);for(let i=0;i<W*H;i++)F[i]=R[i]?(O[i]||dIn[i]>dmax?1:0):(O[i]&&(gap||dOut[i]<=dmax)?1:0);
   const cc=comps(F,W,H,1);for(let i=0;i<W*H;i++)if(F[i]&&cc.size[cc.lab[i]]<6)F[i]=0;
@@ -1569,7 +1622,7 @@ const taper=([a,m,b])=>Array.from({length:NP},(_,i)=>{const u=i/(NP-1);return u<
 function demo(){const c=mk(DEMO.W,DEMO.H),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#111';
   for(const[p,t]of DEMO.s)x.fill(new Path2D(strokeD(sampleStroke({pts:crPts(p),pp:taper(t)},1),DEMO.brush,true)));loadImage(c,DEMO.brush);}
 $('#demo').onclick=demo;
-window.__fsh=st;window.__fshF={BR,brushes,fixShape,strokeDiff,optStroke,cl,renderMask,measure,analyze,sampleStroke,strokeD,nib,iouHalf,simplify,mergeAt,scorer,bend,edt,thin,buildGraph,chainUp,toPoly,widthSamples,fitNib,wModel};
+window.__fsh=st;window.__fshF={rasterFixed,renderCov,strokeCov,BR,brushes,fixShape,strokeDiff,optStroke,cl,renderMask,measure,analyze,sampleStroke,strokeD,nib,iouHalf,simplify,mergeAt,scorer,bend,edt,thin,buildGraph,chainUp,toPoly,widthSamples,fitNib,wModel};
 new ResizeObserver(()=>draw()).observe(box);
 drawNib();hud();
 (()=>{let o=null;try{o=JSON.parse(localStorage.getItem('fsh-proj')||'null');}catch(_){}
