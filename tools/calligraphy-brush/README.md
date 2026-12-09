@@ -28,7 +28,8 @@ Match of the drawing with the logo (IoU at full resolution, %), by engine:
 Engine 16 made the fixed nib of the videos the default. Measured afterwards on every logo, that lowered the match almost everywhere
 («بكيل» 94.9 → 76.0, «كالا» 95.3 → 77.8). Engine 17 makes the drawing method a choice, and «تلقائي» (Auto) keeps the method
 that draws each logo best. «Illustrator» is the match of the same paths drawn with a fixed nib, which is what pasting the spines and
-applying the brush in Illustrator gives without a tablet; the final correction is the outline fit described below.
+applying the brush in Illustrator gives without a tablet; the final correction is the outline fit described below (these figures
+are on the older black-and-white measure; see «Tracing finer than a pixel» for the current one).
 
 ## Drawing methods (from the videos)
 
@@ -149,6 +150,45 @@ whole runs), so every result is unchanged to the decimal, in all methods. Times 
 What is left is mostly drawing each trial stroke and reading its box back. A fixed nib can be computed without a canvas (the exact
 sweep of the nib along the path, `window.__knobs={exact:true}`): 30× faster per stroke and within 0.5% of the canvas, but the search
 then settles slightly differently (up to 0.4 points lower on 3 of 11 logos), so it stays off.
+
+## Tracing finer than a pixel
+
+The logo is first made into a working copy whose long side is 900 px, then into black and white, and the final correction traces the
+edge of that copy. A small logo is enlarged to reach 900 px, and its black-and-white copy cuts the soft edges into steps a pixel high.
+
+**More pixels** was measured first: a logo drawn at 2000 px with a known brush, shrunk to a given width, given to the tool, and the
+tool's drawing compared with the 2000 px original. A bigger working copy (1400 px) or smoother enlarging changed nothing and took twice
+as long. Below about 250 px the logo itself has lost the detail (125 px: 76% for the brush drawing, though the tool's own measure
+said 87%); from 250 px up the brush drawing is at 89% at every size, so the size of the picture is not what limits it.
+
+**Finer tracing** does help. The correction now keeps the picture's grey levels (how much of each pixel the ink covers) and follows
+the edge where it crosses the half-way grey, between pixels, instead of along pixel edges. It does so where the logo was enlarged
+×1.8 or more, and only when that outline is closer to the picture; otherwise the pixel tracing is kept. Corrected drawing against the
+2000 px truth:
+
+| Logo width | Pixel tracing | Finer tracing |
+|---|---|---|
+| 125 px | 83.9% (276 nodes) | 84.7% (210 nodes) |
+| 250 px | 96.2% (346 nodes) | 97.2% (299 nodes) |
+| 500 px | 97.2% (226 nodes) | 97.5% (154 nodes) |
+| 1000 px | 97.9% (230 nodes) | 97.9% (230 nodes, kept) |
+
+**A fairer measure.** The black-and-white copy counts an outline that runs between two pixels as wrong, so it scored the pixel
+tracing above the finer one, against the truth. The corrected drawing is now measured at twice the size, against the picture's grey
+levels read between its pixels; this measure ranks the two tracings as the truth does. It is stricter, so the «After final correction»
+figures read lower than before for the same outline (owsan 99.4 → 98.2, `tests/baseline.json` updated). The brush drawing and
+Illustrator figures are measured as before and did not change. On the test logos, same measure, pixel → finer tracing:
+
+| Logo | Enlarged | Pixel tracing | Now |
+|---|---|---|---|
+| bakeel | ×4.2 | 97.4% (315 nodes) | **98.6%** (258 nodes) |
+| khubza | ×3.4 | 97.3% (687) | **98.0%** (624) |
+| thamania | ×4.8 | 98.5% (428) | **98.9%** (368) |
+| turkiana | ×1.8 | 97.9% (600) | **98.3%** (480) |
+| calla_ai | ×2.6 | 98.0% (551) | 98.0% (551, pixel tracing kept: finer gave 97.8%) |
+| the other 5 | under ×1.8 | unchanged | unchanged |
+
+`window.__knobs={sub:0}` turns the finer tracing off, `{sub:1}` uses it on every logo.
 
 ## The designer's steps (card «خطوات المصمم لهذا الشعار»)
 

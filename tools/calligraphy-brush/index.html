@@ -531,12 +531,38 @@ function prep(src){
   const sx=mnx/s0-pad,sy=mny/s0-pad,sw=bw+2*pad,sh=bh+2*pad,T=900/Math.max(sw,sh);
   const W=Math.round(sw*T),H=Math.round(sh*T),c2=mk(W,H),x2=ctx2(c2);
   x2.fillStyle=b1.bg;x2.fillRect(0,0,W,H);x2.drawImage(src,sx,sy,sw,sh,0,0,W,H);
-  const m=binarize(x2.getImageData(0,0,W,H).data,W,H,b1).m;
+  const id2=x2.getImageData(0,0,W,H).data,m=binarize(id2,W,H,b1).m,m0=m.slice();
   const fg=comps(m,W,H,1),minA=Math.max(12,W*H*2e-5);for(let i=0;i<W*H;i++)if(fg.lab[i]>=0&&fg.size[fg.lab[i]]<minA)m[i]=0;
   const bgc=comps(m,W,H,0),minH=Math.max(10,W*H*1.5e-5);for(let i=0;i<W*H;i++){const l=bgc.lab[i];if(l>=0&&!bgc.touch[l]&&bgc.size[l]<minH)m[i]=1;}
   for(let x=0;x<W;x++){m[x]=0;m[(H-1)*W+x]=0;}for(let y=0;y<H;y++){m[y*W]=0;m[y*W+W-1]=0;}
-  setMask(m,W,H);st.T=T;st.crop={sx,sy,T};
+  setMask(m,W,H);st.T=T;st.crop={sx,sy,T};st.cov=coverage(id2,m,m0,W,H,b1.alpha);
 }
+/* how much of each pixel the ink covers (0–1), from the picture's own grey levels and not only black or white: the edge of the letter lies
+   where the coverage crosses one half, finer than a pixel. Ink and paper levels are read inside the letters and away from them */
+function coverage(d,m,m0,W,H,alpha){const n=W*H,c=new Float32Array(n);
+  if(alpha){for(let i=0;i<n;i++)c[i]=d[i*4+3]/255;}
+  else{const g=new Float32Array(n);for(let i=0;i<n;i++)g[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];const In=[],Out=[];
+    for(let y=2;y<H-2;y+=1)for(let x=2;x<W-2;x+=1){const i=y*W+x;let all=true;for(const o of[-2,2,-2*W,2*W])if(m0[i+o]!==m0[i]){all=false;break;}if(all)(m0[i]?In:Out).push(g[i]);}
+    const med=a=>{if(!a.length)return null;a.sort((u,v)=>u-v);return a[a.length>>1];},ink=med(In),bg=med(Out);
+    if(ink==null||bg==null||Math.abs(ink-bg)<20){for(let i=0;i<n;i++)c[i]=m[i];return c;}
+    for(let i=0;i<n;i++)c[i]=Math.min(1,Math.max(0,(g[i]-bg)/(ink-bg)));}
+  /* what the clean-up changed (specks dropped, pin holes filled, the frame) follows the clean mask */
+  for(let i=0;i<n;i++)if(m[i]!==m0[i])c[i]=m[i];
+  for(let x=0;x<W;x++){c[x]=0;c[(H-1)*W+x]=0;}for(let y=0;y<H;y++){c[y*W]=0;c[y*W+W-1]=0;}return c;}
+/* outlines where a coverage field crosses one half (marching squares on the pixel centres): corners between pixels, not on their edges */
+function isoLoops(G,W,H){const v=(x,y)=>x<0||y<0||x>=W||y>=H?0:G[y*W+x],pt=new Map(),seg=[];
+  const key=(h,x,y)=>(h?1:0)+2*((y+1)*(W+2)+(x+1));
+  const P=(h,x,y)=>{const k=key(h,x,y);if(!pt.has(k)){const a=v(x,y),b=h?v(x+1,y):v(x,y+1),t=Math.abs(b-a)<1e-9?.5:Math.min(1,Math.max(0,(.5-a)/(b-a)));pt.set(k,h?[x+t+.5,y+.5]:[x+.5,y+t+.5]);}return k;};
+  for(let y=-1;y<H;y++)for(let x=-1;x<W;x++){const a=v(x,y),b=v(x+1,y),c=v(x+1,y+1),d=v(x,y+1),A=a>.5,B=b>.5,C=c>.5,D=d>.5;if(A===B&&B===C&&C===D)continue;
+    const T=A!==B?P(1,x,y):-1,Rr=B!==C?P(0,x+1,y):-1,Bo=D!==C?P(1,x,y+1):-1,L=A!==D?P(0,x,y):-1,e=[T,Rr,Bo,L].filter(q=>q>=0);
+    if(e.length===2){seg.push(e);continue;}
+    const ctr=(a+b+c+d)/4>.5;if(A===C){if(ctr===A){seg.push([T,Rr],[Bo,L]);}else seg.push([L,T],[Rr,Bo]);}else{if(ctr===B){seg.push([L,T],[Rr,Bo]);}else seg.push([T,Rr],[Bo,L]);}}
+  const adj=new Map();seg.forEach((s,i)=>{for(const k of s){let l=adj.get(k);if(!l)adj.set(k,l=[]);l.push(i);}});
+  const used=new Uint8Array(seg.length),loops=[];
+  for(let i=0;i<seg.length;i++){if(used[i])continue;const L=[];let si=i,k=seg[i][0];
+    while(si>=0&&!used[si]){used[si]=1;L.push(pt.get(k));const s2=seg[si],nk=s2[0]===k?s2[1]:s2[0];k=nk;const l=adj.get(k)||[];si=l.find(j=>!used[j])??-1;}
+    if(L.length>=4)loops.push(L);}
+  return loops;}
 function setMask(m,W,H){
   st.W=W;st.H=H;st.mask=m;
   const Wh=Math.ceil(W/2),Hh=Math.ceil(H/2),mh=new Uint8Array(Wh*Hh);
@@ -1409,9 +1435,9 @@ function traceLoops(F,W,H){
     if(L.length>=4)loops.push(L);}
   return loops;
 }
-function fitLoop(L,tol){
-  const n=L.length;let P=L.map((p,i)=>{const q=L[(i+1)%n];return[(p[0]+q[0])/2,(p[1]+q[1])/2];});const raw=P.map(p=>p.slice());
-  for(let it=0;it<2;it++)P=P.map((p,i)=>{const a=P[(i-1+n)%n],b=P[(i+1)%n];return[(a[0]+2*p[0]+b[0])/4,(a[1]+2*p[1]+b[1])/4];});
+function fitLoop(L,tol,sub){
+  const n=L.length;let P=sub?L.map(p=>p.slice()):L.map((p,i)=>{const q=L[(i+1)%n];return[(p[0]+q[0])/2,(p[1]+q[1])/2];});const raw=P.map(p=>p.slice());
+  for(let it=0;it<(sub?(KN.subs??0):2);it++)P=P.map((p,i)=>{const a=P[(i-1+n)%n],b=P[(i+1)%n];return[(a[0]+2*p[0]+b[0])/4,(a[1]+2*p[1]+b[1])/4];});
   if(n<12)return'M'+P.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')+'Z';
   const k=4,ang=P.map((p,i)=>{const a=P[(i-k+n)%n],b=P[(i+k)%n],u=V.nrm(V.sub(p,a)),v=V.nrm(V.sub(b,p));return Math.acos(Math.max(-1,Math.min(1,V.dot(u,v))));});
   const C=[];for(let i=0;i<n;i++){if(ang[i]<50*D2R)continue;let mx=true;for(let j=-k;j<=k;j++)if(j&&ang[(i+j+n)%n]>ang[i]+(j>0?0:1e-9)){mx=false;break;}if(mx)C.push(i);}
@@ -1439,16 +1465,39 @@ function fixShape(){
   const dmax=r/100*st.brush.size,dIn=edt(R,W,H),inv=new Uint8Array(W*H);for(let i=0;i<W*H;i++)inv[i]=1-R[i];const dOut=edt(inv,W,H);
   const F=new Uint8Array(W*H);for(let i=0;i<W*H;i++)F[i]=R[i]?(O[i]||dIn[i]>dmax?1:0):(O[i]&&(gap||dOut[i]<=dmax)?1:0);
   const cc=comps(F,W,H,1);for(let i=0;i<W*H;i++)if(F[i]&&cc.size[cc.lab[i]]<6)F[i]=0;
-  let d='',nodes=0;for(const L of traceLoops(F,W,H)){const o=fitLoop(L,q);if(typeof o==='string'){d+=o;nodes+=L.length;}else{d+=o.d;nodes+=o.cnt;}}
+  /* with the picture's grey levels: where the original decides, its own coverage, so the outline follows the edge finer than a pixel */
+  /* finer than a pixel where the picture was enlarged (a small logo, ×1.8 or more): there the black-and-white copy cuts its soft edges into
+     steps. Against a logo drawn at full size with a known brush and shrunk: 96.2 → 97.2% at 250 px wide, 97.2 → 97.5% at 500 px, with
+     fewer nodes; on a picture used at its own size the pixel edges do as well (97.9 / 97.8%) */
+  /* where the picture was enlarged both outlines are drawn and the one closer to the picture at twice the size is kept, so the finer
+     tracing never makes a logo worse */
+  const auto=KN.sub==null,sub=!!st.cov&&(auto?st.T>=1.8:!!KN.sub);
+  const tr=s=>{let LP;if(s){const cv=st.cov,G=new Float32Array(W*H);for(let i=0;i<W*H;i++)G[i]=R[i]?(dIn[i]>dmax?1:cv[i]):(gap||dOut[i]<=dmax?cv[i]:0);LP=isoLoops(G,W,H);}else LP=traceLoops(F,W,H);
+    let d='',nodes=0;for(const L of LP){const o=fitLoop(L,q,s);if(typeof o==='string'){d+=o;nodes+=L.length;}else{d+=o.d;nodes+=o.cnt;}}return{d,nodes,...fixMeasure(d,O,W,H),sub:s};};
+  let best=tr(sub);if(sub&&auto){const p=tr(false);if((p.iouF??0)>(best.iouF??0))best=p;}
+  const {d}=best;
+  return st.fix={r,gap,q,path:new Path2D(d),...best};
+}
+/* how near an outline is to the picture: against its black-and-white copy, against its grey levels, and at twice the size */
+function fixMeasure(d,O,W,H){
   const c=mk(W,H),x=ctx2(c);x.fill(new Path2D(d),'evenodd');const px=x.getImageData(0,0,W,H).data;let I=0,U=0;
   for(let i=0;i<W*H;i++){const a=px[i*4+3]>127,b=O[i];if(a&&b)I++;if(a||b)U++;}
-  return st.fix={r,gap,q,d,path:new Path2D(d),nodes,iou:U?I/U:0};
+  /* against the picture's grey levels, not its black-and-white copy: the edge between pixels counts for what it covers */
+  let iS=null;if(st.cov){let si=0,su=0;const cv=st.cov;for(let i=0;i<W*H;i++){const a=px[i*4+3]/255,b=cv[i];si+=Math.min(a,b);su+=Math.max(a,b);}iS=su?si/su:null;}
+  /* at twice the size: the picture's coverage read between its pixels against the outline drawn at twice the size, so an edge that runs
+     between two pixels is not counted as wrong (the black-and-white copy cuts every edge to whole pixels) */
+  let iF=null;if(st.cov){const W2=2*W,H2=2*H,c2=mk(W2,H2),x2=ctx2(c2);x2.setTransform(2,0,0,2,0,0);x2.fill(new Path2D(d),'evenodd');const p2=x2.getImageData(0,0,W2,H2).data,cv=st.cov;let a=0,u=0;
+    for(let y=0;y<H2;y++){const fy=Math.min(H-1.001,Math.max(0,(y+.5)/2-.5)),y0=fy|0,ty=fy-y0;for(let x=0;x<W2;x++){const fx=Math.min(W-1.001,Math.max(0,(x+.5)/2-.5)),x0=fx|0,tx=fx-x0,i=y0*W+x0;
+      const g=(cv[i]*(1-tx)+cv[i+1]*tx)*(1-ty)+(cv[i+W]*(1-tx)+cv[i+W+1]*tx)*ty,A=p2[(y*W2+x)*4+3]>127,B=g>.5;if(A&&B)a++;if(A||B)u++;}}iF=u?a/u:null;}
+  return{iou:U?I/U:0,iouS:iS,iouF:iF};
 }
 function drawFix(x,px){const f=fixShape();x.fillStyle='#141014';x.fill(f.path,'evenodd');
   const re=/[MLC]([^MLCZ]+)/g;let m;x.fillStyle='#fff';x.strokeStyle='#1f7a8c';x.lineWidth=px;const h=4*px;
   while((m=re.exec(f.d))){const v=m[1].trim().split(/\s+/).map(Number);const X=v[v.length-2],Y=v[v.length-1];x.fillRect(X-h/2,Y-h/2,h,h);x.strokeRect(X-h/2,Y-h/2,h,h);}
   fixHud();}
-function fixHud(){const f=st.fix;diag();stepsFix();if(!f){$('#fxIou').textContent='—';$('#fxN').textContent='';return;}$('#fxIou').textContent=(f.iou*100).toFixed(1)+'%';$('#fxN').textContent=`· ${f.nodes} نقطة`;}
+/* the corrected shape's match: at twice the size against the picture's own grey levels when they are known (closer to the logo as drawn) */
+const fixV=f=>f.iouF??f.iou;
+function fixHud(){const f=st.fix;diag();stepsFix();if(!f){$('#fxIou').textContent='—';$('#fxN').textContent='';return;}$('#fxIou').textContent=(fixV(f)*100).toFixed(1)+'%';$('#fxN').textContent=`· ${f.nodes} نقطة`;}
 function line(x,a,b){x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();}
 function drawPen(x,o,px,br){const nb=nib(br),k=st.brush.press?o.p:1;x.save();x.translate(o.x,o.y);
   x.save();x.rotate(-br.ang*D2R);x.beginPath();x.ellipse(0,0,Math.max(nb.A*k,1),Math.max(nb.B*k,.5),0,0,Math.PI*2);x.fillStyle='rgba(79,31,71,.35)';x.fill();x.lineWidth=1.5*px;x.strokeStyle='#4f1f47';x.stroke();x.restore();
@@ -1462,7 +1511,7 @@ const pc=v=>v==null?'—':(v*100).toFixed(1)+'%';
 function diag(){const el=$('#dgBody');if(!el)return;
   $('#dgBusy').hidden=!st.busy;
   if(st.iou==null){el.innerHTML='<p class="small">ارفع شعارًا لتظهر الأرقام.</p>';return;}
-  const pr=st.brush.press,a=pr?st.iou:null,b=st.iouIll,f=st.fix&&!st.busy?st.fix.iou:null,gap=pr&&a!=null&&b!=null?a-b:0;
+  const pr=st.brush.press,a=pr?st.iou:null,b=st.iouIll,f=st.fix&&!st.busy?fixV(st.fix):null,gap=pr&&a!=null&&b!=null?a-b:0;
   let rd;
   if(!pr)rd='سنّ ثابت بلا ضغط كما في «شاي» و«هلا» و«مكة»: هذا الرقم هو ما ستراه في Illustrator. الضربات الرفيعة أخذت فرشاة أصغر.';
   else if(gap<.02)rd='الشعار مكتوب بقلم ثابت تقريبًا: الفرشاة وحدها تكفي في Illustrator، والضغط لا يضيف إلا قليلًا.';
@@ -1685,10 +1734,10 @@ function stepsUI(){const el=$('#stepsBody');if(!el)return;
     <li><b>ارسم ${nStrokes(st.strokes.length)} بهذا الترتيب</b> بأداة Paintbrush (B)${pr?' وقلم لوحي: اضغط حيث تغلظ الضربة وخفّف عند أطرافها':''}، من اليمين إلى اليسار حرفًا حرفًا، والنقاط والحركات بعد حروفها. اضغط ضربة لتراها في اللوحة:
       <ol class="sk" id="skList">${items}</ol></li>
     <li><b>عدّل كما يعدّل المصمم</b>: حرّك النقاط والمقابض بأداة Direct Selection (A)، وانسخ الأجزاء المتكررة بسحبها مع Alt، كما في «شاي ← شات» و«مكة».</li>
-    <li><b>Object ← Expand Appearance</b>، ثم صحّح الحواف على الأصل (بطاقة «التصحيح النهائي»): <b id="stFix" class="num">${st.fix&&!st.busy?pc(st.fix.iou):'—'}</b></li>
+    <li><b>Object ← Expand Appearance</b>، ثم صحّح الحواف على الأصل (بطاقة «التصحيح النهائي»): <b id="stFix" class="num">${st.fix&&!st.busy?pc(fixV(st.fix)):'—'}</b></li>
     <li><b>صدّر</b>: «نسخ المسارات فقط» لتطبّق الفرش في Illustrator، أو «نسخ SVG المُعبّأ» للشكل كما هو${pr?'. الضغط لا ينتقل باللصق، فخذ المعبّأ إن أردت الشكل نفسه':''}.</li>
     </ol>`;}
-function stepsFix(){const e=$('#stFix');if(e)e.textContent=st.fix&&!st.busy?pc(st.fix.iou):'—';}
+function stepsFix(){const e=$('#stFix');if(e)e.textContent=st.fix&&!st.busy?pc(fixV(st.fix)):'—';}
 const pickStep=li=>{const k=+li.dataset.k;if(!st.strokes[k])return;stopAnim();st.sel=k;selUI();draw();};
 $('#stepsBody').onclick=e=>{const li=e.target.closest('li[data-k]');if(li)pickStep(li);};
 $('#stepsBody').onkeydown=e=>{const li=e.target.closest('li[data-k]');if(li&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pickStep(li);}};
@@ -1705,7 +1754,7 @@ $('#method').onchange=()=>{if(st.mask&&!st.busy)runAnalysis(st.gt);};
 $('#fxGap').onchange=$('#fxQ').onchange=()=>{st.fix=null;updFix();};
 function updFix(){if(!st.strokes.length||!st.mask)return;fixShape();fixHud();draw();}
 $('#cFix').onclick=()=>{if(!st.strokes.length)return;const f=fixShape();fixHud();
-  copy(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${st.W} ${st.H}" width="${st.W}" height="${st.H}">\n<!-- الشكل بعد التصحيح النهائي: ${f.nodes} نقطة، تطابق ${(f.iou*100).toFixed(1)}% -->\n<path fill="#000" fill-rule="evenodd" d="${f.d}"/>\n</svg>`,'الشكل المصحّح جاهز للصق في Illustrator أو FontLab.');};
+  copy(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${st.W} ${st.H}" width="${st.W}" height="${st.H}">\n<!-- الشكل بعد التصحيح النهائي: ${f.nodes} نقطة، تطابق ${(fixV(f)*100).toFixed(1)}% -->\n<path fill="#000" fill-rule="evenodd" d="${f.d}"/>\n</svg>`,'الشكل المصحّح جاهز للصق في Illustrator أو FontLab.');};
 async function copy(t,msg){$('#out').value=t;try{await navigator.clipboard.writeText(t);$('#outmsg').textContent=msg+' نُسخ إلى الحافظة.';}catch(_){$('#out').select();$('#outmsg').textContent=msg+' حدّد النص في المربع وانسخه.';}}
 $('#cOut').onclick=()=>copy(`${svgHead()}<g fill="#000" fill-rule="nonzero">\n${st.strokes.map(s=>`<path d="${strokePath(s,1.5)}"/>`).join('\n')}\n</g></svg>`,'الشكل المعبأ:');
 $('#cSpn').onclick=()=>{const L=brushes(),pr=st.brush.press,ill=st.iouIll!=null?(st.iouIll*100).toFixed(1)+'%':'—';
@@ -1809,7 +1858,7 @@ const taper=([a,m,b])=>Array.from({length:NP},(_,i)=>{const u=i/(NP-1);return u<
 function demo(){const c=mk(DEMO.W,DEMO.H),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#111';
   for(const[p,t]of DEMO.s)x.fill(new Path2D(strokeD(sampleStroke({pts:crPts(p),pp:taper(t)},1),DEMO.brush,true)));loadImage(c,DEMO.brush);}
 $('#demo').onclick=()=>{setText('أوسان');st.letters=null;demo();};
-window.__fsh=st;window.__fshF={parseText,readLetters,applyText,strokeLetter,textDone,rasterFixed,renderCov,strokeCov,BR,brushes,fixShape,strokeDiff,optStroke,cl,renderMask,measure,analyze,sampleStroke,strokeD,nib,iouHalf,simplify,mergeAt,scorer,bend,edt,thin,buildGraph,chainUp,toPoly,widthSamples,fitNib,wModel};
+window.__fsh=st;window.__fshF={DEMO,crPts,taper,parseText,readLetters,applyText,strokeLetter,textDone,rasterFixed,renderCov,strokeCov,BR,brushes,fixShape,strokeDiff,optStroke,cl,renderMask,measure,analyze,sampleStroke,strokeD,nib,iouHalf,simplify,mergeAt,scorer,bend,edt,thin,buildGraph,chainUp,toPoly,widthSamples,fitNib,wModel};
 new ResizeObserver(()=>draw()).observe(box);
 drawNib();hud();
 (()=>{let o=null;try{o=JSON.parse(localStorage.getItem('fsh-proj')||'null');}catch(_){}
