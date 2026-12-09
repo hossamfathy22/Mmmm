@@ -148,7 +148,7 @@ stroke it copies to its place. Match of the drawing (fixed nib, Illustrator as i
 |---|---|---|---|---|
 | khubza | 3 of 4 | 6 | 82.97% | **83.91%** |
 | thamania | 2 of 2 | 7 | 88.48% | **88.58%** |
-| turkiana | 10 of 10 | 13 | 87.45% | **87.53%** |
+| turkiana | 10 of 10 | 16 | 87.45% | **87.53%** |
 | maghzal | 1 of 1 | 1 | 86.36% | 86.36% |
 | the other 7 | no repeats | – | unchanged | unchanged |
 
