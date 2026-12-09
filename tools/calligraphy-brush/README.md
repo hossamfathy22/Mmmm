@@ -65,6 +65,40 @@ of each line are grouped by brush (long strokes weigh more); a second or third b
 better. The grouping is kept only if the drawing loses at most 0.1 point; otherwise the earlier grouping (one brush per distinct
 reading, near-identical brushes merged) stays.
 
+## The logo's text (field «نص الشعار»)
+
+Typing the logo's text tells the tool its letters. Arabic letters join the next one except ا د ذ ر ز و (and ة ى ء, which end a
+word), so the text says how many word parts (pieces of ink) to expect, how many letters each holds, and which letters carry dots
+above or below. The tool then:
+
+1. takes the line of writing with the most ink (a line of separate Arabic letters such as «أوسان» can pass for Latin; the typed text
+   decides);
+2. matches the pieces of ink to the word parts from the right (one to one, a part drawn in two or three pieces such as the bar of ك,
+   or parts that touch in one piece), by order and width;
+3. cuts each piece into its letters where only the thin join runs on the baseline, near where each letter's usual width for its form
+   puts the border (a medial ن or ي is a short tooth, a final one a full bowl);
+4. gives each dot, hamza and haraka to the nearest letter that still waits for one on that side of the baseline (a dash counts as
+   two dots by its area).
+
+Each stroke is named by the letter where the pen starts it; the steps card shows the letter, and the first time a letter comes, how
+the designer draws it in the videos. The writing order follows the text: letter by letter, a letter's strokes from the top, dots and
+marks after their word. Only names and order change, read once the analysis is over, so every number stays the same. The text is
+saved with the project; the demo opens with «أوسان».
+
+Read on the test logos:
+
+| Logo | Text | Letters and dots |
+|---|---|---|
+| ثمانية | ثمانية | all 6 letters, 8 dots |
+| تركيانا | تُركيانا | all 7 letters, dots and damma |
+| خبزة | خُبزة | all 4 letters, dots and damma |
+| مكة | مكة | all 3 letters (the bar of ك joined to its letter) |
+| أوسان (two versions) | أوسان | all 5 letters, hamza and dot |
+| مغزل | مغزل | ل and ز right; م and غ share their border badly |
+| كالا | كالا | the two pieces right; inside them the letters overlap too much for straight borders |
+
+Borders are vertical lines, so letters that lie over each other (the very stylised «كالا», «مغزل») are split only roughly.
+
 ## Speed
 
 Dots are scored by counting the pixels within one nib of the push (in the nib's own frame) instead of drawing every trial on a

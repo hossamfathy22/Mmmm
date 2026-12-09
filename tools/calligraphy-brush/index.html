@@ -89,6 +89,7 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
 .sk{margin:4px 0 0;padding:0;list-style:none;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .sk li{display:grid;grid-template-columns:2.1em minmax(0,1fr);gap:6px;align-items:start;padding:5px 8px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13.5px}
 .sk li:last-child{border-bottom:0}.sk li:hover,.sk li[aria-current=true]{background:color-mix(in srgb,var(--plum) 10%,var(--bg))}
+.sk .lt{color:#b03c3c;font-size:15px}
 .sk li>b{display:inline-grid;place-items:center;min-width:1.8em;height:1.8em;border-radius:50%;color:#fff;font-size:12px}
 .sk small{color:var(--mut)}
 @media(max-width:940px){.work{grid-template-columns:minmax(0,1fr)}.side{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}}
@@ -151,6 +152,8 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
 
     <section class="card" id="stepsCard">
       <h2>خطوات المصمم لهذا الشعار</h2>
+      <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="text">نص الشعار</label><input id="text" type="text" dir="rtl" lang="ar" autocomplete="off" placeholder="مثل: أوسان"></div>
+      <p class="small" id="textv">اكتبه لتعرف الأداة حروفه: تُسمّى كل ضربة بحرفها وتُرتّب كما يكتبها الخطاط، ونقاط الكلمة بعدها. الرسم نفسه لا يتغير.</p>
       <div id="stepsBody"><p class="small">ارفع شعارًا لتظهر خطوات رسمه: الفرش التي ينشئها المصمم، ثم الضربات بالترتيب.</p></div>
     </section>
 
@@ -383,7 +386,7 @@ const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;r
 const ctx2=c=>c.getContext('2d',{willReadFrequently:true});
 const st={W:0,H:0,mask:null,maskH:null,origC:null,diffC:null,bw:1,brush:{ang:35,round:.12,size:40,press:true},fit:null,gt:null,
   strokes:[],sel:-1,mode:'edit',view:{orig:true,spine:true,ink:false,diff:false,guide:true,fix:false,cells:true,worst:false},anim:{on:false,playing:false,k:0,u:1,last:0,hold:0,speed:1},
-  undo:[],redo:[],iou:null,busy:false,vt:{sc:1,ox:0,oy:0}};
+  undo:[],redo:[],iou:null,busy:false,vt:{sc:1,ox:0,oy:0},text:'',letters:null};
 const status=t=>{$('#status').textContent=t;};
 
 /* ---------- vectors & bezier ---------- */
@@ -792,6 +795,147 @@ function letterCells(lab){
       out.cuts.set(l,cuts);}});
   return out;
 }
+/* ---------- the logo's text: which ink is which letter ----------
+   Typed by the user. Arabic letters join the next one except ا د ذ ر ز و (and ة ى ء, which end a word): so the text says how many
+   word parts (pieces of ink) to expect, how many letters each holds, and which letters carry dots above or below. The pieces of ink are
+   matched to the word parts from the right, each piece is cut into its letters at its thinnest joins, and each dot goes to its letter.
+   Only names and writing order follow from it: the strokes themselves are not changed, so the match with the original stays the same */
+/* letter: joins the next, dots, dots above (a) or below (b), family, rough width (in letter heights), extra mark (hamza, madda) */
+const AR={'ا':[0,0,'','alef',.35],'أ':[0,0,'','alef',.35,'a'],'إ':[0,0,'','alef',.35,'b'],'آ':[0,0,'','alef',.35,'a'],'ٱ':[0,0,'','alef',.35],
+  'ب':[1,1,'b','beh',.8],'ت':[1,2,'a','beh',.8],'ث':[1,3,'a','beh',.8],'ن':[1,1,'a','noon',.9],'ي':[1,2,'b','yeh',.9],'ى':[0,0,'','yeh',.9],'ئ':[1,0,'','yeh',.8,'a'],
+  'ج':[1,1,'b','jeem',1],'ح':[1,0,'','jeem',1],'خ':[1,1,'a','jeem',1],'د':[0,0,'','dal',.6],'ذ':[0,1,'a','dal',.6],'ر':[0,0,'','reh',.6],'ز':[0,1,'a','reh',.6],
+  'س':[1,0,'','seen',1.5],'ش':[1,3,'a','seen',1.5],'ص':[1,0,'','sad',1.5],'ض':[1,1,'a','sad',1.5],'ط':[1,0,'','tah',1.1],'ظ':[1,1,'a','tah',1.1],
+  'ع':[1,0,'','ain',.8],'غ':[1,1,'a','ain',.8],'ف':[1,1,'a','feh',.9],'ق':[1,2,'a','qaf',1],'ك':[1,0,'','kaf',1.1],'ل':[1,0,'','lam',.5],'م':[1,0,'','meem',.7],
+  'ه':[1,0,'','heh',.8],'ة':[0,2,'a','heh',.7],'و':[0,0,'','waw',.7],'ؤ':[0,0,'','waw',.7,'a'],'ء':[0,0,'','hamza',.4],'ک':[1,0,'','kaf',1.1],'ی':[1,0,'','yeh',.9],'گ':[1,0,'','kaf',1.1]};
+const HARAKA=/[ً-ْٰ]/,ABOVE=/[ًٌَُّْٰ]/;
+/* how the designer draws each letter in the videos (README «What the videos show») */
+function handNote(L){const f=AR[L.ch]?AR[L.ch][3]:'',fin=L.form==='fin'||L.form==='iso',ini=L.form==='ini';
+  if(L.lamAlef)return'لا: اللام نزولًا، ثم الألف مائلة من أعلى اليسار إلى ملتقاهما، ثم قاعدة قصيرة («هلا»)';
+  if(f==='alef')return'ضربة واحدة من الأعلى إلى الأسفل'+(AR[L.ch][5]?'، والهمزة بعد الكلمة':'');
+  if(f==='lam')return fin?'قائمة من الأعلى ثم كأسها':'قائمة من الأعلى تنعطف قدمها يمينًا إلى الحرف السابق: ضربة مستقلة فوق الوصلة («هلا»، «على»)';
+  if(f==='seen')return'من اليمين: السن الأولى نزولًا، ثم السنّان صعودًا ونزولًا، ثم الكشيدة، في ضربة واحدة'+(L.ch==='ش'?'؛ ونقاطها بعد الكلمة: شرطة لاثنتين ومعيّن فوقها':'')+' («شاي»)';
+  if(f==='yeh'&&fin)return'ضربة مستقلة من الرأس: خطّاف صغير، نزولًا إلى اليسار، ثم ذيل راجع إلى اليمين تحت السطر';
+  if(f==='heh'&&L.ch==='ة')return'ضربة واحدة، ونقطتاها شرطة واحدة';
+  if(f==='heh'&&ini)return'ضربة واحدة على شكل 8 («هلا»)';
+  if(f==='ain')return'خطّاف الرأس أولًا، ثم الجسم («على»)';
+  if(f==='sad')return'حلقة واحدة تبدأ من أسفل اليسار بشعرة صاعدة مع السن («صنعاء»)';
+  if(f==='waw')return'الرأس ثم الذيل في ضربة واحدة («أوسان»)';
+  if(f==='noon'&&fin)return'الكأس، ثم نقطتها («أوسان»)';
+  if((f==='beh'||f==='noon'||f==='yeh')&&!fin)return'سنّ قصيرة نزولًا ثم على السطر («بِشت»)';
+  if(f==='beh'&&L.ch==='ت')return'انعطافة قصيرة لأعلى، ونقطتاها شرطة واحدة («شات»)';
+  if(f==='meem')return'حلقة صغيرة («مكة»)';
+  if(f==='kaf')return'كل قطر من الكاف ضربة على دليل مائل، وذراعها ضربة مستقلة؛ والقطران المتشابهان يُنسخان («مكة»)';
+  return'';}
+/* a letter's usual width (in letter heights) by its form: at the start or in the middle a tooth or a head, at the end the full letter */
+const FORMW={beh:[.4,1],noon:[.4,.9],yeh:[.4,1],jeem:[.9,1.1],seen:[1.2,1.6],sad:[1.2,1.6],tah:[1,1],ain:[.6,.9],feh:[.6,1.1],qaf:[.6,1.1],kaf:[1,1.1],lam:[.35,.8],meem:[.6,.7],heh:[.65,.65],
+  alef:[.35,.35],dal:[.5,.5],reh:[.55,.55],waw:[.6,.6],hamza:[.4,.4]};
+const formW=L=>{const f=FORMW[L.fam];if(!f)return L.w;return L.form==='fin'||L.form==='iso'?f[1]:f[0];};
+/* the text into lines, words, word parts and letters (right to left as typed) */
+function parseText(t){const lines=[];let li=0;
+  for(const raw of String(t||'').split(/\n+/)){const words=[];
+    for(const w of raw.split(/\s+/)){const parts=[];let cur=[],prev=null;
+      for(const ch of w.replace(/ـ/g,'')){
+        if(HARAKA.test(ch)){if(prev)prev.marks.push({ch,side:ABOVE.test(ch)?'a':'b'});continue;}
+        const a=AR[ch];if(!a){continue;}
+        const L={ch,fam:a[3],w:a[4],dots:a[1],side:a[2],marks:[],li:li++};if(a[5])L.marks.push({ch:'ء',side:a[5]});
+        if(ch==='ا'&&prev&&prev.ch==='ل'&&cur.length&&cur[cur.length-1]===prev){L.lamAlef=prev.lamAlef=true;}
+        cur.push(L);prev=L;if(!a[0]){parts.push(cur);cur=[];}}
+      if(cur.length)parts.push(cur);
+      for(const P of parts)P.forEach((L,i)=>{L.form=P.length===1?'iso':i===0?'ini':i===P.length-1?'fin':'med';L.w=formW(L);});
+      if(parts.length)words.push(parts);}
+    if(words.length)lines.push(words);}
+  return lines;}
+/* reads st.text onto the ink: st.letters (letters with their ink), st.textNote (what did not fit) */
+function readLetters(){
+  st.letters=null;st.textNote='';const lines=parseText(st.text);if(!lines.length||!st.mask)return;
+  const{W,H,mask}=st,sz=st.brush.size||10,lab=comps(mask,W,H,1),nl=lab.size.length,box=[];
+  for(let l=0;l<nl;l++)box.push([W,H,-1,-1,0]);
+  for(let i=0;i<W*H;i++){const l=lab.lab[i];if(l<0)continue;const b=box[l],x=i%W,y=i/W|0;if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;if(x>b[2])b[2]=x;if(y>b[3])b[3]=y;b[4]++;}
+  const B=(st.bands&&st.bands.length?st.bands:[{y0:0,y1:H-1,ltr:false}]),g=Math.max(6,.6*sz);
+  const inBand=(b,bd)=>{const cy=(b[1]+b[3])/2;return cy>=bd.y0-g&&cy<=bd.y1+g;};
+  const all=B.map((bd,k)=>({bd,k,ink:0}));for(const o of all)for(let l=0;l<nl;l++)if(inBand(box[l],o.bd))o.ink+=box[l][4];
+  /* separate Arabic letters (أوسان, كالا) can pass for a Latin line: the typed Arabic text decides, a band read as Latin only counts half */
+  const ar=all.filter(o=>!o.bd.ltr||o.ink>=.5*Math.max(...all.map(q=>q.ink)));
+  /* one line of text goes to the band with the most ink, several lines to the bands from the top */
+  const use=lines.length===1?[ar.reduce((a,b)=>!a||b.ink*(b.bd.ltr?.5:1)>a.ink*(a.bd.ltr?.5:1)?b:a,null)].filter(Boolean):ar.slice(0,lines.length);
+  const letters=[],notes=[];let ok=0,expect=0;
+  use.forEach((o,lnI)=>{const bd=o.bd,words=lines[lnI],parts=words.flatMap((w,wi)=>w.map(P=>{P.forEach(L=>{L.line=lnI;L.word=wi;});return P;}));
+    /* the band's baseline: the row with the most ink */
+    let yb=bd.y0,bestR=-1;for(let y=Math.max(0,bd.y0);y<=Math.min(H-1,bd.y1);y++){let c=0;for(let x=0;x<W;x++)c+=mask[y*W+x];if(c>bestR){bestR=c;yb=y;}}
+    const cs=[];for(let l=0;l<nl;l++){const b=box[l];if(b[4]<3)continue;const cy=(b[1]+b[3])/2;if(cy<bd.y0-3*sz||cy>bd.y1+3*sz)continue;if(B.some(q=>q!==bd&&q.ltr&&cy>=q.y0&&cy<=q.y1))continue;cs.push(l);}
+    const big=Math.max(1,...cs.map(l=>box[l][4]));
+    const isMark=l=>{const b=box[l];return b[4]<.1*big&&Math.max(b[2]-b[0],b[3]-b[1])<2.6*sz||!inBand(b,bd);};
+    const main=cs.filter(l=>!isMark(l)).sort((a,b)=>box[b][2]-box[a][2]),marks=cs.filter(isMark);
+    /* word parts to pieces of ink, from the right: one to one, or a part drawn in two or three pieces, or two or three parts that touch
+       in one piece; a piece the text does not explain, or a part with no ink, costs most */
+    const P=parts.length,C=main.length,pw=parts.map(p=>p.reduce((a,L)=>a+L.w,0)),ext=ls=>{let a=W,z=0;for(const l of ls){a=Math.min(a,box[l][0]);z=Math.max(z,box[l][2]);}return Math.max(1,z-a);};
+    const sc=ext(main)/Math.max(.1,pw.reduce((a,b)=>a+b,0)),sizeC=(w,e)=>.5*Math.abs(Math.log(e/(sc*w)));
+    const D=Array.from({length:P+1},()=>new Float64Array(C+1).fill(1e9)),bk=Array.from({length:P+1},()=>new Array(C+1).fill(null));D[0][0]=0;
+    for(let i=0;i<=P;i++)for(let j=0;j<=C;j++){const d=D[i][j];if(d>=1e9)continue;const up=(a,b,v,m)=>{if(a<=P&&b<=C&&v<D[a][b]){D[a][b]=v;bk[a][b]=m;}};
+      for(let k=1;k<=3;k++){if(i<P&&j+k<=C)up(i+1,j+k,d+.8*(k-1)+sizeC(pw[i],ext(main.slice(j,j+k))),[i,j,1,k]);
+        if(k>1&&i+k<=P&&j<C)up(i+k,j+1,d+.8*(k-1)+sizeC(pw.slice(i,i+k).reduce((a,b)=>a+b,0),ext([main[j]])),[i,j,k,1]);}
+      if(j<C)up(i,j+1,d+1.6,[i,j,0,1]);if(i<P)up(i+1,j,d+2,[i,j,1,0]);}
+    const pairs=[];for(let i=P,j=C;i||j;){const m=bk[i][j];if(!m)break;pairs.unshift(m);i=m[0];j=m[1];}
+    const skipped=pairs.filter(m=>!m[2]).length,missing=pairs.filter(m=>!m[3]).length;
+    /* pieces joined or split are normal (a bar drawn apart, two parts that touch); a piece or a part left over is worth saying */
+    if(skipped||missing)notes.push((skipped?`${skipped} من قطع الحبر لا يشرحها النص`:'')+(skipped&&missing?' و':'')+(missing?`${missing} من أجزاء الكلمات بلا حبر`:'')+' (هل النص مطابق للشعار؟)');
+    for(const m of pairs){if(!m[2]||!m[3])continue;const ps=parts.slice(m[0],m[0]+m[2]),Ls=ps.flat(),grp=main.slice(m[1],m[1]+m[3]),set=new Set(grp);
+      let x0=W,x1=0,y0=H,y1=0;for(const l of grp){const b=box[l];x0=Math.min(x0,b[0]);x1=Math.max(x1,b[2]);y0=Math.min(y0,b[1]);y1=Math.max(y1,b[3]);}
+      /* each column of the group: how much ink, in how many runs, and how far from the baseline */
+      const n=x1-x0+1,cnt=new Float64Array(n),rn=new Int32Array(n),off=new Uint8Array(n),thick=[];
+      for(let x=x0;x<=x1;x++){let c=0,runs=0,prev=0,a=-1,z=-1;for(let y=y0;y<=y1;y++){const on=set.has(lab.lab[y*W+x])?1:0;if(on){c++;if(a<0)a=y;z=y;if(!prev)runs++;}prev=on;}
+        const i=x-x0;cnt[i]=c;rn[i]=runs;off[i]=c&&Math.abs((a+z)/2-yb)>.8*sz?1:0;if(runs===1&&!off[i])thick.push(c);}
+      thick.sort((a,b)=>a-b);const tb=Math.max(1,thick.length?thick[Math.floor(thick.length*.3)]:.5*sz);
+      /* a border is cheap where only the thin join runs, on the baseline */
+      const cost=new Float64Array(n);for(let i=0;i<n;i++)cost[i]=Math.min(6,cnt[i]/tb)+Math.max(0,rn[i]-1)+.6*off[i];
+      /* where the borders would fall if every letter had its usual width; a border may not leave a letter narrower than a third of the nib */
+      const k=Ls.length-1,tot=Ls.reduce((a,L)=>a+L.w,0),want=[];let cum=0;for(let q=0;q<k;q++){cum+=Ls[q].w;want.push(x1-n*cum/tot);}
+      const sep=Math.max(2,Math.round(.35*sz)),cuts=[];
+      if(k>0&&n>2*sep*(k+1)){
+        /* right to left: dp[q][x] the best k borders so far with the q-th at column x */
+        const dp=Array.from({length:k},()=>new Float64Array(n).fill(1e9)),from=Array.from({length:k},()=>new Int32Array(n).fill(-1)),lam=5;
+        for(let q=0;q<k;q++){let best=1e9,arg=-1;
+          for(let i=n-1-sep;i>=sep;i--){const prevI=i+sep;if(q){if(prevI<n&&dp[q-1][prevI]<best){best=dp[q-1][prevI];arg=prevI;}}
+            const here=cost[i]+lam*Math.abs(x0+i-want[q])/n;dp[q][i]=(q?best:0)+here;from[q][i]=q?arg:-1;}}
+        let i=-1,bv=1e9;for(let c=sep;c<n-sep;c++)if(dp[k-1][c]<bv){bv=dp[k-1][c];i=c;}
+        for(let q=k-1;q>=0&&i>=0;q--){cuts.unshift(x0+i);i=from[q][i];}cuts.reverse();}
+      if(cuts.length!==k){cuts.length=0;for(const w of want)cuts.push(Math.round(w));}
+      cuts.sort((a,b)=>b-a);const edges=[x1+1,...cuts,x0-1];
+      Ls.forEach((L,q)=>{const r=edges[q],lft=edges[q+1]??x0-1;let bx=[W,H,-1,-1];
+        for(let y=y0;y<=y1;y++)for(let x=Math.max(x0,lft+1);x<=Math.min(x1,r-(q?0:1));x++)if(set.has(lab.lab[y*W+x])){if(x<bx[0])bx[0]=x;if(y<bx[1])bx[1]=y;if(x>bx[2])bx[2]=x;if(y>bx[3])bx[3]=y;}
+        if(bx[2]<0)bx=[lft+1,y0,r,y1];
+        letters.push({...L,marks:L.marks.map(m=>({...m})),comps:grp,xr:r,xl:lft,box:bx,yb,cut:q<k?cuts[q]:null,gy:[y0,y1],got:[]});});
+      ok+=Ls.length;}
+    expect+=parts.flat().length;
+    /* dots and marks to letters: the nearest letter of the line on that side of the baseline that still waits for one */
+    const mine=letters.filter(L=>L.line===lnI);if(!mine.length)return;
+    const dot=Math.max(1,(()=>{const v=marks.map(l=>box[l][4]).sort((a,b)=>a-b);return v[v.length>>1]||1;})());
+    const need=L=>L.dots+L.marks.length-L.got.reduce((a,m)=>a+m.n,0);
+    const todo=marks.map(l=>({l,b:box[l]})).sort((u,v)=>v.b[4]-u.b[4]);
+    for(const m of todo){const cx=(m.b[0]+m.b[2])/2,cy=(m.b[1]+m.b[3])/2,above=cy<yb;let best=null,bv=1e9;
+      for(const L of mine){const dx=cx<L.xl?L.xl-cx:cx>L.xr?cx-L.xr:0,side=L.side?(L.side==='a')===above:L.marks.some(q=>(q.side==='a')===above);
+        const left=need(L),v=dx/sz+(left>0?(side?0:2):2.5);if(v<bv){bv=v;best=L;}}
+      if(best)best.got.push({l:m.l,box:m.b.slice(0,4),n:Math.max(1,Math.min(3,Math.round(m.b[4]/dot)))});}
+  });
+  if(!letters.length){st.textNote='لم يُعثر على كتابة عربية تطابق النص.';return;}
+  if(ok<expect)notes.push(`قُرئ ${ok} حرفًا من ${expect}`);
+  st.letters=letters;st.textNote=notes.join('؛ ');st.letterLab=lab.lab;
+}
+/* which letter each stroke belongs to: where the pen starts it (a dot: the letter its ink was given to) */
+function strokeLetter(s){const L=st.letters;if(!L||!st.letterLab)return null;const W=st.W,g=sampleStroke(s,1);let id=-1,q0=null;
+  for(const q of g){const x=Math.round(q.x-.5),y=Math.round(q.y-.5);if(x<0||y<0||x>=W||y>=st.H)continue;const l=st.letterLab[y*W+x];if(l>=0){id=l;q0=q;break;}}
+  if(id<0)return null;
+  for(const T of L)for(const m of T.got)if(m.l===id)return{L:T,mark:true};
+  const own=L.filter(T=>T.comps.includes(id));if(!own.length)return null;
+  return{L:own.find(T=>q0.x>T.xl&&q0.x<=T.xr)||own.reduce((a,b)=>Math.abs((b.xl+b.xr)/2-q0.x)<Math.abs((a.xl+a.xr)/2-q0.x)?b:a),mark:false};}
+/* writing order from the text: letter by letter as typed, a letter's strokes from the top, the dots and marks after their word.
+   Only strokes that belong to a letter move, among the places they already hold (a Latin line keeps its place) */
+function textOrder(){if(!st.letters)return;const S=st.strokes,info=S.map((s,i)=>{const r=strokeLetter(s),g=sampleStroke(s,3);let top=1e9,mx=-1e9;for(const q of g){top=Math.min(top,q.y);mx=Math.max(mx,q.x);}return{s,i,r,top,mx};});
+  const mv=info.filter(o=>o.r),slots=mv.map(o=>o.i);
+  const key=o=>{const L=o.r.L;return o.r.mark?[L.line,L.word,1,L.li,-o.mx]:[L.line,L.word,0,L.li,o.top];};
+  mv.sort((u,v)=>{const a=key(u),b=key(v);for(let q=0;q<a.length;q++)if(a[q]!==b[q])return a[q]-b[q];return u.i-v.i;});
+  const sel=st.sel>=0?S[st.sel]:null,out=S.slice();slots.forEach((p,q)=>{out[p]=mv[q].s;});st.strokes=out;st.sel=sel?out.indexOf(sel):-1;}
+function applyText(){readLetters();textOrder();}
 function order(S,lab){
   const B=st.bands&&st.bands.length?st.bands:[{y0:0,y1:st.H,ltr:false}];
   const info=S.map(s=>{const P=s.pts;let mx=-1e9,mn=1e9,len=0;for(const q of P){mx=Math.max(mx,q[0]);mn=Math.min(mn,q[0]);}for(let i=3;i<P.length;i+=3)len+=V.len(V.sub(P[i],P[i-3]));
@@ -1154,7 +1298,11 @@ async function refine(rounds,more){
   if(more&&!cx){status(typeof more==='string'?more:'المرحلة الثانية: إعادة ضبط المسارات لسنّ ثابت كما في الفيديو…');return cx;}
   doneMsg(t0,cx);return cx;
 }
-const doneMsg=(t0,cx)=>status(`${cx?'أُوقف التحسين':'جاهز'}: ${st.strokes.length} ضربة (${((performance.now()-t0)/1000).toFixed(1)} ث). اضغط «ارسم» لمشاهدة الرسم، أو اضغط على ضربة لتعديلها.`);
+const doneMsg=(t0,cx)=>{if(!st.inRun)textDone();status(`${cx?'أُوقف التحسين':'جاهز'}: ${st.strokes.length} ضربة (${((performance.now()-t0)/1000).toFixed(1)} ث). اضغط «ارسم» لمشاهدة الرسم، أو اضغط على ضربة لتعديلها.`);};
+/* the letters of the typed text, read again on the finished drawing (never between the stages of an analysis: the order of the strokes is part of how they are refined) */
+function textDone(){try{applyText();}catch(e){console.error(e);st.letters=null;}const v=$('#textv');if(v){const n=st.letters?st.letters.length:0;
+  v.textContent=!st.text.trim()?'اكتبه لتعرف الأداة حروفه: تُسمّى كل ضربة بحرفها وتُرتّب كما يكتبها الخطاط، ونقاط الكلمة بعدها. الرسم نفسه لا يتغير.':n?`قُرئت الحروف على الحبر: ${st.letters.map(L=>L.ch).join(' ')}${st.textNote?`. انتبه: ${st.textNote}`:''}. الحدود والأسماء على اللوحة («حدود الحروف»).`:st.textNote||'لم تُقرأ الحروف.';}
+  stepsUI();draw();save();}
 
 /* ---------- drawing ---------- */
 let BV=0;const bump=()=>{BV++;st.diffC=null;st.guides=null;st.fix=null;};const cacheM=new WeakMap();
@@ -1182,6 +1330,7 @@ function draw(){fitBox();
       /* each brush has its own outline colour, matching the brush list */
       x.lineJoin='round';x.lineWidth=2*px;x.strokeStyle=i===st.sel?'#4f1f47':BCOL[(bi.get(i)||0)%BCOL.length];x.stroke(path);
       x.fillStyle=i===st.sel?'#ead6e5':A.on&&i===A.k?'#cdcdcd':'#e3e3e3';x.fill(path);});
+    if(Vw.cells&&!A.on&&!ink)drawLetterNames(x,px);
     if(Vw.spine||st.sel>=0)st.strokes.forEach((s,i)=>{if(A.on&&i>A.k)return;if(ink&&i!==st.sel)return;if(!Vw.spine&&i!==st.sel)return;const g=geo(s);
       x.lineWidth=(i===st.sel?1.4:.9)*px;x.strokeStyle=i===st.sel?'#4f1f47':'#333';
       if(A.on&&i===A.k){x.beginPath();for(let j=0;j<tipM;j++){const o=g.samp[j];j?x.lineTo(o.x,o.y):x.moveTo(o.x,o.y);}x.stroke();return;}
@@ -1210,7 +1359,16 @@ function guides(){if(st.guides)return st.guides;const{W,H,mask}=st;if(!mask)retu
   /* a free-form logo has no real baseline: show one only when a row band clearly carries more ink than the rest */
   const rows=[...sm.slice(y0,y1+1)].sort((a,b)=>a-b),med=rows[rows.length>>1]||1,clear=v=>v>1.6*med;
   return st.guides={y0,y1,base:clear(sm[base])?base+.5:null,top:top>=0&&clear(sm[top])?top+.5:null,slant:sl};}
-function drawCells(x,px){if(!st.cells)return;x.save();x.strokeStyle='rgba(176,60,60,.75)';x.lineWidth=1.3*px;x.setLineDash([4*px,3*px]);for(const c of st.cells.seps)line(x,[c.x,c.y0-6],[c.x,c.y1+6]);x.restore();}
+function drawCells(x,px){if(st.letters){drawLetters(x,px);return;}if(!st.cells)return;x.save();x.strokeStyle='rgba(176,60,60,.75)';x.lineWidth=1.3*px;x.setLineDash([4*px,3*px]);for(const c of st.cells.seps)line(x,[c.x,c.y0-6],[c.x,c.y1+6]);x.restore();}
+/* the letters read from the typed text: a dashed border between letters, each letter's name above its ink, its dots ringed */
+function drawLetters(x,px){x.save();x.strokeStyle='rgba(176,60,60,.75)';x.lineWidth=1.3*px;x.setLineDash([4*px,3*px]);
+  for(const L of st.letters)if(L.cut!=null)line(x,[L.cut+.5,L.gy[0]-6],[L.cut+.5,L.gy[1]+6]);x.restore();}
+/* the names over the strokes, so a dot or a stroke above a letter does not hide them */
+function drawLetterNames(x,px){if(!st.letters)return;x.save();
+  x.font=`bold ${15*px}px sans-serif`;x.textAlign='center';x.textBaseline='bottom';
+  for(const L of st.letters){const cx=(L.box[0]+L.box[2])/2,top=Math.min(L.box[1],...L.got.filter(m=>m.box[3]<=L.box[1]+.5*(L.box[3]-L.box[1])).map(m=>m.box[1]-2)),ty=Math.max(20*px,top-5*px);x.fillStyle='rgba(255,255,255,.85)';x.beginPath();x.arc(cx,ty-8*px,10*px,0,7);x.fill();
+    x.fillStyle='#b03c3c';x.fillText(L.ch,cx,ty);x.strokeStyle='rgba(176,60,60,.5)';x.lineWidth=px;for(const m of L.got){const b=m.box;x.strokeRect(b[0]-2,b[1]-2,b[2]-b[0]+4,b[3]-b[1]+4);}}
+  x.restore();}
 function drawGuides(x,px){const g=guides();if(!g)return;x.save();x.lineWidth=px;x.strokeStyle='rgba(31,150,190,.55)';
   for(const y of[g.base,g.top])if(y!=null)line(x,[-st.W,y],[2*st.W,y]);
   x.strokeStyle='rgba(31,150,190,.28)';x.setLineDash([6*px,5*px]);for(const y of[g.y0,g.y1+1])line(x,[-st.W,y],[2*st.W,y]);x.setLineDash([]);
@@ -1497,8 +1655,11 @@ function brushDialog(o,j,press){
 function stepsUI(){const el=$('#stepsBody');if(!el)return;
   if(!st.strokes.length){el.innerHTML='<p class="small">ارفع شعارًا لتظهر خطوات رسمه: الفرش التي ينشئها المصمم، ثم الضربات بالترتيب.</p>';return;}
   const L=brushes(),pr=!!st.brush.press,M=METHODS[st.method],bi=new Map();L.forEach((o,j)=>o.ids.forEach(i=>bi.set(i-1,j)));
-  const items=st.strokes.map((s,i)=>{const r=strokeRole(s),j=bi.get(i)||0,h=ROLE_H[r.k];
-    return `<li data-k="${i}" tabindex="0" aria-current="${i===st.sel}"><b style="background:${BCOL[j%BCOL.length]}">${i+1}</b><span>${r.t}${h?` <small>(${h})</small>`:''}${L.length>1?` <small>· فرشاة ${j+1}</small>`:''}</span></li>`;}).join('');
+  const seen=new Set();
+  const items=st.strokes.map((s,i)=>{const r=strokeRole(s),j=bi.get(i)||0,h=ROLE_H[r.k],tl=st.letters?strokeLetter(s):null;
+    /* with the text: the letter's name, and the first time a letter comes, how the designer draws it in the videos */
+    let lead='',note='';if(tl){const T=tl.L;lead=`<b class="lt">${tl.mark?(T.dots?'نقاط ':T.marks.some(m=>m.ch==='ء')?'همزة ':'حركة '):''}${T.ch}</b> `;if(!tl.mark&&!seen.has(T.li)){seen.add(T.li);const n=handNote(T);if(n)note=`<br><small>في الفيديو: ${n}</small>`;}}
+    return `<li data-k="${i}" tabindex="0" aria-current="${i===st.sel}"><b style="background:${BCOL[j%BCOL.length]}">${i+1}</b><span>${lead}${r.t}${!tl&&h?` <small>(${h})</small>`:''}${L.length>1?` <small>· فرشاة ${j+1}</small>`:''}${note}</span></li>`;}).join('');
   el.innerHTML=`<p class="small" style="margin:0 0 6px">الطريقة: <b>${M?M.name:'—'}</b>. هكذا يُرسم هذا الشعار في Illustrator، خطوة خطوة:</p>
     <ol class="steps">
     <li><b>أنشئ ${nBrushes(L.length)}</b>: لوحة Brushes ← New Brush ← Calligraphic Brush، بهذه القيم (والشعار بعرض ${$('#mm').value} مم):${L.map((o,j)=>brushDialog(o,j,pr)).join('')}</li>
@@ -1536,11 +1697,11 @@ $('#cSpn').onclick=()=>{const L=brushes(),pr=st.brush.press,ill=st.iouIll!=null?
       :`المسارات مجمّعة حسب الفرشاة (وضع «كما في الفيديو»: ما تراه هنا هو ما سيظهر في Illustrator، ${ill}).`);};
 /* bump whenever analysis changes: projects saved by an older engine are re-analysed on open, so nobody keeps looking at old results */
 const ENGINE=18;
-const proj=()=>({v:ENGINE,W:st.W,H:st.H,bw:st.bw,brush:st.brush,fit:st.fit,strokes:st.strokes.map(pack)});
+const proj=()=>({v:ENGINE,W:st.W,H:st.H,bw:st.bw,brush:st.brush,fit:st.fit,t:st.text||undefined,strokes:st.strokes.map(pack)});
 $('#cJson').onclick=()=>copy(JSON.stringify(proj()),'المشروع:');
 $('#lJson').onclick=()=>{try{const o=JSON.parse($('#out').value);if(!o.strokes||!o.brush)throw 0;pushUndo();
     if(o.W!==st.W||o.H!==st.H){st.mask=null;st.origC=null;st.W=o.W;st.H=o.H;st.gt=null;}
-    st.bw=o.bw||st.bw;st.brush=o.brush;st.fit=o.fit||null;st.strokes=o.strokes.map(unpack);st.sel=-1;bump();syncBrush();selUI();draw();later();$('#outmsg').textContent='حُمّل المشروع.';}
+    st.bw=o.bw||st.bw;st.brush=o.brush;st.fit=o.fit||null;st.strokes=o.strokes.map(unpack);st.sel=-1;setText(o.t||'');bump();syncBrush();selUI();textDone();later();$('#outmsg').textContent='حُمّل المشروع.';}
   catch(_){$('#outmsg').textContent='النص في المربع ليس مشروعًا صالحًا من هذه الأداة.';}};
 let sT=0;function save(){clearTimeout(sT);sT=setTimeout(()=>{try{localStorage.setItem('fsh-proj',JSON.stringify({p:proj(),gt:st.gt,m:st.origC&&st.mask?st.origC.toDataURL('image/png'):null}));}catch(_){}},600);}
 
@@ -1575,14 +1736,15 @@ function showMethod(){const el=$('#methodv');if(!el)return;const M=METHODS[st.me
 const toFixed=()=>{st.brush.press=false;$('#press').checked=false;pressToSize(false);for(const s of st.strokes)s.v++;bump();};
 function runAnalysis(gt){
   status('جارٍ استخراج الهيكل وقياس السُّمك…');stopAnim();
+  st.inRun=true;
   setTimeout(async()=>{try{const t0=performance.now(),md=chooseMethod(),M=METHODS[md];
       st.gt=gt||null;st.sel=-1;st.view.ink=false;$('#vInk').checked=false;st.brush.press=true;bump();syncBrush();selUI();measure();draw();showMethod();
       status(`استُخرجت ${st.strokes.length} ضربة في ${Math.round(performance.now()-t0)} ms. جارٍ تحسين الدقة…`);
-      st.tight=!!M&&!M.press;if(M&&M.press){await refine(3);showMethod();return;}
-      if(M&&KN.direct){toFixed();st.method=st.mono?'mono':'fixed';const cx0=await refine(3);st.tight=false;showMethod();doneMsg(t0,cx0);return;}
+      st.tight=!!M&&!M.press;if(M&&M.press){await refine(3);st.inRun=false;textDone();showMethod();return;}
+      if(M&&KN.direct){toFixed();st.method=st.mono?'mono':'fixed';const cx0=await refine(3);st.tight=false;st.inRun=false;showMethod();doneMsg(t0,cx0);return;}
       /* the paths are first fitted with pressure, which settles where each stroke is thin or thick */
       if(M&&KN.p1)st.passes=KN.p1;let cx=await refine(KN.r1||3,md==='auto'?'جارٍ تجربة الطرق على شعارك…':'المرحلة الثانية: الضربات نفسها بسنّ ثابت بلا ضغط…');
-      st.passes=0;if(cx===undefined&&st.busy)return;
+      st.passes=0;if(cx===undefined&&st.busy){st.inRun=false;return;}
       const cand=[];let tryFixed=!M||!M.press;
       if(md==='auto'&&!cx){st.method=pressKind();const A=grab();cand.push(A);
         /* a fixed nib (Illustrator as is) is tried only where the strokes drawn without their pressure already come near: elsewhere it cannot win */
@@ -1599,13 +1761,15 @@ function runAnalysis(gt){
       if(cand.length){const P=cand.filter(c=>c.brush.press),Fx=cand.filter(c=>!c.brush.press),hi=L=>L.reduce((u,v)=>v.iou>u.iou?v:u),b0=hi(cand),f0=Fx.length?hi(Fx):null,best=f0&&f0.iou>=b0.iou-FIXPREF?f0:b0;
         st.methodLog={press:Math.max(...P.map(c=>c.iou)),fixed:Fx.length?Math.max(...Fx.map(c=>c.iou)):null};
         if(best!==cand[cand.length-1]||cx){put(best);syncBrush();selUI();measure();try{fixShape();fixHud();}catch(e){}draw();save();}}
-      showMethod();doneMsg(t0,cx);}
-    catch(err){console.error(err);status('تعذّر التحليل: '+err.message);}},30);
+      st.inRun=false;showMethod();doneMsg(t0,cx);}
+    catch(err){st.inRun=false;console.error(err);status('تعذّر التحليل: '+err.message);}},30);
 }
 function loadImage(src,gt){status('جارٍ قراءة الصورة…');setTimeout(()=>{try{prep(src);if(gt)gt={...gt,size:+(gt.size*st.T).toFixed(1)};st.undo=[];st.redo=[];runAnalysis(gt);}catch(err){console.error(err);status('تعذّر التحليل: '+err.message);}},20);}
-$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>loadImage(img,null);img.onerror=()=>status('تعذّرت قراءة الصورة.');img.src=URL.createObjectURL(f);e.target.value='';};
+const setText=t=>{st.text=t;const e=$('#text');if(e&&e.value!==t)e.value=t;};
+$('#text').oninput=e=>{st.text=e.target.value;if(!st.busy&&!st.inRun&&st.strokes.length)textDone();else save();};
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;setText('');st.letters=null;const img=new Image();img.onload=()=>loadImage(img,null);img.onerror=()=>status('تعذّرت قراءة الصورة.');img.src=URL.createObjectURL(f);e.target.value='';};
 box.addEventListener('dragover',e=>e.preventDefault());
-box.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&f.type.startsWith('image/')){const img=new Image();img.onload=()=>loadImage(img,null);img.src=URL.createObjectURL(f);}});
+box.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&f.type.startsWith('image/')){setText('');st.letters=null;const img=new Image();img.onload=()=>loadImage(img,null);img.src=URL.createObjectURL(f);}});
 
 /* demo «أوسان»: spines drawn with a known nib, so the extraction can be checked against the truth */
 const DEMO={brush:{ang:35,round:.12,size:40},W:1000,H:500,s:[
@@ -1621,16 +1785,16 @@ function crPts(P){if(P.length===2){const a=P[0],b=P[1];return[a,[a[0]+(b[0]-a[0]
 const taper=([a,m,b])=>Array.from({length:NP},(_,i)=>{const u=i/(NP-1);return u<.18?a+(m-a)*u/.18:u>.82?b+(m-b)*(1-u)/.18:m;});
 function demo(){const c=mk(DEMO.W,DEMO.H),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#111';
   for(const[p,t]of DEMO.s)x.fill(new Path2D(strokeD(sampleStroke({pts:crPts(p),pp:taper(t)},1),DEMO.brush,true)));loadImage(c,DEMO.brush);}
-$('#demo').onclick=demo;
-window.__fsh=st;window.__fshF={rasterFixed,renderCov,strokeCov,BR,brushes,fixShape,strokeDiff,optStroke,cl,renderMask,measure,analyze,sampleStroke,strokeD,nib,iouHalf,simplify,mergeAt,scorer,bend,edt,thin,buildGraph,chainUp,toPoly,widthSamples,fitNib,wModel};
+$('#demo').onclick=()=>{setText('أوسان');st.letters=null;demo();};
+window.__fsh=st;window.__fshF={parseText,readLetters,applyText,strokeLetter,textDone,rasterFixed,renderCov,strokeCov,BR,brushes,fixShape,strokeDiff,optStroke,cl,renderMask,measure,analyze,sampleStroke,strokeD,nib,iouHalf,simplify,mergeAt,scorer,bend,edt,thin,buildGraph,chainUp,toPoly,widthSamples,fitNib,wModel};
 new ResizeObserver(()=>draw()).observe(box);
 drawNib();hud();
 (()=>{let o=null;try{o=JSON.parse(localStorage.getItem('fsh-proj')||'null');}catch(_){}
-  if(!o||!o.p||!o.p.strokes||!o.m){demo();return;}
+  if(!o||!o.p||!o.p.strokes||!o.m){setText('أوسان');demo();return;}
   const im=new Image();im.onload=()=>{const c=mk(o.p.W,o.p.H),x=ctx2(c);x.drawImage(im,0,0);const d=x.getImageData(0,0,o.p.W,o.p.H).data,m=new Uint8Array(o.p.W*o.p.H);
-    for(let i=0;i<m.length;i++)m[i]=d[i*4+3]>127?1:0;setMask(m,o.p.W,o.p.H);st.bw=o.p.bw||st.bw;st.brush=o.p.brush;st.fit=o.p.fit;st.gt=o.gt;
+    for(let i=0;i<m.length;i++)m[i]=d[i*4+3]>127?1:0;setMask(m,o.p.W,o.p.H);st.bw=o.p.bw||st.bw;st.brush=o.p.brush;st.fit=o.p.fit;st.gt=o.gt;setText(o.p.t||'');
     if((o.p.v||1)<ENGINE){status('حُدّثت الأداة منذ آخر مرة: أُعيد تحليل شعارك بالمحرك الجديد…');runAnalysis(o.gt);return;}
-    st.strokes=o.p.strokes.map(unpack);bump();syncBrush();selUI();measure();draw();status('استُعيد آخر مشروع عملت عليه.');};
+    st.strokes=o.p.strokes.map(unpack);bump();syncBrush();selUI();measure();textDone();status('استُعيد آخر مشروع عملت عليه.');};
   im.onerror=demo;im.src=o.m;})();
 }
 </script>
