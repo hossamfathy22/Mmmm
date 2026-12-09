@@ -147,6 +147,7 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
       <p class="small" id="methodv"></p>
       <label class="chk"><input type="checkbox" id="press"> الضغط (Size: Pressure): كل ضربة ترقّ وتغلظ على طولها</label>
       <label class="chk"><input type="checkbox" id="perAng"> زاوية سنّ خاصة لكل ضربة (عند تحسين الدقة)</label>
+      <label class="chk"><input type="checkbox" id="copyRep" checked> انسخ الأجزاء المتكررة كما يفعل المصمم (السحب مع Alt): تُرسم الضربة مرة وتُنسخ إلى كل مكان يتكرر فيه حبرها، ولا تُنسخ إلا إن لم ينقص التطابق</label>
       <div class="bar"><button id="refine" type="button">تحسين الدقة</button><button id="reanal" type="button">إعادة التحليل</button></div>
     </section>
 
@@ -1179,7 +1180,10 @@ function scorer(k){
     else{x.setTransform(1,0,0,1,0,0);x.clearRect(a0,b0,bw,bh);x.setTransform(1,0,0,1,-X,-Y);x.fill(new Path2D(strokeD(g,bb,st.brush.press)));const d=x.getImageData(a0,b0,bw,bh).data;cov=new Uint8Array(bw*bh);for(let i=0;i<bw*bh;i++)cov[i]=d[i*4+3]>127?1:0;}
     for(let yy=0;yy<bh;yy++)for(let xx=0;xx<bw;xx++){const i=(yy+b0)*w+xx+a0,a=oth[i]||cov[yy*bw+xx],b=mm[i];if(a&&b)I++;if(a||b)U++;}return[I,U];};
   const[It,Ut]=counts(1),r0=ev(s),Io=It-r0[0],Uo=Ut-r0[1],lim=st.brush.size*.6+2;
-  return t=>{for(const o of sampleStroke(t,5))if(o.x<X+lim||o.y<Y+lim||o.x>X+w-lim||o.y>Y+h-lim)return-1;const r=ev(t);return(Io+r[0])/(Uo+r[1]);};
+  const inb=t=>{for(const o of sampleStroke(t,5))if(o.x<X+lim||o.y<Y+lim||o.x>X+w-lim||o.y>Y+h-lim)return false;return true;};
+  const f=t=>{if(!inb(t))return-1;const r=ev(t);return(Io+r[0])/(Uo+r[1]);};
+  /* the region's own counts, for scoring several strokes changed at once (a stroke and its copies) */
+  f.raw=t=>inb(t)?ev(t):null;f.r0=r0;f.tot=[It,Ut];return f;
 }
 const rotAbout=(p,c,th)=>{const dx=p[0]-c[0],dy=p[1]-c[1],C=Math.cos(th),S=Math.sin(th);return[c[0]+dx*C-dy*S,c[1]+dx*S+dy*C];};
 const strokeLen=s=>{const g=sampleStroke(s,3);return g[g.length-1].s;};
@@ -1273,8 +1277,8 @@ const LAM=6e-4,MU=.03,KN=window.__knobs||{};
    per direction) is kept unless the other draws better by more than PREF: with pressure a rounder nib can mimic a flatter one, and the
    match alone cannot tell them apart (truth benchmark). FIXPREF: a fixed nib within this of the best is kept, as Illustrator draws it */
 const LEASH_P=KN.leash||[1.2,4],LEASH_F=KN.leash||[1.05,1.5],BTOL=KN.btol??.001,FIXGAP=KN.fixgap??.06,PREF=KN.pref??.015,PRATIO=KN.pratio??1.5,FIXPREF=KN.fixpref??.001;
-async function optStroke(k,pass,perAng,tick){
-  let s=cl(st.strokes[k]);const sc=scorer(k),J=t=>{const v=sc(t);return v<0?-1:v-LAM*bend(t)-MU*ripple(t.pp);};let cur=J(s);if(cur<0)return;
+async function optStroke(k,pass,perAng,tick,J0){
+  let s=cl(st.strokes[k]);const sc=J0?null:scorer(k),J=t=>{const v=J0?J0(t):sc(t);return v<0?-1:v-LAM*bend(t)-MU*ripple(t.pp);};let cur=J(s);if(cur<0)return;
   const take=t=>{const v=J(t);if(v>cur+1e-6){cur=v;s=t;return true;}return false;};
   if(perAng){const a0=s.ang??st.brush.ang;if(pass===0)for(let d=-24;d<=24;d+=4){if(d){const t=cl(s);t.ang=a0+d;take(t);}}
     for(const sg of[1,-1]){const t=cl(s);t.ang=+((s.ang??st.brush.ang)+sg*[2,1,.5][pass]).toFixed(2);take(t);}}
@@ -1368,9 +1372,10 @@ function draw(){fitBox();
     if(Vw.orig&&st.origC&&st.mask){x.globalAlpha=ink?.08:.16;x.drawImage(st.origC,0,0);x.globalAlpha=1;}
     if(Vw.guide&&!A.on)drawGuides(x,px);if(Vw.cells&&!A.on)drawCells(x,px);
     const bl=brushes(),bi=new Map();bl.forEach((o,j)=>o.ids.forEach(id=>bi.set(id-1,j)));
-    let tip=null,tipM=0,tipB=st.brush;
+    let tip=null,tipM=0,tipB=st.brush;const cpA=A.on?animCopy(A.k):null;
     st.strokes.forEach((s,i)=>{if(A.on&&i>A.k)return;const g=geo(s);let path=g.path;
-      if(A.on&&i===A.k){tipM=Math.max(1,Math.round(g.samp.length*A.u));path=new Path2D(strokeD(g.samp,BR(s),st.brush.press,tipM));tip=g.samp[tipM-1];tipB=BR(s);}
+      if(A.on&&i===A.k&&cpA)path=movedPath(g.path,cpA,A.u);
+      else if(A.on&&i===A.k){tipM=Math.max(1,Math.round(g.samp.length*A.u));path=new Path2D(strokeD(g.samp,BR(s),st.brush.press,tipM));tip=g.samp[tipM-1];tipB=BR(s);}
       if(ink){x.fillStyle=i===st.sel?'#4f1f47':'#141014';x.fill(path);return;}
       /* each brush has its own outline colour, matching the brush list */
       x.lineJoin='round';x.lineWidth=2*px;x.strokeStyle=i===st.sel?'#4f1f47':BCOL[(bi.get(i)||0)%BCOL.length];x.stroke(path);
@@ -1378,6 +1383,7 @@ function draw(){fitBox();
     if(Vw.cells&&!A.on&&!ink)drawLetterNames(x,px);
     if(Vw.spine||st.sel>=0)st.strokes.forEach((s,i)=>{if(A.on&&i>A.k)return;if(ink&&i!==st.sel)return;if(!Vw.spine&&i!==st.sel)return;const g=geo(s);
       x.lineWidth=(i===st.sel?1.4:.9)*px;x.strokeStyle=i===st.sel?'#4f1f47':'#333';
+      if(A.on&&i===A.k&&cpA){x.stroke(movedPath(g.sp,cpA,A.u));return;}
       if(A.on&&i===A.k){x.beginPath();for(let j=0;j<tipM;j++){const o=g.samp[j];j?x.lineTo(o.x,o.y):x.moveTo(o.x,o.y);}x.stroke();return;}
       x.stroke(g.sp);const P=s.pts,h=(i===st.sel?7:4.5)*px;
       if(i===st.sel){x.lineWidth=px;x.strokeStyle='#9a6326';for(let k=0;k<P.length;k+=3){if(k)line(x,P[k],P[k-1]);if(k+1<P.length)line(x,P[k],P[k+1]);}
@@ -1538,7 +1544,7 @@ function drawWorst(x,px){const W=st.worst;if(!W||!W.list.length)return;x.save();
 function play(){const A=st.anim;if(A.playing){A.playing=false;hud();return;}if(!st.strokes.length)return;
   if(!A.on||(A.k>=st.strokes.length-1&&A.u>=1)){A.k=0;A.u=0;}A.on=true;A.playing=true;A.hold=0;A.last=performance.now();st.sel=-1;selUI();hud();requestAnimationFrame(tick);}
 function tick(t){const A=st.anim;if(!A.playing)return;const dt=Math.min(.05,(t-A.last)/1000);A.last=t;
-  if(A.hold>0)A.hold-=dt;else{const g=geo(st.strokes[A.k]),len=g.samp[g.samp.length-1].s||1;A.u=Math.min(1,A.u+dt*A.speed*380/Math.max(len,140));
+  if(A.hold>0)A.hold-=dt;else{const g=geo(st.strokes[A.k]),len=g.samp[g.samp.length-1].s||1;A.u=Math.min(1,A.u+dt*A.speed*(animCopy(A.k)?1.4:380/Math.max(len,140)));
     if(A.u>=1){if(A.k<st.strokes.length-1){A.k++;A.u=0;A.hold=.22/A.speed;}else{A.playing=false;A.on=false;st.view.ink=true;$('#vInk').checked=true;}}}
   draw();hud();if(A.playing)requestAnimationFrame(tick);}
 function step(d){const A=st.anim,n=st.strokes.length;if(!n)return;A.playing=false;if(!A.on){A.on=true;A.k=d>0?-1:n;}A.k=Math.max(0,Math.min(n-1,A.k+d));A.u=1;draw();hud();}
@@ -1693,6 +1699,7 @@ $('#mm').oninput=()=>{ill();stepsUI();};
 const ROLE_H={loop:'ه، و، م، ص، ف، ق',up:'ا، ل، ك، ط',run:'السطر أو الكشيدة',slant:'ك، لا، ذيل مائل',bowl:'ن، ي، ل، س، ق',arch:'رأس ع، ج، ح، ر',curve:'',dot:'',dash:''};
 /* Arabic counting: one stroke, two strokes, 3–10 strokes, 11 stroke and up */
 const nStrokes=n=>n===1?'ضربة واحدة':n===2?'ضربتين':n<=10?`${n} ضربات`:`${n} ضربة`;
+const nCopies=n=>n===1?'نسخة واحدة':n===2?'نسختان':n<=10?`${n} نسخ`:`${n} نسخة`;
 const nBrushes=n=>n===1?'الفرشاة':n===2?'فرشاتين':`${n} فرش`;
 /* what kind of stroke this is, from its path: a dot, an upright, a run along the line, a bowl, an arch, a loop; and which way the pen moves */
 function strokeRole(s){
@@ -1723,15 +1730,15 @@ function brushDialog(o,j,press){
 function stepsUI(){const el=$('#stepsBody');if(!el)return;
   if(!st.strokes.length){el.innerHTML='<p class="small">ارفع شعارًا لتظهر خطوات رسمه: الفرش التي ينشئها المصمم، ثم الضربات بالترتيب.</p>';return;}
   const L=brushes(),pr=!!st.brush.press,M=METHODS[st.method],bi=new Map();L.forEach((o,j)=>o.ids.forEach(i=>bi.set(i-1,j)));
-  const seen=new Set();
+  const seen=new Set(),co=copyOf(),nc=co.filter(j=>j>=0).length;
   const items=st.strokes.map((s,i)=>{const r=strokeRole(s),j=bi.get(i)||0,h=ROLE_H[r.k],tl=st.letters?strokeLetter(s):null;
     /* with the text: the letter's name, and the first time a letter comes, how the designer draws it in the videos */
     let lead='',note='';if(tl){const T=tl.L;lead=`<b class="lt">${tl.mark?(T.dots?'نقاط ':T.marks.some(m=>m.ch==='ء')?'همزة ':'حركة '):''}${T.ch}</b> `;if(!tl.mark&&!seen.has(T.li)){seen.add(T.li);const n=handNote(T);if(n)note=`<br><small>في الفيديو: ${n}</small>`;}}
-    return `<li data-k="${i}" tabindex="0" aria-current="${i===st.sel}"><b style="background:${BCOL[j%BCOL.length]}">${i+1}</b><span>${lead}${r.t}${!tl&&h?` <small>(${h})</small>`:''}${L.length>1?` <small>· فرشاة ${j+1}</small>`:''}${note}</span></li>`;}).join('');
+    return `<li data-k="${i}" tabindex="0" aria-current="${i===st.sel}"><b style="background:${BCOL[j%BCOL.length]}">${i+1}</b><span>${lead}${co[i]>=0?`<b>نسخة من الضربة ${co[i]+1}</b>: حدّد تلك الضربة واسحبها مع Alt إلى هنا`:r.t}${!tl&&h&&co[i]<0?` <small>(${h})</small>`:''}${L.length>1?` <small>· فرشاة ${j+1}</small>`:''}${note}</span></li>`;}).join('');
   el.innerHTML=`<p class="small" style="margin:0 0 6px">الطريقة: <b>${M?M.name:'—'}</b>. هكذا يُرسم هذا الشعار في Illustrator، خطوة خطوة:</p>
     <ol class="steps">
     <li><b>أنشئ ${nBrushes(L.length)}</b>: لوحة Brushes ← New Brush ← Calligraphic Brush، بهذه القيم (والشعار بعرض ${$('#mm').value} مم):${L.map((o,j)=>brushDialog(o,j,pr)).join('')}</li>
-    <li><b>ارسم ${nStrokes(st.strokes.length)} بهذا الترتيب</b> بأداة Paintbrush (B)${pr?' وقلم لوحي: اضغط حيث تغلظ الضربة وخفّف عند أطرافها':''}، من اليمين إلى اليسار حرفًا حرفًا، والنقاط والحركات بعد حروفها. اضغط ضربة لتراها في اللوحة:
+    <li><b>ارسم ${nStrokes(st.strokes.length)} بهذا الترتيب</b>${nc?`، منها ${nCopies(nc)} لا تُرسم بل تُنسخ`:''} بأداة Paintbrush (B)${pr?' وقلم لوحي: اضغط حيث تغلظ الضربة وخفّف عند أطرافها':''}، من اليمين إلى اليسار حرفًا حرفًا، والنقاط والحركات بعد حروفها. اضغط ضربة لتراها في اللوحة:
       <ol class="sk" id="skList">${items}</ol></li>
     <li><b>عدّل كما يعدّل المصمم</b>: حرّك النقاط والمقابض بأداة Direct Selection (A)، وانسخ الأجزاء المتكررة بسحبها مع Alt، كما في «شاي ← شات» و«مكة».</li>
     <li><b>Object ← Expand Appearance</b>، ثم صحّح الحواف على الأصل (بطاقة «التصحيح النهائي»): <b id="stFix" class="num">${st.fix&&!st.busy?pc(fixV(st.fix)):'—'}</b></li>
@@ -1742,7 +1749,7 @@ const pickStep=li=>{const k=+li.dataset.k;if(!st.strokes[k])return;stopAnim();st
 $('#stepsBody').onclick=e=>{const li=e.target.closest('li[data-k]');if(li)pickStep(li);};
 $('#stepsBody').onkeydown=e=>{const li=e.target.closest('li[data-k]');if(li&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pickStep(li);}};
 
-$('#refine').onclick=()=>{if(!st.busy)pushUndo();refine(3);};
+$('#refine').onclick=async()=>{if(st.busy){refine(3);return;}pushUndo();const cx=await refine(3);if(!cx)await copyStep();};
 $('#reanal').onclick=()=>{if(!st.mask||st.busy)return;pushUndo();runAnalysis(st.gt);};
 for(const[id,k]of[['vOrig','orig'],['vSpine','spine'],['vInk','ink'],['vDiff','diff'],['vGuide','guide'],['vFix','fix'],['vCells','cells']])$('#'+id).onchange=e=>{st.view[k]=e.target.checked;stopAnim();draw();};
 $('#play').onclick=play;$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);$('#speed').onchange=e=>{st.anim.speed=+e.target.value;};
@@ -1802,13 +1809,80 @@ function showMethod(){const el=$('#methodv');if(!el)return;const M=METHODS[st.me
   const why=L&&M&&!M.press&&L.fixed<L.press?': يكاد يساوي الضغط، وهو ما يرسمه Illustrator فعلًا':'، الأدق';
   el.textContent=!M?'':L?`جُرّبت الطرق على شعارك: بالضغط ${pc(L.press)}، وبسنّ ثابت ${L.fixed==null?'أقل بكثير':pc(L.fixed)} ← اختيرت «${M.name}»${why}.`:`الطريقة: ${M.name}.`;}
 const toFixed=()=>{st.brush.press=false;$('#press').checked=false;pressToSize(false);for(const s of st.strokes)s.v++;bump();};
+/* ---------- repeats: what the designer copies (Alt-drag) instead of drawing again ---------- */
+/* «شاي» → «شات», the teeth of «مكة», a word's dots: the same ink again, shifted. Such strokes are made one stroke drawn once and copies of it
+   moved into place, the stroke fitted to all its places at once; a group is kept only where the logo's match does not drop */
+const shiftS=(s,d)=>{const t=cl(s);t.pts=t.pts.map(p=>[+(p[0]+d[0]).toFixed(2),+(p[1]+d[1]).toFixed(2)]);return t;};
+/* is stroke b a copy of stroke a (the same stroke, the same brush, shifted)? the shift, or null */
+function copyShift(a,b){if(a.pts.length!==b.pts.length||a.ang!=b.ang||a.rnd!=b.rnd||a.sz!=b.sz)return null;const d=[b.pts[0][0]-a.pts[0][0],b.pts[0][1]-a.pts[0][1]];
+  if(Math.hypot(d[0],d[1])<1)return null;
+  for(let i=0;i<a.pts.length;i++)if(Math.abs(b.pts[i][0]-a.pts[i][0]-d[0])>.02||Math.abs(b.pts[i][1]-a.pts[i][1]-d[1])>.02)return null;
+  for(let i=0;i<a.pp.length;i++)if(Math.abs(a.pp[i]-b.pp[i])>.002)return null;return d;}
+/* for each stroke, the earlier stroke it is a copy of (-1: drawn) */
+function copyOf(){return st.strokes.map((s,i)=>copyIdx(i));}
+function copyIdx(i){const S=st.strokes;for(let j=0;j<i;j++)if(copyShift(S[j],S[i]))return j;return-1;}
+/* in the playback a copy is not drawn again: it slides from the stroke it copies to its place, as the designer drags it with Alt */
+function animCopy(k){const j=copyIdx(k);return j<0?null:copyShift(st.strokes[j],st.strokes[k]);}
+const movedPath=(P,d,u)=>{const o=new Path2D();o.addPath(P,new DOMMatrix([1,0,0,1,-(1-u)*d[0],-(1-u)*d[1]]));return o;};
+/* how well the ink under stroke a repeats at a shift: the logo's pixels there against the pixels shifted by t (1: the same) */
+function inkMatch(e,tx,ty,step){const W=st.W,H=st.H,m=st.mask;let x1=0,u=0;
+  for(let y=0;y<e.bh;y+=step)for(let x=0;x<e.bw;x+=step){if(e.bits[y*e.bw+x]<128)continue;const X=x+e.X,Y=y+e.Y,X2=X+tx,Y2=Y+ty;
+    if(X2<0||Y2<0||X2>=W||Y2>=H){u++;x1++;continue;}const A=m[Y*W+X],C=m[Y2*W+X2];if(A||C)u++;if(A!==C)x1++;}return u?1-x1/u:0;}
+function findRepeats(){const S=st.strokes,n=S.length,cv=S.map(s=>strokeCov(s,1,1));
+  const cen=cv.map(e=>{let sx=0,sy=0,c=0;for(let y=0;y<e.bh;y++)for(let x=0;x<e.bw;x++)if(e.bits[y*e.bw+x]>127){sx+=x+e.X;sy+=y+e.Y;c++;}return[sx/(c||1),sy/(c||1),c];});
+  const near=(u,v)=>Math.abs(u-v)<=.25*Math.max(u,v)+6,M=new Map();
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const a=cen[i],b=cen[j],ea=cv[i],eb=cv[j];
+    if(!a[2]||!b[2]||Math.abs(Math.log(a[2]/b[2]))>.3||!near(ea.bw,eb.bw)||!near(ea.bh,eb.bh))continue;
+    const t0=[Math.round(b[0]-a[0]),Math.round(b[1]-a[1])];let best=null;
+    for(let dy=-4;dy<=4;dy+=2)for(let dx=-4;dx<=4;dx+=2){const v=inkMatch(ea,t0[0]+dx,t0[1]+dy,2);if(!best||v>best.v)best={v,tx:t0[0]+dx,ty:t0[1]+dy};}
+    if(best.v<.9)continue;const c=best;best=null;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const v=inkMatch(ea,c.tx+dx,c.ty+dy,1);if(!best||v>best.v)best={v,tx:c.tx+dx,ty:c.ty+dy};}
+    if(best.v<REP_INK||inkMatch(eb,-best.tx,-best.ty,1)<REP_INK)continue;
+    /* the same ink, and the stroke drawn there the same way round (a copy keeps its direction) */
+    const g=s=>{const P=s.pts;return[P[P.length-1][0]-P[0][0],P[P.length-1][1]-P[0][1]];},ga=g(S[i]),gb=g(S[j]);if(ga[0]*gb[0]+ga[1]*gb[1]<0)continue;
+    M.set(i+','+j,[best.tx,best.ty]);M.set(j+','+i,[-best.tx,-best.ty]);}
+  return M;}
+const REP_INK=KN.rep??.97;
+function iouNow(){const d=renderCov(1,1),m=st.mask;let I=0,U=0;for(let i=0;i<m.length;i++){const a=d[i],b=m[i];if(a&&b)I++;if(a||b)U++;}return U?I/U:0;}
+/* the numbers a group may not lower: the drawing, and with pressure also the paths drawn with a fixed nib (Illustrator) */
+function iouBoth(){const a=iouNow();if(!st.brush.press)return[a,a];st.brush.press=false;const b=iouNow();st.brush.press=true;return[a,b];}
+async function copyRepeats(tick){
+  const S=st.strokes,M=findRepeats(),used=new Set(),log=[];if(!M.size)return log;
+  const nb=i=>{const o=[];for(let j=0;j<S.length;j++)if(j!==i&&M.has(i+','+j))o.push(j);return o;};
+  /* each stroke's place nudged by up to a pixel to where the copy fits best */
+  const nudge=k=>{const sc=scorer(k);let cur=sc(S[k]);for(const d of[1,.5,.25])for(let r=0;r<4;r++){let mv=false;for(const v of[[d,0],[-d,0],[0,d],[0,-d]]){const t=shiftS(S[k],v),x=sc(t);if(x>cur+1e-7){cur=x;S[k]=t;mv=true;}}if(!mv)break;}};
+  for(;;){
+    /* the largest group still free: a stroke and the strokes whose ink repeats it */
+    let src=-1,mem=null;for(let i=0;i<S.length;i++){if(used.has(i))continue;const o=nb(i).filter(j=>!used.has(j));if(o.length&&(!mem||o.length>mem.length)){src=i;mem=o;}}
+    if(src<0)break;const grp=[src,...mem];grp.forEach(i=>used.add(i));
+    const keep=grp.map(i=>S[i]),base=iouBoth();
+    /* which of the group to draw: each tried as the one copied to the others' places */
+    let best=null;for(const c of grp){for(const m of grp)if(m!==c){const d=M.get(c+','+m)||(M.has(c+','+src)&&M.has(src+','+m)?[M.get(c+','+src)[0]+M.get(src+','+m)[0],M.get(c+','+src)[1]+M.get(src+','+m)[1]]:null);
+        if(!d){S[m]=null;break;}S[m]=shiftS(keep[grp.indexOf(c)],d);}
+      if(grp.some(i=>!S[i])){grp.forEach((i,q)=>S[i]=keep[q]);continue;}
+      for(const m of grp)if(m!==c)nudge(m);const v=iouNow();if(!best||v>best.v)best={c,v,S:grp.map(i=>S[i])};grp.forEach((i,q)=>S[i]=keep[q]);await tick();}
+    if(!best)continue;grp.forEach((i,q)=>S[i]=best.S[q]);
+    /* the drawn stroke fitted to all its places at once: every trial is copied to each place and scored there */
+    const c=best.c,others=grp.filter(i=>i!==c),sh=others.map(m=>[S[m].pts[0][0]-S[c].pts[0][0],S[m].pts[0][1]-S[c].pts[0][1]]);
+    for(const pass of[1,2]){const sc=grp.map(i=>scorer(i)),[It,Ut]=sc[0].tot,r0=sc.map(f=>f.r0);
+      const J0=t=>{let dI=0,dU=0;for(let q=0;q<grp.length;q++){const i=grp[q],tt=i===c?t:shiftS(t,sh[others.indexOf(i)]),r=sc[q].raw(tt);if(!r)return-1;dI+=r[0]-r0[q][0];dU+=r[1]-r0[q][1];}return(It+dI)/(Ut+dU);};
+      await optStroke(c,pass,false,tick,J0);others.forEach((m,q)=>{S[m]=shiftS(S[c],sh[q]);});}
+    for(const m of others)nudge(m);
+    const now=iouBoth(),ok=now[0]>=base[0]&&now[1]>=base[1];
+    log.push({grp:grp.map(i=>i+1),src:c+1,before:base,after:now,ok});
+    if(!ok)grp.forEach((i,q)=>S[i]=keep[q]);else for(const i of grp)S[i].v++;
+    await tick();}
+  bump();return log;}
+async function copyStep(){if(!(KN.copy!=null?KN.copy:$('#copyRep').checked)||!st.strokes.length)return;const tick=()=>new Promise(r=>setTimeout(r,0));
+  const prev=$('#status').textContent;st.busy=true;status('نسخ الأجزاء المتكررة كما يفعل المصمم بالسحب مع Alt…');await tick();let log=[];try{log=await copyRepeats(tick);}catch(e){console.error(e);}st.copyLog=log;st.busy=false;
+  if(log.some(o=>o.ok)){syncBrush();selUI();measure();try{fixShape();fixHud();}catch(e){console.error(e);}draw();save();}status(prev);}
 function runAnalysis(gt){
   status('جارٍ استخراج الهيكل وقياس السُّمك…');stopAnim();
   st.inRun=true;
   setTimeout(async()=>{try{const t0=performance.now(),md=chooseMethod(),M=METHODS[md];
       st.gt=gt||null;st.sel=-1;st.view.ink=false;$('#vInk').checked=false;st.brush.press=true;bump();syncBrush();selUI();measure();draw();showMethod();
       status(`استُخرجت ${st.strokes.length} ضربة في ${Math.round(performance.now()-t0)} ms. جارٍ تحسين الدقة…`);
-      st.tight=!!M&&!M.press;if(M&&M.press){await refine(3);st.inRun=false;textDone();showMethod();return;}
+      st.tight=!!M&&!M.press;if(M&&M.press){const c0=await refine(3);if(!c0)await copyStep();st.inRun=false;textDone();showMethod();return;}
       if(M&&KN.direct){toFixed();st.method=st.mono?'mono':'fixed';const cx0=await refine(3);st.tight=false;st.inRun=false;showMethod();doneMsg(t0,cx0);return;}
       /* the paths are first fitted with pressure, which settles where each stroke is thin or thick */
       if(M&&KN.p1)st.passes=KN.p1;let cx=await refine(KN.r1||3,md==='auto'?'جارٍ تجربة الطرق على شعارك…':'المرحلة الثانية: الضربات نفسها بسنّ ثابت بلا ضغط…');
@@ -1829,7 +1903,7 @@ function runAnalysis(gt){
       if(cand.length){const P=cand.filter(c=>c.brush.press),Fx=cand.filter(c=>!c.brush.press),hi=L=>L.reduce((u,v)=>v.iou>u.iou?v:u),b0=hi(cand),f0=Fx.length?hi(Fx):null,best=f0&&f0.iou>=b0.iou-FIXPREF?f0:b0;
         st.methodLog={press:Math.max(...P.map(c=>c.iou)),fixed:Fx.length?Math.max(...Fx.map(c=>c.iou)):null};
         if(best!==cand[cand.length-1]||cx){put(best);syncBrush();selUI();measure();try{fixShape();fixHud();}catch(e){}draw();save();}}
-      st.inRun=false;showMethod();doneMsg(t0,cx);}
+      if(!cx)await copyStep();st.inRun=false;showMethod();doneMsg(t0,cx);}
     catch(err){st.inRun=false;console.error(err);status('تعذّر التحليل: '+err.message);}},30);
 }
 function loadImage(src,gt){status('جارٍ قراءة الصورة…');setTimeout(()=>{try{prep(src);if(gt)gt={...gt,size:+(gt.size*st.T).toFixed(1)};st.undo=[];st.redo=[];runAnalysis(gt);}catch(err){console.error(err);status('تعذّر التحليل: '+err.message);}},20);}

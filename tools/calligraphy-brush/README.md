@@ -129,6 +129,33 @@ Higher on five logos, lower by 0.1–0.2 on two (in «مغزل» the letters the
 by default. Letters that the videos draw in one stroke across a skeleton junction (ه as a figure 8, و head and tail) are not yet
 joined into one.
 
+## Copying repeats (option «انسخ الأجزاء المتكررة», on)
+
+The designer does not draw a repeated part again: «شاي» → «شات», the teeth of «مكة», a word's dots are drawn once and copied
+with Alt-drag. After the analysis the tool looks for strokes whose ink repeats elsewhere in the logo under a shift (at least 97% of
+the pixels the same, both ways round, and the strokes running the same direction). Each group becomes one stroke drawn once and copies
+of it moved into place:
+
+1. each stroke of the group is tried as the one drawn, copied to the others' places, each copy nudged by up to a pixel;
+2. the drawn stroke is then fitted to all its places at once: every trial is copied to each place and scored there, so the stroke is
+   read from all the ink it repeats;
+3. the group is kept only if neither the match nor the Illustrator figure drops; otherwise the strokes stay as they were.
+
+In the steps card a copy reads «نسخة من الضربة N: حدّد تلك الضربة واسحبها مع Alt إلى هنا», and in the playback it slides from the
+stroke it copies to its place. Match of the drawing (fixed nib, Illustrator as is):
+
+| Logo | Groups kept | Copies | Before | After |
+|---|---|---|---|---|
+| khubza | 3 of 4 | 6 | 82.97% | **83.91%** |
+| thamania | 2 of 2 | 7 | 88.48% | **88.58%** |
+| turkiana | 10 of 10 | 13 | 87.45% | **87.53%** |
+| maghzal | 1 of 1 | 1 | 86.36% | 86.36% |
+| the other 7 | no repeats | – | unchanged | unchanged |
+
+Fitting one stroke to several places reads it from more ink, so the copies fit better than strokes fitted one by one (khubza +0.9).
+With «ارسم حرفًا حرفًا» on: khubza 83.0 → 83.5, turkiana 87.3 → 87.4, thamania 88.8 → 88.8. It adds about a second to the
+analysis. A looser match (94%) found more groups but none that kept the match. `window.__knobs={copy:0}` turns it off.
+
 ## Speed
 
 Dots are scored by counting the pixels within one nib of the push (in the nib's own frame) instead of drawing every trial on a
