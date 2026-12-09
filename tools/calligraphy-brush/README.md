@@ -99,6 +99,35 @@ Read on the test logos:
 
 Borders are vertical lines, so letters that lie over each other (the very stylised «كالا», «مغزل») are split only roughly.
 
+## Letter by letter (option «ارسم حرفًا حرفًا كما في الفيديو»)
+
+In the videos a letter is its own stroke, and the next letter starts over the end of the last one: ل is an upright whose foot runs
+over the joint, final ي starts at its head, each diagonal of ك and its bar are strokes of their own. The skeleton does not know this:
+its strokes run on from one letter into the next along the baseline. With the text typed and this option on, a stroke that crosses
+the border between two letters near the baseline is cut there, and each piece runs 0.8 of the nib over the joint (0.25 and 0.5 drew
+worse, 1.2 no better). The cut is made after the brush is read, each piece keeping its stroke's brush, so the brush stays the one the
+logo shows. Strokes are named by the letter that holds most of their length.
+
+«مكة» comes out as in the video: م one loop, the bar of ك, its two diagonals, ة one stroke; 5 strokes, 20 points.
+
+Illustrator match (fixed nib) without and with the option:
+
+| Logo | Without | Letter by letter | Cuts |
+|---|---|---|---|
+| مكة | 97.1 | **97.4** | 2 |
+| أوسان | 85.6 | **86.0** | 1 |
+| أوسان (second) | 96.3 | **96.7** | 1 |
+| ثمانية | 88.5 | **88.8** | 4 |
+| demo | 90.1 | **90.2** | 1 |
+| خبزة | 83.0 | 83.0 | 1 |
+| كالا, calla_ai, bakeel | same | same | 0 |
+| تركيانا | **87.5** | 87.3 | 2 |
+| مغزل | **86.4** | 86.3 | 2 |
+
+Higher on five logos, lower by 0.1–0.2 on two (in «مغزل» the letters themselves are read only roughly), so it stays an option, off
+by default. Letters that the videos draw in one stroke across a skeleton junction (ه as a figure 8, و head and tail) are not yet
+joined into one.
+
 ## Speed
 
 Dots are scored by counting the pixels within one nib of the push (in the nib's own frame) instead of drawing every trial on a

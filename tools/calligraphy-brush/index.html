@@ -153,6 +153,7 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
     <section class="card" id="stepsCard">
       <h2>خطوات المصمم لهذا الشعار</h2>
       <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="text">نص الشعار</label><input id="text" type="text" dir="rtl" lang="ar" autocomplete="off" placeholder="مثل: أوسان"></div>
+      <label class="chk"><input type="checkbox" id="hand"> ارسم حرفًا حرفًا كما في الفيديو: كل حرف ضرباته، ويبدأ الحرف التالي فوق نهاية السابق</label>
       <p class="small" id="textv">اكتبه لتعرف الأداة حروفه: تُسمّى كل ضربة بحرفها وتُرتّب كما يكتبها الخطاط، ونقاط الكلمة بعدها. الرسم نفسه لا يتغير.</p>
       <div id="stepsBody"><p class="small">ارفع شعارًا لتظهر خطوات رسمه: الفرش التي ينشئها المصمم، ثم الضربات بالترتيب.</p></div>
     </section>
@@ -386,7 +387,7 @@ const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;r
 const ctx2=c=>c.getContext('2d',{willReadFrequently:true});
 const st={W:0,H:0,mask:null,maskH:null,origC:null,diffC:null,bw:1,brush:{ang:35,round:.12,size:40,press:true},fit:null,gt:null,
   strokes:[],sel:-1,mode:'edit',view:{orig:true,spine:true,ink:false,diff:false,guide:true,fix:false,cells:true,worst:false},anim:{on:false,playing:false,k:0,u:1,last:0,hold:0,speed:1},
-  undo:[],redo:[],iou:null,busy:false,vt:{sc:1,ox:0,oy:0},text:'',letters:null};
+  undo:[],redo:[],iou:null,busy:false,vt:{sc:1,ox:0,oy:0},text:'',letters:null,hand:!!(window.__knobs||{}).hand};
 const status=t=>{$('#status').textContent=t;};
 
 /* ---------- vectors & bezier ---------- */
@@ -846,9 +847,9 @@ function parseText(t){const lines=[];let li=0;
     if(words.length)lines.push(words);}
   return lines;}
 /* reads st.text onto the ink: st.letters (letters with their ink), st.textNote (what did not fit) */
-function readLetters(){
+function readLetters(sz0){
   st.letters=null;st.textNote='';const lines=parseText(st.text);if(!lines.length||!st.mask)return;
-  const{W,H,mask}=st,sz=st.brush.size||10,lab=comps(mask,W,H,1),nl=lab.size.length,box=[];
+  const{W,H,mask}=st,sz=sz0||st.brush.size||10,lab=comps(mask,W,H,1),nl=lab.size.length,box=[];
   for(let l=0;l<nl;l++)box.push([W,H,-1,-1,0]);
   for(let i=0;i<W*H;i++){const l=lab.lab[i];if(l<0)continue;const b=box[l],x=i%W,y=i/W|0;if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;if(x>b[2])b[2]=x;if(y>b[3])b[3]=y;b[4]++;}
   const B=(st.bands&&st.bands.length?st.bands:[{y0:0,y1:H-1,ltr:false}]),g=Math.max(6,.6*sz);
@@ -904,7 +905,7 @@ function readLetters(){
       Ls.forEach((L,q)=>{const r=edges[q],lft=edges[q+1]??x0-1;let bx=[W,H,-1,-1];
         for(let y=y0;y<=y1;y++)for(let x=Math.max(x0,lft+1);x<=Math.min(x1,r-(q?0:1));x++)if(set.has(lab.lab[y*W+x])){if(x<bx[0])bx[0]=x;if(y<bx[1])bx[1]=y;if(x>bx[2])bx[2]=x;if(y>bx[3])bx[3]=y;}
         if(bx[2]<0)bx=[lft+1,y0,r,y1];
-        letters.push({...L,marks:L.marks.map(m=>({...m})),comps:grp,xr:r,xl:lft,box:bx,yb,cut:q<k?cuts[q]:null,gy:[y0,y1],got:[]});});
+        letters.push({...L,marks:L.marks.map(m=>({...m})),comps:grp,xr:r,xl:lft,box:bx,yb,cut:q<k?cuts[q]:null,cutCost:q<k?cost[Math.max(0,Math.min(n-1,cuts[q]-x0))]:null,gy:[y0,y1],got:[]});});
       ok+=Ls.length;}
     expect+=parts.flat().length;
     /* dots and marks to letters: the nearest letter of the line on that side of the baseline that still waits for one */
@@ -921,13 +922,14 @@ function readLetters(){
   if(ok<expect)notes.push(`قُرئ ${ok} حرفًا من ${expect}`);
   st.letters=letters;st.textNote=notes.join('؛ ');st.letterLab=lab.lab;
 }
-/* which letter each stroke belongs to: where the pen starts it (a dot: the letter its ink was given to) */
-function strokeLetter(s){const L=st.letters;if(!L||!st.letterLab)return null;const W=st.W,g=sampleStroke(s,1);let id=-1,q0=null;
-  for(const q of g){const x=Math.round(q.x-.5),y=Math.round(q.y-.5);if(x<0||y<0||x>=W||y>=st.H)continue;const l=st.letterLab[y*W+x];if(l>=0){id=l;q0=q;break;}}
-  if(id<0)return null;
-  for(const T of L)for(const m of T.got)if(m.l===id)return{L:T,mark:true};
-  const own=L.filter(T=>T.comps.includes(id));if(!own.length)return null;
-  return{L:own.find(T=>q0.x>T.xl&&q0.x<=T.xr)||own.reduce((a,b)=>Math.abs((b.xl+b.xr)/2-q0.x)<Math.abs((a.xl+a.xr)/2-q0.x)?b:a),mark:false};}
+/* which letter each stroke belongs to: the letter that holds most of its length (the bar of ك starts above the م it overhangs);
+   a dot: the letter its ink was given to */
+function strokeLetter(s){const L=st.letters;if(!L||!st.letterLab)return null;const W=st.W,g=sampleStroke(s,2),votes=new Map();let first=-1;
+  for(const q of g){const x=Math.round(q.x-.5),y=Math.round(q.y-.5);if(x<0||y<0||x>=W||y>=st.H)continue;const id=st.letterLab[y*W+x];if(id<0)continue;if(first<0)first=id;
+    const own=L.filter(T=>T.comps.includes(id));if(!own.length)continue;const T=own.find(T=>q.x>T.xl&&q.x<=T.xr)||own.reduce((a,b)=>Math.abs((b.xl+b.xr)/2-q.x)<Math.abs((a.xl+a.xr)/2-q.x)?b:a);votes.set(T,(votes.get(T)||0)+1);}
+  if(first<0)return null;
+  for(const T of L)for(const m of T.got)if(m.l===first)return{L:T,mark:true};
+  let best=null,bv=0;for(const[T,v]of votes)if(v>bv){bv=v;best=T;}return best?{L:best,mark:false}:null;}
 /* writing order from the text: letter by letter as typed, a letter's strokes from the top, the dots and marks after their word.
    Only strokes that belong to a letter move, among the places they already hold (a Latin line keeps its place) */
 function textOrder(){if(!st.letters)return;const S=st.strokes,info=S.map((s,i)=>{const r=strokeLetter(s),g=sampleStroke(s,3);let top=1e9,mx=-1e9;for(const q of g){top=Math.min(top,q.y);mx=Math.max(mx,q.x);}return{s,i,r,top,mx};});
@@ -995,7 +997,7 @@ function analyze(mode){
       const A={pts:P.slice(0,cut+1),freeA:L.freeA,freeB:true,closed:false,grp:gi,seq:sq,grev:gr},B2={pts:P.slice(cut),freeA:true,freeB:L.freeB,closed:false,grp:gi,seq:sq+.5,grev:gr};
       for(const X of[A,B2])X.smp=widthSamples(X,dt,J);return[A,B2];});}
   const midY=L=>{const P=L.pts;return P[P.length>>1][1];},bandOf=L=>{const y=midY(L);let b=0;bands.forEach((r,k)=>{if(y>=r[0]-gapMin&&y<=r[1]+gapMin)b=k;});return b;};
-  const lb=lines.map(bandOf),bfit=bands.map((_,k)=>{const S=[];lines.forEach((L,i)=>{if(lb[i]===k)for(const o of L.smp)if(o.ok)S.push(o);});const B=nibBins(S);if(st.mono||B.length<6||S.length<40)return null;const f=mode==='press'?fitNibW(S):fitBins(B);return{...f,c:nibEval(B,f.ang*D2R,f.round).c,B,n:S.length};});
+  let lb=lines.map(bandOf);const bfit=bands.map((_,k)=>{const S=[];lines.forEach((L,i)=>{if(lb[i]===k)for(const o of L.smp)if(o.ok)S.push(o);});const B=nibBins(S);if(st.mono||B.length<6||S.length<40)return null;const f=mode==='press'?fitNibW(S):fitBins(B);return{...f,c:nibEval(B,f.ang*D2R,f.round).c,B,n:S.length};});
   bfit.forEach((f,k)=>{if(f){f.ink=0;for(let y=bands[k][0];y<=bands[k][1];y++)f.ink+=rows[y];}});
   let mb=-1;if(bfit.filter(Boolean).length>=2){const m=bfit.reduce((a,b)=>b&&(!a||b.ink>a.ink)?b:a,null);mb=bfit.indexOf(m);fitAll={ang:m.ang,round:m.round,size:m.size,c:m.c};}
   const bandCand=bfit.map(f=>{if(!f||bfit.filter(Boolean).length<2)return null;const g=nibEval(f.B,fitAll.ang*D2R,fitAll.round);
@@ -1003,9 +1005,26 @@ function analyze(mode){
     return f.round>=.05&&(f.c<.7*g.c&&(dA>8||dR>Math.log(1.5))||dS>Math.log(1.35))?{ang:f.ang,round:f.round,size:f.size}:null;});
   /* the designer sometimes changes the angle or roundness for one stroke: a stroke whose own widths turn through enough directions to read a nib,
      and read one clearly better than the shared brush, is a candidate for its own brush */
-  const cand=lines.map(L=>{const B=nibBins(L.smp.filter(o=>o.ok));if(st.mono||B.length<8)return null;const l=fitBins(B),g=nibEval(B,fitAll.ang*D2R,fitAll.round);
+  let cand=lines.map(L=>{const B=nibBins(L.smp.filter(o=>o.ok));if(st.mono||B.length<8)return null;const l=fitBins(B),g=nibEval(B,fitAll.ang*D2R,fitAll.round);
     const dA=Math.abs(((l.ang-fitAll.ang+90)%180+180)%180-90),dR=Math.abs(Math.log(l.round/fitAll.round));
     return l.c<.5*g.c&&l.round>=.05&&(dA>8||dR>Math.log(1.6))?l:null;}).map((c,i)=>c||bandCand[lb[i]]);
+  /* the hand of the videos, letter by letter (option «حرفًا حرفًا»): with the logo's text typed, a stroke that runs on from one letter into
+     the next along the baseline is cut where the two letters meet, and each piece runs a little over the joint, as the designer lifts the pen
+     and starts the next letter over the end of the last one (ل, final ي, each diagonal of ك). Done after the brush is read, so the
+     brush stays the same: each piece keeps its stroke's brush and band */
+  if(st.hand&&st.text&&st.text.trim()){try{readLetters(fitAll.size);}catch(e){console.error(e);st.letters=null;}
+    const est=fitAll.size,ov=(KN.hov??.8)*est,cuts=(st.letters||[]).filter(T=>T.cut!=null).map(T=>({x:T.cut+.5,yb:T.yb,y0:T.gy[0],y1:T.gy[1],comps:T.comps}));
+    const inGrp=(c,q)=>{const l=st.letterLab[Math.round(q[1])*W+Math.round(q[0])];return l>=0&&c.comps.includes(l);};
+    let nCut=0,hl=lines.map((X,i)=>({X,i}));
+    for(const c of cuts)hl=hl.flatMap(({X,i:pi})=>{const keep=[{X,i:pi}];const P=X.pts,n=P.length;if(X.closed||n<6)return keep;
+      let at=-1;for(let i=1;i<n;i++)if((P[i-1][0]-c.x)*(P[i][0]-c.x)<=0&&Math.abs(P[i][1]-c.yb)<=(KN.hband??1.2)*est&&inGrp(c,P[i])){at=i;break;}
+      if(at<0)return keep;const S=[0];for(let i=1;i<n;i++)S.push(S[i-1]+V.len(V.sub(P[i],P[i-1])));
+      if(S[at]<.8*est||S[n-1]-S[at]<.8*est)return keep;
+      let a=at;while(a<n-1&&S[a]-S[at]<ov)a++;let b=at;while(b>0&&S[at]-S[b]<ov)b--;
+      const gi=X.grp??1e4+nCut,sq=X.seq??0,gr=X.grp!=null?X.grev:false;nCut++;
+      const A={pts:P.slice(0,a+1),freeA:X.freeA,freeB:false,closed:false,grp:gi,seq:sq,grev:gr},B2={pts:P.slice(b),freeA:false,freeB:X.freeB,closed:false,grp:gi,seq:sq+.5,grev:gr};
+      for(const Y of[A,B2])Y.smp=widthSamples(Y,dt,J);return[{X:A,i:pi},{X:B2,i:pi}];});
+    if(nCut){lines=hl.map(o=>o.X);cand=hl.map(o=>cand[o.i]);lb=hl.map(o=>lb[o.i]);}st.handCuts=nCut;}
   const build=(fit,own)=>{
     st.brush={ang:fit.ang,round:+fit.round.toFixed(3),size:+fit.size.toFixed(2),press:true};st.fit={...st.brush};const nb=nib(st.brush);
     let S=lines.map((L,i)=>{const o=own[i],sz=o&&o.size&&own.band?o.size:0;const t=o?makeStroke(L,nib({...st.brush,ang:o.ang,round:o.round,...(sz?{size:sz}:{})}),lab):makeStroke(L,nb,lab);
@@ -1766,8 +1785,12 @@ function runAnalysis(gt){
 }
 function loadImage(src,gt){status('جارٍ قراءة الصورة…');setTimeout(()=>{try{prep(src);if(gt)gt={...gt,size:+(gt.size*st.T).toFixed(1)};st.undo=[];st.redo=[];runAnalysis(gt);}catch(err){console.error(err);status('تعذّر التحليل: '+err.message);}},20);}
 const setText=t=>{st.text=t;const e=$('#text');if(e&&e.value!==t)e.value=t;};
-$('#text').oninput=e=>{st.text=e.target.value;if(!st.busy&&!st.inRun&&st.strokes.length)textDone();else save();};
-$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;setText('');st.letters=null;const img=new Image();img.onload=()=>loadImage(img,null);img.onerror=()=>status('تعذّرت قراءة الصورة.');img.src=URL.createObjectURL(f);e.target.value='';};
+$('#hand').checked=st.hand;
+$('#hand').onchange=e=>{st.hand=e.target.checked;if(!st.text.trim()){const v=$('#textv');if(v)v.textContent='اكتب نص الشعار أولًا: الرسم حرفًا حرفًا يحتاج أن تعرف الأداة الحروف.';return;}if(st.mask&&!st.busy){pushUndo();runAnalysis(st.gt);}};
+$('#text').oninput=e=>{st.text=e.target.value;if(!st.busy&&!st.inRun&&st.strokes.length){textDone();
+  /* the strokes were cut on the letters of the text as it was: say how to cut them on the new one */
+  if(st.hand){const v=$('#textv');if(v)v.textContent+=' لتُقسَّم الضربات على هذه الحروف اضغط «إعادة التحليل».';}}else save();};
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;setText(window.__forceText??'');st.letters=null;const img=new Image();img.onload=()=>loadImage(img,null);img.onerror=()=>status('تعذّرت قراءة الصورة.');img.src=URL.createObjectURL(f);e.target.value='';};
 box.addEventListener('dragover',e=>e.preventDefault());
 box.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&f.type.startsWith('image/')){setText('');st.letters=null;const img=new Image();img.onload=()=>loadImage(img,null);img.src=URL.createObjectURL(f);}});
 
