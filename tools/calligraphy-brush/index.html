@@ -1872,7 +1872,7 @@ async function copyRepeats(tick){
     log.push({grp:grp.map(i=>i+1),src:c+1,before:base,after:now,ok});
     if(!ok)grp.forEach((i,q)=>S[i]=keep[q]);else for(const i of grp)S[i].v++;
     await tick();}
-  bump();return log;}
+  if(log.some(o=>o.ok))bump();return log;}
 /* ---------- a fixed nib where the width changes: the stroke cut where it thickens, each piece drawn with a brush of its own size ---------- */
 /* without a tablet the designer cannot thin a stroke: where a stroke of the logo thickens and thins, it is drawn in pieces, each with a brush of
    the width it has there. The widths come from the pressure reading; a cut is kept only where it raises the match */
