@@ -258,10 +258,28 @@ Brush settings in each video (every dialog has Variation 0, a fixed nib):
 |---|---|---|---|
 | صنعاء، عدن | 67° | 18% | 15 pt |
 | عزنا بطعنا | 85° | 7% | 15 pt |
-| شاي شات | 68° | 10% | 10 pt |
+| شاي شات | 0° → 68° → 61° → ? (the video cuts while the angle is being typed again) | 10% | 10 pt |
 | هلا، بِشت، على | 68° | 12% | 15 pt |
 | مكة | 40° | 15% | 15 pt |
 | مغزل | 70° | 13% | 15 pt |
+
+**Checked against the ink.** A dialog seen in a video is a moment, not always the brush that drew: in «شاي» the angle goes
+0° → 68° → 61° and is being typed again when the video cuts. So each brush was read by the engine from a frame where the strokes
+are drawn and nothing is edited yet (before Expand), alone and with the dialog's values locked:
+
+| Frame | Dialog | Engine, free | Match free / dialog locked (fixed nib) |
+|---|---|---|---|
+| «صعاء» 4.5 s | 67° · 18% | 67.6° · 21% | 93.9 / 93.2 |
+| «هلا» 5 s | 68° · 12% | 66.5° · 14% | 95.7 / 96.1 |
+| «على» 18.5 s | 68° · 12% | 66.2° · 17% | 93.0 / 92.6 |
+| «شاي» 5.5 s | last value shown 61° · 10% | 60.2° · 18% | 95.9 / 92.6 (68° locked) |
+| «مكة» 15.5 s | 40° · 15% (shown for half a second) | 58.2° · 6.5% | 96.1 / 91.4 |
+
+The angle is read within 2° wherever the dialog stays put. In «مكة» the ink itself says about 59°: the end of a diagonal is the
+nib's own edge, and its edge angle (55.2°) matches a synthetic 15% nib at 59–60°, not at 40° (41.4°). The dialog shown is not the
+nib the strokes carry. Roundness is the weak reading (21/14/17/18/6.5% against 18/12/12/10/15%): in 360-pixel videos the thin side
+of the nib is one or two pixels. «مغزل»: its short video shows no dialog, and its round dot and crescents pointed at both ends are
+not what a fixed 13% nib draws.
 
 The hand, letter by letter (Paintbrush, right to left, word by word, uprights from the top; a letter is often its own stroke that
 overlaps the joint):
