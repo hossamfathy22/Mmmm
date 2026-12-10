@@ -1,6 +1,6 @@
 # فرشاة الشعار الخطية — Calligraphic brush from a logo
 
-Single-file tool (`index.html`, no build, runs in the browser). Upload a logo written with a calligraphy pen. The tool finds the
+Browser tool with no build: `engine.js` (the engine) and `index.html` (the page). Upload a logo written with a calligraphy pen. The tool finds the
 brushes (the three fields of Illustrator's *Calligraphic Brush Options*: Angle, Roundness, Size), the strokes and the order they are
 written in, and redraws the logo stroke by stroke, as the designer in the videos does in Illustrator and FontLab. It then lists the
 designer's steps for that logo: the brush dialogs to create, the strokes to draw, the edits, Expand and the export.
@@ -311,6 +311,30 @@ two pen readings came, and the three weakest regions numbered on the canvas.
 
 Rendering: each stroke is drawn as outline polygons between nib ellipses, split where the inner edge would fold on a tight curve.
 
+## Engine and page
+
+The engine and the page are two files:
+
+- `engine.js` holds everything that reads the logo and draws it: preparing the image, skeleton, nib reading, strokes and their
+  order, refinement, copying repeats, the final correction, the scores and the designer's steps. It touches no page element, so it
+  can run in a page of its own or in a worker (it falls back to `OffscreenCanvas` when there is no `document`). It exposes one
+  object, `FSH`: its state `st`, its functions (`prep`, `runAnalysis`, `refine`, `measure`, `fixShape`, the exports, ...) and
+  `FSH.hooks`.
+- `index.html` is the page: upload, canvas, playback, stroke editing, undo, the cards and the export buttons. It reads the
+  engine's results from `FSH.st` and fills in `FSH.hooks`.
+
+The hooks are how the engine talks to whoever runs it: `status(text)`, `opt(name)` for the options (drawing method, a brush
+per angle, copying repeats, reach of the final correction), and notices: analysis started, busy, a stroke changed,
+`measured`, `fixed`, `redraw`, `save` and `done`. Each hook has a default that does nothing, so the engine runs without a page.
+
+The split changed no result: on the 11 test logos and the user's logo, in Auto and with the fixed nib, the strokes, the
+correction path, the steps text and every number are the same as before (compared exactly, not within a tolerance). The page's
+controls were run one by one on the old and new page with the same results and no errors. `tests/truth.js` gives the same
+summary.
+
+This is the base for what comes next: an Illustrator script that receives the engine's strokes and brushes, and running the
+engine where the page cannot (a worker, a test, a batch of logos).
+
 ## Truth benchmark: does the tool find the brush?
 
 `node tests/truth.js [images-dir] [--n=4] [--update]` redraws real writing movements (the demo's strokes and the spines read from
@@ -336,5 +360,8 @@ changed nothing on the test logos.
 ## Tests
 
 `node tests/run.js [images-dir]` draws the demo and each logo listed in `tests/baseline.json` that is found in the folder (default
-`tests/images`, not committed: the logos belong to their owners) and fails if a number drops more than 0.5 points; `--update` rewrites
+`tests/images`, not committed: the logos belong to their owners) and fails if a number drops more than 0.1 points; `--update` rewrites
 the baseline.
+
+`node tests/engine.js [images-dir]` runs the engine alone (`tests/engine.html` loads only `engine.js`, with no page around it)
+on the same logos and fails if its numbers differ from `tests/baseline.json`: the engine must give what the page gives.
