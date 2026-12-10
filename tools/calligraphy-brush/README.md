@@ -46,6 +46,13 @@ original as it is in the final correction. The logo's main line always stays wit
 كالا can look like a Latin line). Fixed pen: khubza 53 → 12 strokes and 15 → 7 s, corrected 98.0 → 98.2%; turkiana 52 → 18 strokes,
 corrected 98.3%; calla_ai 23 → 15 strokes; the others unchanged. `window.__knobs={latin:0}` draws them with the brush again.
 
+**Two dots that touch are two touches of the pen.** Two dots of a letter that touch at a corner are one piece of ink, read as one
+stroke. A piece with a waist was already cut in two, but only when the whole piece was at most 3.5 nibs long and the waist showed in the
+pressure reading, which stops at 1.6 nibs. On the bakeel logo with its English lines the two diamond dots measured 3.5 nibs and a
+hundredth, wider than 1.6 nibs, and were drawn as one wavy stroke. The waist is now also read from the ink's own width (narrower than
+45% of the blobs on both sides, each blob at least 0.6 nib wide and no longer than 2.5 nibs): the two dots are two strokes again, the
+match unchanged (92.2%), and the 11 test logos are unchanged to the decimal.
+
 | Option | Where it is in the videos | What the tool does |
 |---|---|---|
 | تلقائي (Auto) | — | tries the methods below on the logo and keeps the most accurate on screen (may use pressure) |

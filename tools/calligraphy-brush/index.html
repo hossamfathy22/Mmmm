@@ -807,9 +807,17 @@ function fitMarks(S,lab,nb){
       if(ob){for(const d of[4,-4,2,-2,1,-1]){const o=search(ob.t.ang+d);if(o.v>ob.v)ob=o;}if(ob.v>best.v+.04)best=ob;}}
     return best;};
   const out=[];
-  S.forEach((s,k)=>{const id=ids[k];if(id==null||id<0||cnt.get(id)!==1){out.push(s);return;}const g=sampleStroke(s,1),len=g[g.length-1].s,pp=s.pp,mi=pp.indexOf(Math.min(...pp.slice(3,NP-3))),
-      waist=mi>2&&mi<NP-3&&pp[mi]<.7*Math.min(Math.max(...pp.slice(0,mi)),Math.max(...pp.slice(mi+1)));
-    if(len>1.6*st.brush.size&&!(waist&&len<=3.5*st.brush.size)){out.push(s);return;}
+  /* the ink's own width along a stroke (twice the distance to the edge): the pressure reading stops at 1.6 nibs, so a waist between two
+     dots wider than that does not show in it */
+  const dtM=edt(st.mask,W,st.H),Bz=st.brush.size;
+  S.forEach((s,k)=>{const id=ids[k];if(id==null||id<0||cnt.get(id)!==1){out.push(s);return;}const g=sampleStroke(s,1),len=g[g.length-1].s,pp=s.pp;
+    let mi=pp.indexOf(Math.min(...pp.slice(3,NP-3))),waist=mi>2&&mi<NP-3&&pp[mi]<.7*Math.min(Math.max(...pp.slice(0,mi)),Math.max(...pp.slice(mi+1)));
+    /* or a waist in the ink itself: narrow between two blobs that are each about one dot (no longer than 2.5 nibs, at least 0.6 nib wide) */
+    if(!waist&&len>1.6*Bz){const w=g.map(o=>2*bil(dtM,W,o.x-.5,o.y-.5));let j0=-1,wm=1e9;for(let j=0;j<g.length;j++){const u=g[j].s/len;if(u<.2||u>.8)continue;if(w[j]<wm){wm=w[j];j0=j;}}
+      if(j0>0){let a=0,c=0;for(let j=0;j<j0;j++)a=Math.max(a,w[j]);for(let j=j0+1;j<g.length;j++)c=Math.max(c,w[j]);const ls=g[j0].s,rs=len-ls;
+        if(wm<.45*Math.min(a,c)&&Math.min(a,c)>=.6*Bz&&ls<=2.5*Bz&&rs<=2.5*Bz){waist=true;mi=Math.round(ls/len*(NP-1));}}}
+    const twoDots=waist&&(len<=3.5*Bz||g.length>1&&mi/(NP-1)*len<=2.5*Bz&&(1-mi/(NP-1))*len<=2.5*Bz);
+    if(len>1.6*Bz&&!twoDots){out.push(s);return;}
     const px=[];for(let i=0;i<lab.lab.length;i++)if(lab.lab[i]===id)px.push(i);
     const one=len>1.6*st.brush.size?{t:s,v:0}:fitBlob(px,s);
     /* two dots that touch read as one blob with a waist: cut it at the waist and give each dot its own push of the pen */
