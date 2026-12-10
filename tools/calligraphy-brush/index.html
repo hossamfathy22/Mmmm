@@ -1873,29 +1873,6 @@ async function copyRepeats(tick){
     if(!ok)grp.forEach((i,q)=>S[i]=keep[q]);else for(const i of grp)S[i].v++;
     await tick();}
   if(log.some(o=>o.ok))bump();return log;}
-/* ---------- a fixed nib where the width changes: the stroke cut where it thickens, each piece drawn with a brush of its own size ---------- */
-/* without a tablet the designer cannot thin a stroke: where a stroke of the logo thickens and thins, it is drawn in pieces, each with a brush of
-   the width it has there. The widths come from the pressure reading; a cut is kept only where it raises the match */
-function cutStroke(s,i,t){/* split at segment i, parameter t (t 1: at its end node) → two strokes, the pressure profile shared out by length */
-  const B=segs(s),pre=s.pts.slice(0,3*i),post=s.pts.slice(3*i+4);let A,C;
-  if(t>=1){A=[...s.pts.slice(0,3*i+4)];C=s.pts.slice(3*i+3);}
-  else{const b=B[i],l=(p,q,u)=>[p[0]+(q[0]-p[0])*u,p[1]+(q[1]-p[1])*u],p01=l(b[0],b[1],t),p12=l(b[1],b[2],t),p23=l(b[2],b[3],t),q0=l(p01,p12,t),q1=l(p12,p23,t),m=l(q0,q1,t);
-    A=[...pre,b[0],p01,q0,m];C=[m,q1,p23,b[3],...post];}
-  const len=P=>{let L=0;for(const o of sampleStroke({pts:P,pp:s.pp},2).slice(1))L=o.s;return L;},la=len(A),lc=len(C),u=la/(la+lc||1);
-  const sub=(u0,u1)=>Array.from({length:NP},(_,k)=>profAt(s.pp,u0+(u1-u0)*k/(NP-1)));
-  const na=(A.length-1)/3,ax=s.ax||[];
-  const mkS=(P,pp,a0)=>({pts:P.map(p=>p.slice()),pp,ang:s.ang,rnd:s.rnd,sz:s.sz,ax:t>=1?ax.slice(a0,a0+(P.length-1)/3+1):[],v:0});
-  return[mkS(A,sub(0,u),0),mkS(C,sub(u,1),na)];}
-function splitWidths(){const S=st.strokes,b0=st.brush.size,need=KN.splitNeed??5e-4;let base=iouHalf(),n=0;
-  for(let k=0;k<S.length;k++){const s=S[k];if(!s.pp||strokeLen(s)<3*b0*(s.sz??1))continue;
-    const q=s.pp.slice().sort((a,b)=>a-b),lo=q[2],hi=q[q.length-3];if(hi/Math.max(lo,.05)<(KN.splitRatio??1.35))continue;
-    const base0=s._sz0!=null?s._sz0:(s.sz??1)/Math.max(.05,q[q.length>>1]),nseg=(s.pts.length-1)/3;let best=null;
-    const tries=[];for(let i=0;i<nseg;i++){tries.push([i,.5]);if(i<nseg-1)tries.push([i,1]);}
-    for(const[i,t]of tries){const[A,C]=cutStroke(s,i,t);if(strokeLen(A)<b0*.8||strokeLen(C)<b0*.8)continue;
-      for(const x of[A,C]){const qq=x.pp.slice().sort((a,b)=>a-b);x.sz=+(base0*qq[qq.length>>1]).toFixed(3);x._sz0=s._sz0;}
-      S.splice(k,1,A,C);const v=iouHalf();S.splice(k,2,s);if(v>base+need&&(!best||v>best.v))best={v,A,C};}
-    if(best){S.splice(k,1,best.A,best.C);base=best.v;n++;k--;}}
-  if(n){for(const t of S)t.v++;bump();}return n;}
 async function copyStep(){if(!(KN.copy!=null?KN.copy:$('#copyRep').checked)||!st.strokes.length)return;const tick=()=>new Promise(r=>setTimeout(r,0));
   const prev=$('#status').textContent;st.busy=true;status('نسخ الأجزاء المتكررة كما يفعل المصمم بالسحب مع Alt…');await tick();let log=[];try{log=await copyRepeats(tick);}catch(e){console.error(e);}st.copyLog=log;st.busy=false;
   if(log.some(o=>o.ok)){syncBrush();selUI();measure();try{fixShape();fixHud();}catch(e){console.error(e);}draw();save();}status(prev);}
@@ -1918,10 +1895,10 @@ function runAnalysis(gt){
         const same=(u,v)=>Math.abs(u.fit.ang-v.fit.ang)<.5&&Math.abs(Math.log(u.fit.round/v.fit.round))<.02;
         if(tryFixed)for(const r of['pen','round']){if(r==='round'&&same(st.snaps.pen,st.snaps.round))continue;put(st.snaps[r]);st.brush.press=true;st.tight=true;st.method='press';
           cx=await refine(3,'جارٍ تجربة السنّ الثابت…');if(cx)break;st.method=pressKind();cand.push(grab());
-          toFixed();if(KN.split!==0)st.nSplit=splitWidths();st.method='fixed';cx=await refine(2,'مقارنة الطرق…');if(cx)break;cand.push(grab());}
+          toFixed();st.method='fixed';cx=await refine(2,'مقارنة الطرق…');if(cx)break;cand.push(grab());}
         tryFixed=false;}
       if(!cx&&tryFixed){/* then with a fixed nib: each stroke's median pressure becomes its own size, and the paths are fitted again */
-        toFixed();if(KN.split!==0)st.nSplit=splitWidths();st.method=st.mono?'mono':'fixed';cx=await refine(2,'مقارنة الطرق…');}
+        toFixed();st.method=st.mono?'mono':'fixed';cx=await refine(2,'مقارنة الطرق…');}
       st.snaps=null;st.tight=false;
       if(cand.length){const P=cand.filter(c=>c.brush.press),Fx=cand.filter(c=>!c.brush.press),hi=L=>L.reduce((u,v)=>v.iou>u.iou?v:u),b0=hi(cand),f0=Fx.length?hi(Fx):null,best=f0&&f0.iou>=b0.iou-FIXPREF?f0:b0;
         st.methodLog={press:Math.max(...P.map(c=>c.iou)),fixed:Fx.length?Math.max(...Fx.map(c=>c.iou)):null};

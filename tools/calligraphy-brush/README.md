@@ -129,32 +129,6 @@ Higher on five logos, lower by 0.1–0.2 on two (in «مغزل» the letters the
 by default. Letters that the videos draw in one stroke across a skeleton junction (ه as a figure 8, و head and tail) are not yet
 joined into one.
 
-## A fixed nib where the width changes: strokes cut by width
-
-A calligraphic brush in Illustrator has no pressure without a tablet, so a stroke that thickens and thins cannot be drawn with one
-fixed nib: the designer draws it in pieces, each with a brush of the width it has there. The tool now does the same. The pressure
-reading gives each stroke's width along its length; where it changes by a third or more, the stroke is cut (at a node, or halfway
-along a curve) into pieces that each take a brush of their own width, and a cut is kept only where it raises the match by at least
-0.05 points. The pieces are then fitted as every stroke is. Match of the drawing with a fixed nib (Illustrator as is), before → after:
-
-| Logo | Before | After | Strokes |
-|---|---|---|---|
-| bakeel | 77.4% | **88.8%** | 12 → 25 |
-| calla_ai | 76.5% | **84.3%** | 23 → 43 |
-| calla | 79.0% | **84.9%** | 4 → 14 |
-| khubza | 83.9% | **87.9%** | 53 → 62 |
-| maghzal | 86.4% | **90.4%** | 10 → 21 |
-| owsan | 85.6% | **88.8%** | 9 → 13 |
-| demo «أوسان» | 90.1% | **92.4%** | 7 → 13 |
-| turkiana | 87.5% | **88.8%** | 52 → 59 |
-| thamania | 88.6% | **89.5%** | 17 → 21 |
-| makkah, two | 97.1, 96.3% | unchanged | unchanged |
-
-The corrected shape stays the same or rises (calla_ai 98.0 → 98.9). The cost is more strokes and brushes. Asking more of each cut
-gives fewer strokes for less accuracy: at 0.2 points, bakeel 88.1% with 20 strokes and calla_ai 82.5% with 32; at 0.5 points,
-87.3% / 17 and 82.4% / 29. The most accurate setting is kept. `window.__knobs={split:0}` turns it off, `{splitNeed:.002}` asks more
-of each cut.
-
 ## Copying repeats (option «انسخ الأجزاء المتكررة», on)
 
 The designer does not draw a repeated part again: «شاي» → «شات», the teeth of «مكة», a word's dots are drawn once and copied
@@ -181,6 +155,11 @@ stroke it copies to its place. Match of the drawing (fixed nib, Illustrator as i
 Fitting one stroke to several places reads it from more ink, so the copies fit better than strokes fitted one by one (khubza +0.9).
 With «ارسم حرفًا حرفًا» on: khubza 83.0 → 83.5, turkiana 87.3 → 87.4, thamania 88.8 → 88.8. It adds about a second to the
 analysis. A looser match (94%) found more groups but none that kept the match. `window.__knobs={copy:0}` turns it off.
+
+**Tried and rejected: cutting a stroke where its width changes.** Each piece drawn with a brush of its own width raised the
+fixed-nib match a lot (bakeel 77 → 89%), but only by giving the drawing more freedom: bakeel became 25 strokes and 7 brushes. That is
+not how the logos are drawn. In every video the designer makes one brush with fixed values, and the thick and thin come from the
+nib's angle against the direction of the stroke, not from more brushes. Removed.
 
 ## Speed
 
