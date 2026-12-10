@@ -143,7 +143,7 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
       <div class="row"><label for="ang">الزاوية</label><input type="range" id="ang" min="-90" max="90" step=".5"><input type="number" id="angN" min="-90" max="90" step=".5" aria-label="الزاوية بالدرجات"></div>
       <div class="row"><label for="rnd">الاستدارة %</label><input type="range" id="rnd" min="2" max="100" step="1"><input type="number" id="rndN" min="2" max="100" step="1" aria-label="الاستدارة بالمئة"></div>
       <div class="row"><label for="siz">الحجم px</label><input type="range" id="siz" min="2" max="160" step=".5"><input type="number" id="sizN" min="1" max="400" step=".5" aria-label="الحجم بالبكسل"></div>
-      <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="method">طريقة الرسم</label><select id="method"><option value="fixed" selected>قلم خطّي ثابت: ما يرسمه Illustrator فعلًا («شاي»، «هلا»، «مكة»)</option><option value="auto">تلقائي: الأدق على الشاشة (قد يستعمل الضغط)</option><option value="press">قلم خطّي بالضغط (Illustrator بقلم لوحي)</option><option value="round">فرشاة أكثر استدارة بالضغط («مغزل»، «كالا»، الآيباد)</option><option value="mono">قلم دائري أحادي السمك («جلمود»)</option></select></div>
+      <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="method">طريقة الرسم</label><select id="method"><option value="fixed">قلم خطّي ثابت: ما يرسمه Illustrator فعلًا («شاي»، «هلا»، «مكة»)</option><option value="auto" selected>تلقائي: الأدق على الشاشة (قد يستعمل الضغط)</option><option value="press">قلم خطّي بالضغط (Illustrator بقلم لوحي)</option><option value="round">فرشاة أكثر استدارة بالضغط («مغزل»، «كالا»، الآيباد)</option><option value="mono">قلم دائري أحادي السمك («جلمود»)</option></select></div>
       <p class="small" id="methodv"></p>
       <label class="chk"><input type="checkbox" id="press"> الضغط (Size: Pressure): كل ضربة ترقّ وتغلظ على طولها</label>
       <label class="chk"><input type="checkbox" id="perAng"> زاوية سنّ خاصة لكل ضربة (عند تحسين الدقة)</label>
@@ -537,7 +537,25 @@ function prep(src){
   const bgc=comps(m,W,H,0),minH=Math.max(10,W*H*1.5e-5);for(let i=0;i<W*H;i++){const l=bgc.lab[i];if(l>=0&&!bgc.touch[l]&&bgc.size[l]<minH)m[i]=1;}
   for(let x=0;x<W;x++){m[x]=0;m[(H-1)*W+x]=0;}for(let y=0;y<H;y++){m[y*W]=0;m[y*W+W-1]=0;}
   setMask(m,W,H);st.T=T;st.crop={sx,sy,T};st.cov=coverage(id2,m,m0,W,H,b1.alpha);
+  /* a line of printed Latin letters under the calligraphy (KHUBZA, TURKIANA, a web address) is not drawn with the brush: it is left out of the
+     brush drawing and its match, and taken from the original in the final correction */
+  st.textM=null;st.maskAll=null;const tm=KN.latin===0?null:latinLines(m,W,H);
+  if(tm){const oc=st.origC,m2=new Uint8Array(W*H);for(let i=0;i<W*H;i++)m2[i]=m[i]&&!tm[i]?1:0;setMask(m2,W,H);st.origC=oc;st.maskAll=m;st.textM=tm;}
 }
+/* lines of writing with clear space between them; a line of separate letters of about the same height filling it reads as Latin. The logo's
+   main line (the most ink) always stays with the brush: separate Arabic letters (أوسان، كالا) can pass for Latin */
+function latinLines(m,W,H){const dt=edt(m,W,H),sk=thin(m,W,H),r=[];for(let i=0;i<W*H;i++)if(sk[i])r.push(2*dt[i]);r.sort((a,b)=>a-b);const est=r[r.length>>1]||10;
+  const rows=new Float64Array(H);for(let i=0;i<W*H;i++)if(m[i])rows[i/W|0]++;
+  const gapMin=Math.max(6,.45*est),bands=[];for(let y=0,y0=-1,gap=0;y<=H;y++){const on=y<H&&rows[y]>0;
+    if(on){if(y0<0)y0=y;gap=0;}else if(y0>=0){gap++;if(gap>=gapMin||y===H){bands.push([y0,y-gap]);y0=-1;gap=0;}}}
+  if(bands.length<2)return null;
+  const lab=comps(m,W,H,1),info=bands.map(b=>({y0:b[0],y1:b[1],h:[],big:0,ink:0,ls:[]})),cb=new Map();
+  for(let i=0;i<W*H;i++){const l=lab.lab[i];if(l<0)continue;let b=cb.get(l);if(!b){b=[1e9,-1,0];cb.set(l,b);}const y=i/W|0;if(y<b[0])b[0]=y;if(y>b[1])b[1]=y;b[2]++;}
+  for(const[l,b]of cb){const cy=(b[0]+b[1])/2,k=info.findIndex(o=>cy>=o.y0-gapMin&&cy<=o.y1+gapMin);if(k>=0){const o=info[k];o.h.push([b[1]-b[0]+1,b[2]]);o.big=Math.max(o.big,b[2]);o.ink+=b[2];o.ls.push(l);}}
+  const main=info.reduce((a,o,k)=>o.ink>info[a].ink?k:a,0),drop=new Set();
+  info.forEach((o,k)=>{if(k===main)return;const hs=o.h.filter(v=>v[1]>=.15*o.big).map(v=>v[0]),mu=hs.reduce((a,b)=>a+b,0)/(hs.length||1),sd=Math.sqrt(hs.reduce((a,b)=>a+(b-mu)**2,0)/(hs.length||1));
+    if(hs.length>=4&&sd<.3*mu&&mu>.5*(o.y1-o.y0+1))for(const l of o.ls)drop.add(l);});
+  if(!drop.size)return null;const t=new Uint8Array(W*H);for(let i=0;i<W*H;i++)if(lab.lab[i]>=0&&drop.has(lab.lab[i]))t[i]=1;return t;}
 /* how much of each pixel the ink covers (0–1), from the picture's own grey levels and not only black or white: the edge of the letter lies
    where the coverage crosses one half, finer than a pixel. Ink and paper levels are read inside the letters and away from them */
 function coverage(d,m,m0,W,H,alpha){const n=W*H,c=new Float32Array(n);
@@ -1471,6 +1489,9 @@ function fixShape(){
   const dmax=r/100*st.brush.size,dIn=edt(R,W,H),inv=new Uint8Array(W*H);for(let i=0;i<W*H;i++)inv[i]=1-R[i];const dOut=edt(inv,W,H);
   const F=new Uint8Array(W*H);for(let i=0;i<W*H;i++)F[i]=R[i]?(O[i]||dIn[i]>dmax?1:0):(O[i]&&(gap||dOut[i]<=dmax)?1:0);
   const cc=comps(F,W,H,1);for(let i=0;i<W*H;i++)if(F[i]&&cc.size[cc.lab[i]]<6)F[i]=0;
+  /* printed Latin lines are not drawn with the brush: they come from the original as they are */
+  const TM=st.textM;let TD=null;if(TM){for(let i=0;i<W*H;i++)if(TM[i])F[i]=1;TD=new Uint8Array(W*H);
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(TM[y*W+x])for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){const X=x+k,Y=y+j;if(X>=0&&Y>=0&&X<W&&Y<H)TD[Y*W+X]=1;}}
   /* with the picture's grey levels: where the original decides, its own coverage, so the outline follows the edge finer than a pixel */
   /* finer than a pixel where the picture was enlarged (a small logo, ×1.8 or more): there the black-and-white copy cuts its soft edges into
      steps. Against a logo drawn at full size with a known brush and shrunk: 96.2 → 97.2% at 250 px wide, 97.2 → 97.5% at 500 px, with
@@ -1478,8 +1499,8 @@ function fixShape(){
   /* where the picture was enlarged both outlines are drawn and the one closer to the picture at twice the size is kept, so the finer
      tracing never makes a logo worse */
   const auto=KN.sub==null,sub=!!st.cov&&(auto?st.T>=1.8:!!KN.sub);
-  const tr=s=>{let LP;if(s){const cv=st.cov,G=new Float32Array(W*H);for(let i=0;i<W*H;i++)G[i]=R[i]?(dIn[i]>dmax?1:cv[i]):(gap||dOut[i]<=dmax?cv[i]:0);LP=isoLoops(G,W,H);}else LP=traceLoops(F,W,H);
-    let d='',nodes=0;for(const L of LP){const o=fitLoop(L,q,s);if(typeof o==='string'){d+=o;nodes+=L.length;}else{d+=o.d;nodes+=o.cnt;}}return{d,nodes,...fixMeasure(d,O,W,H),sub:s};};
+  const tr=s=>{let LP;if(s){const cv=st.cov,G=new Float32Array(W*H);for(let i=0;i<W*H;i++)G[i]=R[i]?(dIn[i]>dmax?1:cv[i]):(gap||dOut[i]<=dmax?cv[i]:0);if(TD)for(let i=0;i<W*H;i++)if(TD[i])G[i]=Math.max(G[i],cv[i]);LP=isoLoops(G,W,H);}else LP=traceLoops(F,W,H);
+    let d='',nodes=0;for(const L of LP){const o=fitLoop(L,q,s);if(typeof o==='string'){d+=o;nodes+=L.length;}else{d+=o.d;nodes+=o.cnt;}}return{d,nodes,...fixMeasure(d,st.maskAll||O,W,H),sub:s};};
   let best=tr(sub);if(sub&&auto){const p=tr(false);if((p.iouF??0)>(best.iouF??0))best=p;}
   const {d}=best;
   return st.fix={r,gap,q,path:new Path2D(d),...best};
@@ -1740,6 +1761,7 @@ function stepsUI(){const el=$('#stepsBody');if(!el)return;
     <li><b>أنشئ ${nBrushes(L.length)}</b>: لوحة Brushes ← New Brush ← Calligraphic Brush، بهذه القيم (والشعار بعرض ${$('#mm').value} مم):${L.map((o,j)=>brushDialog(o,j,pr)).join('')}</li>
     <li><b>ارسم ${nStrokes(st.strokes.length)} بهذا الترتيب</b>${nc?`، منها ${nCopies(nc)} لا تُرسم بل تُنسخ`:''} بأداة Paintbrush (B)${pr?' وقلم لوحي: اضغط حيث تغلظ الضربة وخفّف عند أطرافها':''}، من اليمين إلى اليسار حرفًا حرفًا، والنقاط والحركات بعد حروفها. اضغط ضربة لتراها في اللوحة:
       <ol class="sk" id="skList">${items}</ol></li>
+    ${st.textM?'<li><b>السطور اللاتينية</b> (اسم الاستوديو، الموقع) حروف مطبوعة لا تُرسم بالفرشاة: اكتبها بخطها في Illustrator، أو خذها من الشكل المصحّح كما هي.</li>':''}
     <li><b>عدّل كما يعدّل المصمم</b>: حرّك النقاط والمقابض بأداة Direct Selection (A)، وانسخ الأجزاء المتكررة بسحبها مع Alt، كما في «شاي ← شات» و«مكة».</li>
     <li><b>Object ← Expand Appearance</b>، ثم صحّح الحواف على الأصل (بطاقة «التصحيح النهائي»): <b id="stFix" class="num">${st.fix&&!st.busy?pc(fixV(st.fix)):'—'}</b></li>
     <li><b>صدّر</b>: «نسخ المسارات فقط» لتطبّق الفرش في Illustrator، أو «نسخ SVG المُعبّأ» للشكل كما هو${pr?'. الضغط لا ينتقل باللصق، فخذ المعبّأ إن أردت الشكل نفسه':''}.</li>

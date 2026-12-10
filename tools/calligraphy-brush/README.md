@@ -33,8 +33,18 @@ are on the older black-and-white measure; see «Tracing finer than a pixel» for
 
 ## Drawing methods (from the videos)
 
-Default (engine 18): the fixed flat pen, because the aim is what Illustrator actually draws when the spines are pasted and the
-brushes applied; the number shown is then that match. Auto is still there for the closest drawing on screen.
+Default: «تلقائي» (Auto), the closest drawing. With the fixed flat pen as the default (engine 18) the strokes were first fitted with
+pressure, tapering like the logo, and then redrawn with one even width: on a phone the drawing was seen getting worse at the end
+(bakeel with its English lines: 87% with pressure, 82% at the end). Auto keeps the better drawing; the Illustrator figure is still shown
+beside it, and «نسخ SVG المُعبّأ» carries the drawing into Illustrator exactly. The fixed flat pen is still in the menu. With Auto, drawing
+/ Illustrator: demo 95.3 / 87.1, bakeel 95.0 / 64.4, calla 95.3 / 70.3, calla_ai 95.4 / 57.2, khubza 91.5 / 79.2, maghzal 96.8 / 78.8,
+makkah 97.1 / 97.1, owsan 92.8 / 75.1, thamania 91.4 / 76.3, turkiana 93.7 / 76.2, two 96.6 / 96.6.
+
+**Printed Latin lines are not drawn with the brush.** A line of separate letters of about the same height under the calligraphy
+(KHUBZA, TURKIANA, SALON, a web address) is left out of the brush drawing and its match, shown as the faint original, and taken from the
+original as it is in the final correction. The logo's main line always stays with the brush (separate Arabic letters such as أوسان or
+كالا can look like a Latin line). Fixed pen: khubza 53 → 12 strokes and 15 → 7 s, corrected 98.0 → 98.2%; turkiana 52 → 18 strokes,
+corrected 98.3%; calla_ai 23 → 15 strokes; the others unchanged. `window.__knobs={latin:0}` draws them with the brush again.
 
 | Option | Where it is in the videos | What the tool does |
 |---|---|---|
