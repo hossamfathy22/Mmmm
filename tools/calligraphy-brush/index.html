@@ -1376,12 +1376,14 @@ let BV=0;const bump=()=>{BV++;st.diffC=null;st.guides=null;st.fix=null;};const c
 function geo(s){let c=cacheM.get(s);if(c&&c.v===s.v&&c.bv===BV)return c;const samp=sampleStroke(s,1);
   c={v:s.v,bv:BV,samp,path:new Path2D(strokeD(samp,BR(s),st.brush.press)),sp:new Path2D(spineD(s))};cacheM.set(s,c);return c;}
 const cv=$('#cv'),box=$('#cvbox');let penPts=null,drag=null;
-function fitBox(){if(!st.W)return;const w=box.clientWidth,h=Math.round(Math.min(innerHeight*.62,660,Math.max(260,w*st.H/st.W*1.06+64)));if(Math.abs(box.clientHeight-h)>2)box.style.height=h+'px';}
+/* the figures sit above the logo, never over it: on a phone they take two rows */
+const hudH=()=>{const e=document.querySelector('.hud');return e?e.offsetHeight+14:64;};
+function fitBox(){if(!st.W)return;const w=box.clientWidth,h=Math.round(Math.min(innerHeight*.66,700,Math.max(260,w*st.H/st.W*1.02+hudH()+8)));if(Math.abs(box.clientHeight-h)>2)box.style.height=h+'px';}
 function draw(){fitBox();
   const x=cv.getContext('2d'),dpr=Math.min(2.5,window.devicePixelRatio||1),cw=cv.clientWidth,ch=cv.clientHeight;
   if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);}
   x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);if(!st.W)return;
-  const sc=Math.min(cw/st.W,ch/st.H)*.96,ox=(cw-st.W*sc)/2,oy=(ch-st.H*sc)/2;st.vt={sc,ox,oy};
+  const top=Math.min(hudH(),ch*.4),sc=Math.min(cw/st.W,(ch-top)/st.H)*.96,ox=(cw-st.W*sc)/2,oy=top+(ch-top-st.H*sc)/2;st.vt={sc,ox,oy};
   x.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);const Vw=st.view,A=st.anim,px=1/sc,ink=Vw.ink&&!A.on;
   $('#legend').style.display=Vw.diff&&!A.on?'block':'none';
   if(Vw.diff&&!A.on){if(!st.diffC)measure();if(st.diffC)x.drawImage(st.diffC,0,0);}
