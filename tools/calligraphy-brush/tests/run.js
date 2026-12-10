@@ -3,7 +3,7 @@
    Draws the built-in demo and every logo of baseline.json found in images-dir (default tests/images, kept out of git:
    the logos belong to their owners), then fails if any number drops more than TOL points below the baseline. */
 const {chromium}=require('playwright'),fs=require('fs'),path=require('path');
-const TOL=0.5,here=__dirname,args=process.argv.slice(2),upd=args.includes('--update');
+const TOL=0.1,here=__dirname,args=process.argv.slice(2),upd=args.includes('--update');
 const dir=path.resolve(args.find(a=>!a.startsWith('--'))||path.join(here,'images'));
 const bfile=path.join(here,'baseline.json'),base=fs.existsSync(bfile)?JSON.parse(fs.readFileSync(bfile,'utf8')):{};
 const pct=s=>s&&s!=='—'?parseFloat(s):null;
