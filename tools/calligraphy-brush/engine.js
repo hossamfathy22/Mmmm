@@ -646,7 +646,10 @@ function applyText(){readLetters();textOrder();}
    the gaps between word parts and words are measured on the logo */
 const BODY=(ch,form)=>{const a=AR[ch];if(!a)return'';let f=a[3];const jl=a[0]&&(form==='ini'||form==='med');
   if(jl&&(f==='noon'||f==='yeh'))f='beh';if(jl&&f==='qaf')f='feh';if(ch==='ة')f='heh';return f;};
-const FORMD=(a,b)=>a===b?0:((a==='ini'||a==='med')===(b==='ini'||b==='med'))?1:3;
+/* another form of the letter stands in only where the two forms share their shape: ع and ه change shape with every form,
+   a joined (ini/med) form is never the shape of an unjoined (fin/iso) one, except for ط and the letters that never join on */
+const FORMD=(a,b,ch)=>{if(a===b)return 0;const f=(AR[ch]||[])[3];if(f==='ain'||f==='heh')return 99;
+  if(f==='alef'||f==='dal'||f==='reh'||f==='waw'||f==='tah')return 1;return((a==='ini'||a==='med')===(b==='ini'||b==='med'))?1:99;};
 const extent=S=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const s of S)for(const o of sampleStroke(s,2)){x0=Math.min(x0,o.x);x1=Math.max(x1,o.x);y0=Math.min(y0,o.y);y1=Math.max(y1,o.y);}return{x0,y0,x1,y1};};
 /* the logo's letters with their strokes: the body, and the marks with how many dots each holds */
 function letterBank(){const L=st.letters;if(!L||!st.letterLab)return[];const B=L.map(T=>({T,body:[],marks:[]}));
@@ -698,7 +701,7 @@ function composeWord(text,o={}){
     words.forEach((parts,wi)=>{if(wi)cur-=gw;parts.forEach((P,pi)=>{if(pi)cur-=gp;let prev=null;
       P.forEach(N=>{
         let best=null,bv=1e9;for(const b of o.fontOnly?[]:bank){const T=b.T;let v;
-          if(T.ch===N.ch)v=FORMD(T.form,N.form);else if(BODY(T.ch,T.form)&&BODY(T.ch,T.form)===BODY(N.ch,N.form))v=4+FORMD(T.form,N.form);else continue;
+          if(T.ch===N.ch)v=FORMD(T.form,N.form,N.ch);else if(BODY(T.ch,T.form)&&BODY(T.ch,T.form)===BODY(N.ch,N.form))v=4+FORMD(T.form,N.form,N.ch);else continue;if(v>=99)continue;
           if(!!T.lamAlef!==!!N.lamAlef)v+=2;if(v<bv){bv=v;best=b;}}
         let S=[],kind,from='',adv,e;
         if(best){const T=best.T,d=[cur-T.xr,y-T.yb];S=best.body.map(s=>Object.assign(shiftS(s,d),{src:'logo'}));kind=T.ch===N.ch?(bv===0?'same':'form'):'family';from=T.ch;adv=Math.max(.3*sz,T.xr-T.xl);e=extent(S);
