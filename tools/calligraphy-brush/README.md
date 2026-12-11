@@ -146,6 +146,40 @@ Higher on five logos, lower by 0.1–0.2 on two (in «مغزل» the letters the
 by default. Letters that the videos draw in one stroke across a skeleton junction (ه as a figure 8, و head and tail) are not yet
 joined into one.
 
+## A new word in the logo's hand (field «كلمة جديدة»)
+
+Once the logo is read and its text typed, a new word typed under «خطوات المصمم» is written at the logo's measures. Each letter is
+taken in this order:
+
+1. **The same letter in the same form from the logo** (white): its strokes and its dots are copied as the logo has them.
+2. **The same letter in another form, or a letter with the same body** (white): this is used only where the two forms share their
+   shape. The shape changes for every form of ع and ه, and for joined against unjoined forms, except ط and the letters that never
+   join on. A borrowed body gets its own dots, placed at the logo's dot height, from the logo's own dot strokes.
+3. **Otherwise a guess** (orange): the centre lines of the letter in Aref Ruqaa, scaled to the logo's letter height and drawn with
+   the logo's nib. Guesses are marked so they can be fixed by hand.
+
+Letters are joined along the baseline by straight strokes (blue). The gaps between word parts and between words come from the
+logo. A stroke that runs on through several letters is cut at the letter cells, and each letter keeps its piece plus half a nib
+past its edges. Without the cut, the letter the stroke was not voted to would have no body. «رجوع إلى الشعار» brings the logo back
+untouched. The word exports like the logo. The font is bundled in `fonts/` (SIL OFL 1.1, `fonts/OFL.txt`).
+
+Measured on two two-line logos: write one line from the letters of the other line, and match it against the real line. The score
+is ink overlap of the whole word, at the logo's scale, best shift. Because a word is laid out differently from the real one, the
+numbers are low for every method; what matters is the difference.
+
+| Word (letters from) | Logo's letters | Font only | Taken from the logo |
+|---|---|---|---|
+| على (هلا) | **19.7** | 15.1 | ل |
+| هلا (على) | **16.8** | 13.9 | ل |
+| عدن (صنعاء) | 18.1 | 18.1 | none: ع ن in other shapes |
+| صنعاء (عدن) | 13.5 | 13.5 | none |
+
+Where the logo holds the letter, its own letter beats the font. A logo has few letters, though, so most letters of a new word are
+still guessed. Before the shape rule, ن and ع were borrowed in the wrong shape (a medial tooth for a final ن): this scored
+18.9 / 13.4 but did not read as the word, so it was dropped. Known flaw: where the letter reader draws a cell too wide (ل in «على»
+takes the tail of ع), the borrowed letter carries that piece with it. In a third logo (شاي / شات) the second line was not read
+at all, so it could not be tested.
+
 ## Copying repeats (option «انسخ الأجزاء المتكررة», on)
 
 The designer does not draw a repeated part again: «شاي» → «شات», the teeth of «مكة», a word's dots are drawn once and copied
