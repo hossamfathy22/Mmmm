@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Readex+Pro:wght@400;600&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:"FSH Ruqaa";src:url(fonts/aref-ruqaa-arabic-400.woff2) format("woff2");font-display:block}
 /* VOICE everyday craft tool: calm, exact, like a calligrapher's desk
    IDEA a FontLab / Illustrator brush workspace: white paper canvas with the nib dialog beside it
    PICTURE the live canvas re-drawing the logo stroke by stroke, nib at the pen tip, match score on top
@@ -156,6 +157,9 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
       <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="text">نص الشعار</label><input id="text" type="text" dir="rtl" lang="ar" autocomplete="off" placeholder="مثل: أوسان"></div>
       <label class="chk"><input type="checkbox" id="hand"> ارسم حرفًا حرفًا كما في الفيديو: كل حرف ضرباته، ويبدأ الحرف التالي فوق نهاية السابق</label>
       <p class="small" id="textv">اكتبه لتعرف الأداة حروفه: تُسمّى كل ضربة بحرفها وتُرتّب كما يكتبها الخطاط، ونقاط الكلمة بعدها. الرسم نفسه لا يتغير.</p>
+      <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="nword">كلمة جديدة</label><input id="nword" type="text" dir="rtl" lang="ar" autocomplete="off" placeholder="مثل: بناء"></div>
+      <div class="bar"><button id="nwGo" type="button">اكتبها بخط هذا الشعار</button><button id="nwBack" type="button" hidden>رجوع إلى الشعار</button></div>
+      <p class="small" id="nwv">بعد أن يُرسم الشعار ويُكتب نصه، اكتب كلمة أخرى: تُكتب بضربات الشعار نفسها وقلمه وحجم حروفه. الحرف الذي ليس في الشعار يُؤخذ من عائلته فيه (ب ← ت، ع ← غ…) مع نقاطه بأسلوب نقاط الشعار، وما لا عائلة له يُرسم من خط الرقعة بقلم الشعار ويظهر برتقاليًا: هو تخمين، فعدّله أو ارسمه.</p>
       <div id="stepsBody"><p class="small">ارفع شعارًا لتظهر خطوات رسمه: الفرش التي ينشئها المصمم، ثم الضربات بالترتيب.</p></div>
     </section>
 
@@ -383,15 +387,17 @@ footer{padding-block:18px;color:var(--mut);font-size:13px}
 <script>
 {
 'use strict';
-const {measure,st,applyText,brushes,geo,strokeD,BR,guides,D2R,fixShape,fixV,nib,PRATIO,pack,unpack,bump,mk,V,fitCurve,resample,smooth,NP,refine,pressToSize,wModel,METHODS,copyOf,strokeRole,strokeLetter,handNote,copyStep,runAnalysis,strokePath,spineD,proj,copyIdx,copyShift,prep,sampleStroke,parseText,readLetters,rasterFixed,renderCov,strokeCov,strokeDiff,optStroke,cl,renderMask,analyze,iouHalf,simplify,mergeAt,scorer,bend,edt,thin,buildGraph,chainUp,toPoly,widthSamples,fitNib,ctx2,setMask,ENGINE}=FSH;
+const {measure,st,applyText,brushes,geo,strokeD,BR,guides,D2R,fixShape,fixV,nib,PRATIO,pack,unpack,bump,mk,V,fitCurve,resample,smooth,NP,refine,pressToSize,wModel,METHODS,copyOf,strokeRole,strokeLetter,handNote,composeWord,copyStep,runAnalysis,strokePath,spineD,proj,copyIdx,copyShift,prep,sampleStroke,parseText,readLetters,rasterFixed,renderCov,strokeCov,strokeDiff,optStroke,cl,renderMask,analyze,iouHalf,simplify,mergeAt,scorer,bend,edt,thin,buildGraph,chainUp,toPoly,widthSamples,fitNib,ctx2,setMask,ENGINE}=FSH;
 
 /* what the page keeps for itself: the view, the playback, undo */
 Object.assign(st,{mode:'edit',view:{orig:true,spine:true,ink:false,diff:false,guide:true,fix:false,cells:true,worst:false},anim:{on:false,playing:false,k:0,u:1,last:0,hold:0,speed:1},
   undo:[],redo:[],vt:{sc:1,ox:0,oy:0}});
+/* a new word written in the logo's hand: the logo's own state while it is shown, and whether the Ruqaa font has loaded */
+let logo=null,fontOK=false;
 /* the page's side of the engine: its options, its messages, and what to show when the drawing changes */
 Object.assign(FSH.hooks,{
   status:t=>status(t),statusNow:()=>$('#status').textContent,
-  opt:k=>k==='method'?($('#method')?$('#method').value:'auto'):k==='perAng'?$('#perAng').checked:k==='copyRep'?$('#copyRep').checked:
+  opt:k=>k==='method'?($('#method')?$('#method').value:'auto'):k==='perAng'?$('#perAng').checked:k==='copyRep'?$('#copyRep').checked:k==='font'?(fontOK?'FSH Ruqaa':undefined):
     k==='fix'?{r:+$('#fxR').value,gap:$('#fxGap').checked,q:+$('#fxQ').value}:undefined,
   start:()=>{stopAnim();st.view.ink=false;$('#vInk').checked=false;},
   busy:on=>{$('#refine').textContent=on?'إيقاف التحسين':'تحسين الدقة';if(on)diag();},
@@ -419,7 +425,7 @@ function draw(){fitBox();
   x.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);const Vw=st.view,A=st.anim,px=1/sc,ink=Vw.ink&&!A.on;
   $('#legend').style.display=Vw.diff&&!A.on?'block':'none';
   if(Vw.diff&&!A.on){if(!st.diffC)measure();if(st.diffC)x.drawImage(st.diffC,0,0);}
-  else if(Vw.fix&&!A.on&&st.strokes.length){if(Vw.orig&&st.origC){x.globalAlpha=.12;x.drawImage(st.origC,0,0);x.globalAlpha=1;}drawFix(x,px);}
+  else if(Vw.fix&&!A.on&&st.strokes.length&&st.mask){if(Vw.orig&&st.origC){x.globalAlpha=.12;x.drawImage(st.origC,0,0);x.globalAlpha=1;}drawFix(x,px);}
   else{
     if(Vw.orig&&st.origC&&st.mask){x.globalAlpha=ink?.08:.16;x.drawImage(st.origC,0,0);x.globalAlpha=1;}
     if(Vw.guide&&!A.on)drawGuides(x,px);if(Vw.cells&&!A.on)drawCells(x,px);
@@ -428,10 +434,10 @@ function draw(){fitBox();
     st.strokes.forEach((s,i)=>{if(A.on&&i>A.k)return;const g=geo(s);let path=g.path;
       if(A.on&&i===A.k&&cpA)path=movedPath(g.path,cpA,A.u);
       else if(A.on&&i===A.k){tipM=Math.max(1,Math.round(g.samp.length*A.u));path=new Path2D(strokeD(g.samp,BR(s),st.brush.press,tipM));tip=g.samp[tipM-1];tipB=BR(s);}
-      if(ink){x.fillStyle=i===st.sel?'#4f1f47':'#141014';x.fill(path);return;}
+      if(ink){x.fillStyle=i===st.sel?'#4f1f47':s.src==='guess'?'#9a4f12':'#141014';x.fill(path);return;}
       /* each brush has its own outline colour, matching the brush list */
       x.lineJoin='round';x.lineWidth=2*px;x.strokeStyle=i===st.sel?'#4f1f47':BCOL[(bi.get(i)||0)%BCOL.length];x.stroke(path);
-      x.fillStyle=i===st.sel?'#ead6e5':A.on&&i===A.k?'#cdcdcd':'#e3e3e3';x.fill(path);});
+      x.fillStyle=i===st.sel?'#ead6e5':A.on&&i===A.k?'#cdcdcd':SRCC[s.src]||'#e3e3e3';x.fill(path);});
     if(Vw.cells&&!A.on&&!ink)drawLetterNames(x,px);
     if(Vw.spine||st.sel>=0)st.strokes.forEach((s,i)=>{if(A.on&&i>A.k)return;if(ink&&i!==st.sel)return;if(!Vw.spine&&i!==st.sel)return;const g=geo(s);
       x.lineWidth=(i===st.sel?1.4:.9)*px;x.strokeStyle=i===st.sel?'#4f1f47':'#333';
@@ -450,6 +456,8 @@ function draw(){fitBox();
 /* the designer's guides: the baseline and the top of the letter bodies (the two strongest rows of ink), and slanted lines along the logo's main slant:
    the shared angle of its straight runs if it has some, else the direction in which the nib draws its thickest line */
 const BCOL=['#5b5b5b','#b5651d','#1f7a8c','#8e3b8f','#4c8c2b'];
+/* a new word: a letter guessed from the font shows orange, a join added along the line blue */
+const SRCC={guess:'#f5cc9f',join:'#cfe0f2'};
 function drawCells(x,px){if(st.letters){drawLetters(x,px);return;}if(!st.cells)return;x.save();x.strokeStyle='rgba(176,60,60,.75)';x.lineWidth=1.3*px;x.setLineDash([4*px,3*px]);for(const c of st.cells.seps)line(x,[c.x,c.y0-6],[c.x,c.y1+6]);x.restore();}
 /* the letters read from the typed text: a dashed border between letters, each letter's name above its ink, its dots ringed */
 function drawLetters(x,px){x.save();x.strokeStyle='rgba(176,60,60,.75)';x.lineWidth=1.3*px;x.setLineDash([4*px,3*px]);
@@ -578,7 +586,7 @@ const ctl=[['ang','angN',v=>v,v=>v],['rnd','rndN',v=>v/100,v=>Math.round(v*100)]
 let pend=null;
 for(const[r,n,to]of ctl){const on=e=>{if(!pend)pend=snap();const v=+e.target.value;if(isNaN(v))return;st.brush[key[r]]=to(v);bump();stopAnim();syncBrush(e.target);draw();};
   for(const id of[r,n]){$('#'+id).addEventListener('input',on);$('#'+id).addEventListener('change',()=>{if(pend){pushUndo(pend);pend=null;}later();});}}
-$('#perAng').onchange=e=>{if(st.busy){e.target.checked=!e.target.checked;return;}pushUndo();if(e.target.checked)refine(1);else{for(const s of st.strokes){s.ang=null;s.v++;}selUI();ill();draw();later();}};
+$('#perAng').onchange=e=>{if(st.busy||logo){e.target.checked=!e.target.checked;return;}pushUndo();if(e.target.checked)refine(1);else{for(const s of st.strokes){s.ang=null;s.v++;}selUI();ill();draw();later();}};
 const setPress=v=>{if(st.busy)return false;pushUndo();st.brush.press=v;$('#press').checked=v;pressToSize(v);for(const s of st.strokes)s.v++;bump();draw();
   st.method=v?(st.brush.round>.45?'round':'press'):(st.mono?'mono':'fixed');st.methodLog=null;showMethod();
   /* the paths were fitted for the other pen: fit them again for this one, as the designer would redraw with a fixed nib */
@@ -644,7 +652,7 @@ const pickStep=li=>{const k=+li.dataset.k;if(!st.strokes[k])return;stopAnim();st
 $('#stepsBody').onclick=e=>{const li=e.target.closest('li[data-k]');if(li)pickStep(li);};
 $('#stepsBody').onkeydown=e=>{const li=e.target.closest('li[data-k]');if(li&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pickStep(li);}};
 
-$('#refine').onclick=async()=>{if(st.busy){refine(3);return;}pushUndo();const cx=await refine(3);if(!cx)await copyStep();};
+$('#refine').onclick=async()=>{if(logo){status(NOORIG);return;}if(st.busy){refine(3);return;}pushUndo();const cx=await refine(3);if(!cx)await copyStep();};
 $('#reanal').onclick=()=>{if(!st.mask||st.busy)return;pushUndo();runAnalysis(st.gt);};
 for(const[id,k]of[['vOrig','orig'],['vSpine','spine'],['vInk','ink'],['vDiff','diff'],['vGuide','guide'],['vFix','fix'],['vCells','cells']])$('#'+id).onchange=e=>{st.view[k]=e.target.checked;stopAnim();draw();};
 $('#play').onclick=play;$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);$('#speed').onchange=e=>{st.anim.speed=+e.target.value;};
@@ -655,7 +663,7 @@ for(const[r,n]of[['fxR','fxRN']]){$('#'+r).oninput=()=>{$('#'+n).value=$('#'+r).
 $('#method').onchange=()=>{if(st.mask&&!st.busy)runAnalysis(st.gt);};
 $('#fxGap').onchange=$('#fxQ').onchange=()=>{st.fix=null;updFix();};
 function updFix(){if(!st.strokes.length||!st.mask)return;fixShape();fixHud();draw();}
-$('#cFix').onclick=()=>{if(!st.strokes.length)return;const f=fixShape();fixHud();
+$('#cFix').onclick=()=>{if(!st.strokes.length)return;if(!st.mask){status(NOORIG);return;}const f=fixShape();fixHud();
   copy(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${st.W} ${st.H}" width="${st.W}" height="${st.H}">\n<!-- الشكل بعد التصحيح النهائي: ${f.nodes} نقطة، تطابق ${(fixV(f)*100).toFixed(1)}% -->\n<path fill="#000" fill-rule="evenodd" d="${f.d}"/>\n</svg>`,'الشكل المصحّح جاهز للصق في Illustrator أو FontLab.');};
 async function copy(t,msg){$('#out').value=t;try{await navigator.clipboard.writeText(t);$('#outmsg').textContent=msg+' نُسخ إلى الحافظة.';}catch(_){$('#out').select();$('#outmsg').textContent=msg+' حدّد النص في المربع وانسخه.';}}
 $('#cOut').onclick=()=>copy(`${svgHead()}<g fill="#000" fill-rule="nonzero">\n${st.strokes.map(s=>`<path d="${strokePath(s,1.5)}"/>`).join('\n')}\n</g></svg>`,'الشكل المعبأ:');
@@ -670,14 +678,36 @@ $('#lJson').onclick=()=>{try{const o=JSON.parse($('#out').value);if(!o.strokes||
     if(o.W!==st.W||o.H!==st.H){st.mask=null;st.origC=null;st.W=o.W;st.H=o.H;st.gt=null;}
     st.bw=o.bw||st.bw;st.brush=o.brush;st.fit=o.fit||null;st.strokes=o.strokes.map(unpack);st.sel=-1;setText(o.t||'');bump();syncBrush();selUI();textDone();later();$('#outmsg').textContent='حُمّل المشروع.';}
   catch(_){$('#outmsg').textContent='النص في المربع ليس مشروعًا صالحًا من هذه الأداة.';}};
-let sT=0;function save(){clearTimeout(sT);sT=setTimeout(()=>{try{localStorage.setItem('fsh-proj',JSON.stringify({p:proj(),gt:st.gt,m:st.origC&&st.mask?st.origC.toDataURL('image/png'):null}));}catch(_){}},600);}
+let sT=0;function save(){if(logo)return;clearTimeout(sT);sT=setTimeout(()=>{try{localStorage.setItem('fsh-proj',JSON.stringify({p:proj(),gt:st.gt,m:st.origC&&st.mask?st.origC.toDataURL('image/png'):null}));}catch(_){}},600);}
 function showMethod(){const el=$('#methodv');if(!el)return;const M=METHODS[st.method],L=st.methodLog;
   const why=L&&M&&!M.press&&L.fixed<L.press?': يكاد يساوي الضغط، وهو ما يرسمه Illustrator فعلًا':'، الأدق';
   el.textContent=!M?'':L?`جُرّبت الطرق على شعارك: بالضغط ${pc(L.press)}، وبسنّ ثابت ${L.fixed==null?'أقل بكثير':pc(L.fixed)} ← اختيرت «${M.name}»${why}.`:`الطريقة: ${M.name}.`;}
 /* in the playback a copy is not drawn again: it slides from the stroke it copies to its place, as the designer drags it with Alt */
 function animCopy(k){const j=copyIdx(k);return j<0?null:copyShift(st.strokes[j],st.strokes[k]);}
 const movedPath=(P,d,u)=>{const o=new Path2D();o.addPath(P,new DOMMatrix([1,0,0,1,-(1-u)*d[0],-(1-u)*d[1]]));return o;};
-function loadImage(src,gt){status('جارٍ قراءة الصورة…');setTimeout(()=>{try{prep(src);if(gt)gt={...gt,size:+(gt.size*st.T).toFixed(1)};st.undo=[];st.redo=[];runAnalysis(gt);}catch(err){console.error(err);status('تعذّر التحليل: '+err.message);}},20);}
+/* ---------- a new word in this logo's hand ----------
+   the logo stays as it is: while the new word is shown, its state waits here, and «رجوع إلى الشعار» brings it back */
+const NOORIG='هذه كلمة جديدة لا أصل لها لتُقاس عليه: ارجع إلى الشعار لتحسين دقته.';
+const KEEP=['W','H','mask','maskH','Wh','Hh','origC','diffC','letters','letterLab','bands','guides','cells','iou','iouIll','tol','worst','fix','strokes','sel','undo','redo'];
+const grab=()=>{const o={};for(const k of KEEP)o[k]=st[k];return o;},putBack=o=>{for(const k of KEEP)st[k]=o[k];};
+const KIND={same:'من الشعار',form:'من الشعار بشكل آخر للحرف',family:f=>`جسم «${f}» من الشعار، ونقاطه بأسلوب نقاطه`,guess:'تخمين من خط الرقعة بقلم الشعار (برتقالي)',none:'لم يُرسم: ليس في الشعار ولا في الخط'};
+function leaveWord(){if(!logo)return;putBack(logo);logo=null;$('#nwBack').hidden=true;}
+async function writeWord(){const t=$('#nword').value.trim();if(!t||st.busy)return;stopAnim();
+  if(!fontOK){try{await document.fonts.load('200px "FSH Ruqaa"','عبد');fontOK=document.fonts.check('200px "FSH Ruqaa"','عبد');}catch(_){}}
+  const shown=logo?grab():null;if(logo)putBack(logo);
+  if(!st.letters||!st.strokes.length){$('#nwv').textContent=st.strokes.length?'اكتب نص الشعار أولًا في «نص الشعار»: الكلمة الجديدة تُكتب بحروفه.':'ارفع شعارًا أولًا.';if(shown)putBack(shown);return;}
+  let r=null;try{r=composeWord(t);}catch(e){console.error(e);}
+  if(!r||!r.strokes.length){$('#nwv').textContent=r&&r.note||'تعذّرت كتابة الكلمة.';if(shown)putBack(shown);draw();return;}
+  logo=grab();
+  Object.assign(st,{W:r.W,H:r.H,mask:null,maskH:null,origC:null,diffC:null,letters:null,letterLab:null,bands:null,cells:null,worst:null,strokes:r.strokes,sel:-1,undo:[],redo:[]});
+  bump();measure();selUI();stepsUI();draw();$('#nwBack').hidden=false;
+  const n=k=>r.rows.filter(o=>o.kind===k).length,g=n('guess'),z=n('none');
+  $('#nwv').innerHTML=`كُتبت «${t}» بقلم الشعار وحجم حروفه: `+r.rows.map(o=>`<b>${o.ch}</b> ${typeof KIND[o.kind]==='function'?KIND[o.kind](o.from):KIND[o.kind]}`).join('؛ ')+'.'+
+    (g?` ${g===1?'حرف واحد':g+' حروف'} تخمين: عدّله بسحب نقاطه، أو احذفه وارسمه بالقلم.`:'')+(z?` ${z===1?'حرف لم يُرسم':z+' حروف لم تُرسم'}: ارسمه بالقلم.`:'')+' الكلمة تُصدَّر مثل الشعار (المسارات أو المعبّأ).';
+  status(`«${t}» بخط الشعار: ${st.strokes.length} ضربة. اضغط «ارسم» لمشاهدتها تُكتب.`);}
+$('#nwGo').onclick=writeWord;$('#nword').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();writeWord();}};
+$('#nwBack').onclick=()=>{if(!logo)return;stopAnim();leaveWord();bump();measure();selUI();textDone();draw();$('#nwv').textContent='عدت إلى الشعار.';status('الشعار كما كان.');};
+function loadImage(src,gt){leaveWord();status('جارٍ قراءة الصورة…');setTimeout(()=>{try{prep(src);if(gt)gt={...gt,size:+(gt.size*st.T).toFixed(1)};st.undo=[];st.redo=[];runAnalysis(gt);}catch(err){console.error(err);status('تعذّر التحليل: '+err.message);}},20);}
 const setText=t=>{st.text=t;const e=$('#text');if(e&&e.value!==t)e.value=t;};
 $('#hand').checked=st.hand;
 $('#hand').onchange=e=>{st.hand=e.target.checked;if(!st.text.trim()){const v=$('#textv');if(v)v.textContent='اكتب نص الشعار أولًا: الرسم حرفًا حرفًا يحتاج أن تعرف الأداة الحروف.';return;}if(st.mask&&!st.busy){pushUndo();runAnalysis(st.gt);}};

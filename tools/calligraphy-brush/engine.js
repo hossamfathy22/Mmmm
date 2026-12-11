@@ -19,6 +19,7 @@ const HK={
   press:on=>{},            // the pen's pressure was switched on or off
   method:()=>{},           // the chosen method is known
   textDone:()=>{},         // the strokes are final: read the logo's letters again
+  // opt('font'): the family name of a loaded Ruqaa font, for the letters a new word needs and the logo lacks (none: they are left out)
   redraw:()=>{},           // draw the logo again
   save:()=>{},             // keep the project
   done:(t0,cancelled)=>{}  // a run ended
@@ -632,6 +633,95 @@ function textOrder(){if(!st.letters)return;const S=st.strokes,info=S.map((s,i)=>
   mv.sort((u,v)=>{const a=key(u),b=key(v);for(let q=0;q<a.length;q++)if(a[q]!==b[q])return a[q]-b[q];return u.i-v.i;});
   const sel=st.sel>=0?S[st.sel]:null,out=S.slice();slots.forEach((p,q)=>{out[p]=mv[q].s;});st.strokes=out;st.sel=sel?out.indexOf(sel):-1;}
 function applyText(){readLetters();textOrder();}
+/* ---------- a new word in the logo's own hand ----------
+   Once the logo is drawn and its text read onto the ink, a typed word is written with the logo's own strokes, at the logo's own size:
+   - a letter the logo has: its strokes, the same form first (at the start, in the middle, at the end of a word part), with its own dots;
+   - a letter of the same body (ب ت ث, and ن ي before a join; ع غ; د ذ; ر ز; س ش; ص ض; ط ظ; ح ج خ; ف ق before a join; ى ي at the end):
+     that body, with this letter's dots drawn like the logo's dots;
+   - a letter the logo lacks: the Ruqaa font's letter (option «font»), its centre line drawn with the logo's pen at the logo's letter size,
+     marked as a guess.
+   The hidden-letter tests on the designer's videos found this order: a letter he drew in the same logo predicts him far better than any
+   font (ع 56% against 35%), a letter from another logo does not, and no learnt change of the font's proportions comes close.
+   The letters stand on one baseline, the letters of a word part meet where they join (a short stroke along the line closes a gap), and
+   the gaps between word parts and words are measured on the logo */
+const BODY=(ch,form)=>{const a=AR[ch];if(!a)return'';let f=a[3];const jl=a[0]&&(form==='ini'||form==='med');
+  if(jl&&(f==='noon'||f==='yeh'))f='beh';if(jl&&f==='qaf')f='feh';if(ch==='ة')f='heh';return f;};
+const FORMD=(a,b)=>a===b?0:((a==='ini'||a==='med')===(b==='ini'||b==='med'))?1:3;
+const extent=S=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const s of S)for(const o of sampleStroke(s,2)){x0=Math.min(x0,o.x);x1=Math.max(x1,o.x);y0=Math.min(y0,o.y);y1=Math.max(y1,o.y);}return{x0,y0,x1,y1};};
+/* the logo's letters with their strokes: the body, and the marks with how many dots each holds */
+function letterBank(){const L=st.letters;if(!L||!st.letterLab)return[];const B=L.map(T=>({T,body:[],marks:[]}));
+  for(const s of st.strokes){const r=strokeLetter(s);if(!r)continue;const b=B[L.indexOf(r.L)];if(!b)continue;
+    if(r.mark){const g=sampleStroke(s,2),o=g[g.length>>1],id=st.letterLab[Math.round(o.y-.5)*st.W+Math.round(o.x-.5)],m=r.L.got.find(q=>q.l===id);
+      b.marks.push({s,n:m?m.n:1,above:o.y<r.L.yb});continue;}
+    /* a stroke that runs through several letters (the pen carried on along the baseline) is cut at the letters' cells,
+       each letter keeping its piece plus half a nib past its edges: otherwise the letter the stroke was not voted to has no body */
+    const ov=.5*(st.brush.size||10),g=sampleStroke(s,2),Ls=L.filter(T=>T.line===r.L.line),Lt=g[g.length-1].s||1,inn=(T,q)=>q.x>=T.xl-ov&&q.x<=T.xr+ov;
+    if(Ls.filter(T=>g.some(q=>inn(T,q))).length<2||g.every(q=>inn(r.L,q))){b.body.push(s);continue;}
+    for(const T of Ls){let run=[];const flush=()=>{if(run.length>2&&run[run.length-1].s-run[0].s>=.8*(st.brush.size||10)){
+        const pts=fitCurve(run.map(q=>[q.x,q.y]),Math.max(.6,.08*(st.brush.size||10))),a=run[0].s/Lt,c=run[run.length-1].s/Lt;
+        if(pts.length>=4)B[L.indexOf(T)].body.push({pts,pp:Array.from({length:NP},(_,i)=>+profAt(s.pp,a+(c-a)*i/(NP-1)).toFixed(3)),ang:s.ang,rnd:s.rnd,sz:s.sz,ax:[],v:0,cut:true});}run=[];};
+      for(const q of g){if(inn(T,q))run.push(q);else flush();}flush();}}
+  return B.filter(b=>b.body.length);}
+/* the font's letter at 200 px: its body ink (dots and marks dropped: they are drawn the logo's way) and its centre lines */
+const glyphC=new Map();
+function glyph(ch,form){const fam=HK.opt('font');if(!fam)return null;const key=ch+form;if(glyphC.has(key))return glyphC.get(key);
+  const Z='‍',t=(form==='med'||form==='fin'?Z:'')+ch+(form==='ini'||form==='med'?Z:''),px=200,W=Math.round(px*2.2),H=Math.round(px*2.2),c=mk(W,H),x=ctx2(c);
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';x.font=`${px}px "${fam}"`;x.direction='rtl';x.textAlign='center';x.textBaseline='alphabetic';const base=Math.round(px*1.4);x.fillText(t,W/2,base);
+  const d=x.getImageData(0,0,W,H).data,m=new Uint8Array(W*H);for(let i=0;i<W*H;i++)m[i]=d[i*4]<128?1:0;
+  const lab=comps(m,W,H,1);if(!lab.size.length){glyphC.set(key,null);return null;}const big=Math.max(...lab.size),body=new Uint8Array(W*H);let x0=W,x1=0,y0=H,y1=0;
+  for(let i=0;i<W*H;i++){const l=lab.lab[i];if(l>=0&&lab.size[l]>=.25*big){body[i]=1;const X=i%W,Y=i/W|0;if(X<x0)x0=X;if(X>x1)x1=X;if(Y<y0)y0=Y;if(Y>y1)y1=Y;}}
+  const dt=edt(body,W,H),G=buildGraph(thin(body,W,H),dt,W,H);{const r=[];for(const e of G.edges)for(const p of e.pts)r.push(2*(dt[Math.round(p[1])*W+Math.round(p[0])]||0));r.sort((a,b)=>a-b);G.est=r[r.length>>1]||10;}
+  const lines=chainUp(G).map(q=>toPoly(q,G).pts).filter(P=>{let l=0;for(let i=1;i<P.length;i++)l+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);return l>=.8*G.est;});
+  const o=lines.length?{lines,box:[x0,y0,x1,y1],base,est:G.est}:null;glyphC.set(key,o);return o;}
+const med=v=>{const a=v.filter(Number.isFinite).sort((p,q)=>p-q);return a.length?a[a.length>>1]:null;};
+/* o.fontOnly: every letter from the font, at the logo's measures (what the logo's own letters are measured against) */
+function composeWord(text,o={}){
+  const bank=letterBank(),sz=st.brush.size||10,lines=parseText(text),rows=[];if(!lines.length)return null;
+  if(!bank.length)return{strokes:[],rows,note:'لم تُقرأ حروف الشعار بعد: اكتب نص الشعار أولًا.'};
+  /* the logo's measures: its letter height, the gaps between word parts and between words, where its dots sit */
+  const hgt=med(bank.map(b=>b.T.box[3]-b.T.box[1]))||4*sz,gapP=[],gapW=[];
+  const Ls=st.letters;for(let i=0;i+1<Ls.length;i++){const a=Ls[i],b=Ls[i+1];if(a.line!==b.line||AR[a.ch]&&AR[a.ch][0]&&a.word===b.word&&a.form!=='fin'&&a.form!=='iso')continue;
+    const g=a.box[0]-b.box[2];if(g>-sz&&g<6*sz)(a.word===b.word?gapP:gapW).push(g);}
+  const gp=Math.max(.2*sz,Math.min(3*sz,med(gapP)??.8*sz)),gw=Math.max(gp+sz,med(gapW)??Math.max(2*gp,1.6*sz));
+  const dA=[],dB=[];for(const b of bank){const e=extent(b.body);for(const m of b.marks){const f=extent([m.s]),cy=(f.y0+f.y1)/2;(m.above?dA:dB).push(m.above?cy-e.y0:cy-e.y1);}}
+  const offA=med(dA)??-.9*sz,offB=med(dB)??.9*sz;
+  const proto=n=>{let p=null;for(const b of bank)for(const m of b.marks)if(m.n===n&&!p)p=m.s;return p;};
+  const dot1=proto(1)||(()=>{const nb=nib(st.brush),L=.45*sz;return{pts:[[-nb.vx*L/2,-nb.vy*L/2],[-nb.vx*L/6,-nb.vy*L/6],[nb.vx*L/6,nb.vy*L/6],[nb.vx*L/2,nb.vy*L/2]],pp:Array(NP).fill(1),v:0};})();
+  const centred=s=>{const e=extent([s]);return shiftS(s,[-(e.x0+e.x1)/2,-(e.y0+e.y1)/2]);};
+  const dotsAt=(n,cx,cy)=>{const p=proto(n);if(p)return[shiftS(centred(p),[cx,cy])];const d=centred(dot1),sp=Math.max(.9*sz,(extent([d]).x1-extent([d]).x0)*1.3);
+    if(n===1)return[shiftS(d,[cx,cy])];if(n===2)return[shiftS(d,[cx+sp/2,cy]),shiftS(d,[cx-sp/2,cy])];return[shiftS(d,[cx+sp/2,cy]),shiftS(d,[cx-sp/2,cy]),shiftS(d,[cx,cy-sp*.85])];};
+  const hamza=(()=>{for(const b of bank)if(b.T.ch==='ء')return b.body[0];for(const b of bank)if(b.T.marks.some(m=>m.ch==='ء'))for(const m of b.marks)return m.s;return null;})();
+  /* the font's size against the logo's: the letters the logo has, measured in both */
+  const kf=med(bank.map(b=>{const g=glyph(b.T.ch,b.T.form);return g?(b.T.box[3]-b.T.box[1])/Math.max(1,g.box[3]-g.box[1]):NaN;}))??(()=>{const g=glyph('ب','iso');return g?.5*hgt/Math.max(1,g.box[3]-g.box[1]):null;})();
+  const out=[];let y=0;const lineH=Math.max(2.4*hgt,hgt+6*sz);
+  lines.forEach(words=>{let cur=0;
+    words.forEach((parts,wi)=>{if(wi)cur-=gw;parts.forEach((P,pi)=>{if(pi)cur-=gp;let prev=null;
+      P.forEach(N=>{
+        let best=null,bv=1e9;for(const b of o.fontOnly?[]:bank){const T=b.T;let v;
+          if(T.ch===N.ch)v=FORMD(T.form,N.form);else if(BODY(T.ch,T.form)&&BODY(T.ch,T.form)===BODY(N.ch,N.form))v=4+FORMD(T.form,N.form);else continue;
+          if(!!T.lamAlef!==!!N.lamAlef)v+=2;if(v<bv){bv=v;best=b;}}
+        let S=[],kind,from='',adv,e;
+        if(best){const T=best.T,d=[cur-T.xr,y-T.yb];S=best.body.map(s=>Object.assign(shiftS(s,d),{src:'logo'}));kind=T.ch===N.ch?(bv===0?'same':'form'):'family';from=T.ch;adv=Math.max(.3*sz,T.xr-T.xl);e=extent(S);
+          const exact=T.ch===N.ch;
+          if(exact)for(const m of best.marks)S.push(Object.assign(shiftS(m.s,d),{src:'logo'}));
+          else if(N.dots){const cx=(e.x0+e.x1)/2,cy=N.side==='a'?e.y0+offA:e.y1+offB;for(const t of dotsAt(N.dots,cx,cy))S.push(Object.assign(t,{src:'dots'}));}
+          if(!exact&&N.marks.some(m=>m.ch==='ء')&&hamza){const c=centred(hamza);S.push(Object.assign(shiftS(c,[(e.x0+e.x1)/2,N.marks.find(m=>m.ch==='ء').side==='a'?e.y0+offA:e.y1+offB]),{src:'dots'}));}}
+        else{const g=kf?glyph(N.ch,N.form):null;
+          if(!g){rows.push({ch:N.ch,kind:'none'});return;}
+          kind='guess';const k=kf,dx=cur-g.box[2]*k,dy=y-g.base*k;
+          S=g.lines.map(Pl=>{const Q=Pl.map(p=>[p[0]*k+dx,p[1]*k+dy]);const pts=fitCurve(Q,Math.max(.6,.08*sz));return pts.length>=4?{pts,pp:Array(NP).fill(1),ang:null,rnd:null,sz:null,ax:[],v:0,src:'guess'}:null;}).filter(Boolean);
+          adv=(g.box[2]-g.box[0])*k;e=extent(S);
+          if(N.dots){const cx=(e.x0+e.x1)/2,cy=N.side==='a'?e.y0+offA:e.y1+offB;for(const t of dotsAt(N.dots,cx,cy))S.push(Object.assign(t,{src:'dots'}));}}
+        /* the join: the last letter leaves the line where this one comes in; a gap between them is closed along the line */
+        if(prev&&S.length){const near=(A,f)=>{let b=null;for(const s of A){if(s.src==='dots')continue;for(const o of sampleStroke(s,2))if(Math.abs(o.y-y)<=1.2*sz&&(!b||f(o,b)))b=o;}return b;};
+          const ex=near(prev,(o,b)=>o.x<b.x),en=near(S,(o,b)=>o.x>b.x);
+          if(ex&&en&&ex.x-en.x>.35*sz&&ex.x-en.x<8*sz){const a=[ex.x,ex.y],c=[en.x,en.y];out.push({pts:[a,[a[0]+(c[0]-a[0])/3,a[1]+(c[1]-a[1])/3],[a[0]+2*(c[0]-a[0])/3,a[1]+2*(c[1]-a[1])/3],c],pp:Array(NP).fill(1),ang:null,rnd:null,sz:null,ax:[],v:0,src:'join'});}}
+        out.push(...S);rows.push({ch:N.ch,kind,from});cur-=adv;prev=AR[N.ch]&&AR[N.ch][0]&&(N.form==='ini'||N.form==='med')?S:null;});});});
+    y+=lineH;});
+  if(!out.length)return{strokes:[],rows,note:'لم يُكتب شيء.'};
+  const E=extent(out),mg=Math.round(1.5*sz+12),W=Math.ceil(E.x1-E.x0+2*mg),H=Math.ceil(E.y1-E.y0+2*mg);
+  const strokes=out.map(s=>Object.assign(shiftS(s,[mg-E.x0,mg-E.y0]),{src:s.src}));
+  return{strokes,W,H,rows,base:mg-E.y0};}
 function order(S,lab){
   const B=st.bands&&st.bands.length?st.bands:[{y0:0,y1:st.H,ltr:false}];
   const info=S.map(s=>{const P=s.pts;let mx=-1e9,mn=1e9,len=0;for(const q of P){mx=Math.max(mx,q[0]);mn=Math.min(mn,q[0]);}for(let i=3;i<P.length;i+=3)len+=V.len(V.sub(P[i],P[i-3]));
@@ -1108,7 +1198,7 @@ function fixMeasure(d,O,W,H){
 const fixV=f=>f.iouF??f.iou;
 
 /* ---------- undo, editing ---------- */
-const pack=s=>({pts:s.pts,pp:s.pp,...(s.ang!=null?{ang:s.ang}:{}),...(s.rnd!=null?{rnd:s.rnd}:{}),...(s.sz!=null?{sz:s.sz}:{}),...(s.ax&&s.ax.length?{ax:s.ax}:{})}),unpack=s=>({pts:s.pts,pp:s.pp,ang:s.ang??null,rnd:s.rnd??null,sz:s.sz??null,ax:s.ax||[],v:0});
+const pack=s=>({pts:s.pts,pp:s.pp,...(s.ang!=null?{ang:s.ang}:{}),...(s.rnd!=null?{rnd:s.rnd}:{}),...(s.sz!=null?{sz:s.sz}:{}),...(s.ax&&s.ax.length?{ax:s.ax}:{}),...(s.src?{src:s.src}:{})}),unpack=s=>({pts:s.pts,pp:s.pp,ang:s.ang??null,rnd:s.rnd??null,sz:s.sz??null,ax:s.ax||[],v:0,...(s.src?{src:s.src}:{})});
 /* a stroke the pressure kept thin (a fatha, a hairline) is, with a fixed nib, a stroke of its own smaller brush, as in Illustrator */
 function pressToSize(on){for(const s of st.strokes){
   if(!on){const q=s.pp.slice().sort((a,b)=>a-b),m=q[q.length>>1];s._sz0=s.sz??null;if(Math.abs(m-1)>.15)s.sz=+((s.sz||1)*m).toFixed(3);}
@@ -1303,5 +1393,5 @@ function runAnalysis(gt){
       if(!cx)await copyStep();st.inRun=false;HK.method();HK.done(t0,cx);}
     catch(err){st.inRun=false;console.error(err);status('تعذّر التحليل: '+err.message);}},30);
 }
-return{hooks:HK,D2R,NP,mk,ctx2,st,V,bq,bq1,bq2,segs,chord,genBez,maxErr,reparam,fitCubic,fitCurve,nib,sup,wModel,profAt,sampleStroke,strokeD,spineD,binarize,comps,keepLogo,prep,latinLines,coverage,isoLoops,setMask,edt,thin,buildGraph,endDir,chainUp,trim,smooth,resample,toPoly,splitCusps,bil,occ,march,widthSamples,nibBins,nibEval,fitBins,fitNib,fitNibW,extendEnd,binPP,fillNaN,makeStroke,fitMarks,letterCells,AR,HARAKA,ABOVE,handNote,FORMW,formW,parseText,readLetters,strokeLetter,textOrder,applyText,order,analyze,BR,strokePath,cl,evC,rgC,rasterFixed,EXA,covCache,hF,hI,cvS,strokeCov,renderCov,renderMask,counts,iouHalf,measure,scorer,rotAbout,strokeLen,renode,mergeAt,dfC,strokeDiff,simplify,straighten,smoothJoints,steadyStroke,snapAngles,bend,ripple,LAM,MU,KN,LEASH_P,LEASH_F,BTOL,FIXGAP,PREF,PRATIO,FIXPREF,optStroke,refine,BV,bump,cacheM,geo,guides,traceLoops,fitLoop,fixShape,fixMeasure,fixV,pack,unpack,pressToSize,unifyBrushes,limitBrushes,guardBrushes,brushes,strokeRole,ENGINE,proj,METHODS,grab,put,pressKind,chooseMethod,toFixed,shiftS,copyShift,copyOf,copyIdx,inkMatch,findRepeats,REP_INK,iouNow,iouBoth,copyRepeats,copyStep,runAnalysis};
+return{hooks:HK,D2R,NP,mk,ctx2,st,V,bq,bq1,bq2,segs,chord,genBez,maxErr,reparam,fitCubic,fitCurve,nib,sup,wModel,profAt,sampleStroke,strokeD,spineD,binarize,comps,keepLogo,prep,latinLines,coverage,isoLoops,setMask,edt,thin,buildGraph,endDir,chainUp,trim,smooth,resample,toPoly,splitCusps,bil,occ,march,widthSamples,nibBins,nibEval,fitBins,fitNib,fitNibW,extendEnd,binPP,fillNaN,makeStroke,fitMarks,letterCells,AR,HARAKA,ABOVE,handNote,FORMW,formW,parseText,readLetters,strokeLetter,textOrder,applyText,letterBank,glyph,composeWord,order,analyze,BR,strokePath,cl,evC,rgC,rasterFixed,EXA,covCache,hF,hI,cvS,strokeCov,renderCov,renderMask,counts,iouHalf,measure,scorer,rotAbout,strokeLen,renode,mergeAt,dfC,strokeDiff,simplify,straighten,smoothJoints,steadyStroke,snapAngles,bend,ripple,LAM,MU,KN,LEASH_P,LEASH_F,BTOL,FIXGAP,PREF,PRATIO,FIXPREF,optStroke,refine,BV,bump,cacheM,geo,guides,traceLoops,fitLoop,fixShape,fixMeasure,fixV,pack,unpack,pressToSize,unifyBrushes,limitBrushes,guardBrushes,brushes,strokeRole,ENGINE,proj,METHODS,grab,put,pressKind,chooseMethod,toFixed,shiftS,copyShift,copyOf,copyIdx,inkMatch,findRepeats,REP_INK,iouNow,iouBoth,copyRepeats,copyStep,runAnalysis};
 })();
