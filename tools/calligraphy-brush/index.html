@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>فرشاة الشعار الخطية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Readex+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:"FSH Ruqaa";src:url(fonts/aref-ruqaa-arabic-400.woff2) format("woff2");font-display:block}
+/* VOICE everyday craft tool: calm, exact, like a calligrapher's desk
+   IDEA a FontLab / Illustrator brush workspace: white paper canvas with the nib dialog beside it
+   PICTURE the live canvas re-drawing the logo stroke by stroke, nib at the pen tip, match score on top
+   COLOUR white paper; deep plum ink from the Maghzal work; brass accent; same idea at night on plum-black
+   TYPE Aref Ruqaa for the title, Readex Pro for every control
+   LAYOUT laptop: canvas two-thirds, brush dialog column beside; phone: title, canvas, transport, panels */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#150b14);--ink:light-dark(#1d1219,#f3e9f0);--mut:light-dark(#6b5865,#b9a6b4);--pan:light-dark(#f7f2f6,#221420);--line:light-dark(#e3d7e0,#3b2638);--plum:light-dark(#4f1f47,#e3b6d9);--brass:light-dark(#9a6326,#e2ad6b);--on:light-dark(#ffffff,#1a0f18)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Readex Pro",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1320px;margin:auto;padding-inline:max(4vw,16px)}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding-block:22px 14px}
+h1{font:700 clamp(34px,5vw,50px)/1.05 "Aref Ruqaa",serif;margin:0;color:var(--plum)}
+.lede{margin:6px 0 0;color:var(--mut);max-width:64ch}
+.acts,.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,.btn,select{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--pan);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button:hover,.btn:hover{border-color:var(--plum)}
+button:focus-visible,.btn:focus-within,select:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.pri{background:var(--plum);color:var(--on);border-color:var(--plum)}
+button[aria-pressed=true]{background:color-mix(in srgb,var(--plum) 18%,var(--pan));border-color:var(--plum)}
+.work{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:18px;padding-bottom:28px}
+.stage{display:flex;flex-direction:column;gap:10px}
+.cv{position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;height:clamp(260px,50vh,620px);touch-action:none}
+.cv canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.hud{position:absolute;top:10px;inset-inline-start:10px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.chip{background:#ffffffe6;color:#2a1d26;border:1px solid #e6dde3;border-radius:9px;padding:3px 10px;font-size:14px}
+.chip b{font-size:20px;color:#4f1f47}
+.legend{position:absolute;bottom:10px;inset-inline-start:10px;font-size:13px;color:#3a2b35;background:#ffffffe6;border-radius:8px;padding:3px 10px;display:none}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-inline:8px 4px;vertical-align:-1px}
+.status{color:var(--mut);font-size:14px;min-height:22px}
+.side{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{font-size:17px;margin:0 0 8px;font-weight:600}
+.row{display:grid;grid-template-columns:5.6em minmax(0,1fr) 5em;gap:8px;align-items:center;margin:4px 0}
+.row label{font-size:14px}
+input[type=range]{accent-color:var(--plum);width:100%;height:32px;margin:0}
+input[type=number]{width:100%;min-height:38px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 6px;font:16px "Readex Pro",sans-serif;direction:ltr;text-align:center}
+.nib{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center}
+.nib svg{width:150px;height:150px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.fitline{font-size:14px;color:var(--mut);margin:0}
+.fitline b{color:var(--ink);font-weight:600}
+.chk{display:flex;gap:8px;align-items:center;min-height:36px;font-size:15px}
+.chk input{width:20px;height:20px;accent-color:var(--plum)}
+.toggles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px}
+.pp{width:100%;height:84px;background:var(--bg);border:1px solid var(--line);border-radius:10px;touch-action:none;display:block}
+.small{font-size:13px;color:var(--mut)}
+.dg{width:100%;border-collapse:collapse;font-size:14px;margin:4px 0 6px}.dg td{padding:3px 2px;border-bottom:1px solid #eee5ea}.dg td.num{text-align:left}
+.busy{background:#fff4dc;border:1px solid #edd49a;border-radius:8px;padding:6px 9px;font-size:13px;margin:0 0 8px}
+.num{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+textarea{width:100%;min-height:90px;font:12px/1.4 ui-monospace,Menlo,monospace;direction:ltr;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:8px}
+.ill{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0;text-align:center}
+.ill div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 4px}
+.ill b{display:block;font-size:20px;color:var(--plum);direction:ltr}
+.ill span{font-size:13px;color:var(--mut)}
+.learn{background:var(--plum);color:var(--on);padding-block:clamp(28px,4vw,56px)}
+.learn h2{font:700 clamp(30px,4vw,44px)/1.1 "Aref Ruqaa",serif;margin:0 0 6px}
+.learn .lede{color:color-mix(in srgb,var(--on) 78%,transparent)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:20px}
+.cols article{background:color-mix(in srgb,var(--on) 8%,transparent);border:1px solid color-mix(in srgb,var(--on) 18%,transparent);border-radius:14px;padding:16px}
+.cols h3{margin:0 0 6px;font-size:18px}
+.cols p,.cols li{font-size:15px;margin:0 0 6px}
+.cols ol{padding-inline-start:20px;margin:0}
+.cols table{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}.cols th,.cols td{padding:4px 3px;border-bottom:1px solid color-mix(in srgb,var(--on) 18%,transparent);text-align:start;vertical-align:top}.cols th{font-weight:600}
+.cols .wide{grid-column:1/-1}.cols .wide ul{columns:2 300px;column-gap:24px;margin:0;padding-inline-start:20px}.cols .wide li{break-inside:avoid}
+.f{direction:ltr;display:block;text-align:center;font:15px ui-monospace,Menlo,monospace;background:color-mix(in srgb,var(--on) 12%,transparent);border-radius:8px;padding:6px;margin:8px 0;overflow-wrap:anywhere}
+footer{padding-block:18px;color:var(--mut);font-size:13px}
+.steps{margin:0;padding-inline-start:22px}.steps>li{margin:0 0 10px;font-size:14.5px}.steps>li>b:first-child{color:var(--plum)}
+.cbo{direction:ltr;text-align:left;background:#323232;color:#e9e9e9;border-radius:9px;padding:0 10px 9px;font:12px/1.4 -apple-system,"Segoe UI",Roboto,sans-serif;margin:6px 0;box-shadow:0 2px 10px #0003;overflow:hidden}
+.cbo .t{background:#dcdcdc;color:#2c2c2c;font-weight:600;text-align:center;margin:0 -10px 8px;padding:3px 0;font-size:11.5px}
+.cbo .nm{display:grid;grid-template-columns:auto minmax(0,1fr) 46px;gap:6px;align-items:center;margin-bottom:6px}
+.cbo .nm span,.cbo .r span{color:#b9b9b9;text-align:right}.cbo .nm b{background:#1f1f1f;border-radius:3px;padding:1px 5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cbo svg{width:46px;height:46px;background:#fff;border-radius:3px;display:block}
+.cbo .r{display:grid;grid-template-columns:5.6em 4.6em 4.8em minmax(0,1fr);gap:4px;align-items:center;margin:3px 0}
+.cbo .r b{background:#1f1f1f;border-radius:3px;padding:1px 5px;font-weight:500;white-space:nowrap}.cbo .r em{font-style:normal;background:#474747;border-radius:3px;padding:1px 5px;white-space:nowrap}
+.cbo .r i{font-style:normal;color:#9a9a9a;white-space:nowrap;font-size:11px}.cbo .u{color:#b9b9b9;margin-top:5px;direction:rtl;text-align:right;font:12.5px "Readex Pro",sans-serif}
+.sk{margin:4px 0 0;padding:0;list-style:none;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.sk li{display:grid;grid-template-columns:2.1em minmax(0,1fr);gap:6px;align-items:start;padding:5px 8px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13.5px}
+.sk li:last-child{border-bottom:0}.sk li:hover,.sk li[aria-current=true]{background:color-mix(in srgb,var(--plum) 10%,var(--bg))}
+.sk .lt{color:#b03c3c;font-size:15px}
+.sk li>b{display:inline-grid;place-items:center;min-width:1.8em;height:1.8em;border-radius:50%;color:#fff;font-size:12px}
+.sk small{color:var(--mut)}
+@media(max-width:940px){.work{grid-template-columns:minmax(0,1fr)}.side{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}}
+@media(max-width:600px){.nib{grid-template-columns:120px minmax(0,1fr)}.nib svg{width:120px;height:120px}button,.btn,select{padding:0 11px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div>
+    <h1>فرشاة الشعار الخطية</h1>
+    <p class="lede">ارفع شعارًا مكتوبًا بالقلم، فتستخرج الأداة سنّ الفرشاة الخطية (الزاوية والاستدارة والحجم) ومسار كل ضربة، ثم تعيد رسمه ضربةً ضربة كما في FontLab وIllustrator.</p>
+  </div>
+  <div class="acts">
+    <label class="btn pri" for="file">ارفع شعارًا<input id="file" type="file" accept="image/*" hidden></label>
+    <button id="demo" type="button">الشعار التجريبي</button>
+  </div>
+</header>
+
+<main class="wrap work">
+  <section class="stage" aria-label="لوحة الرسم">
+    <div class="cv" id="cvbox">
+      <canvas id="cv" aria-label="الشعار مرسومًا بالفرشاة"></canvas>
+      <div class="hud"><span class="chip">التطابق <b id="iou" class="num">—</b></span><span class="chip">ضمن 1px <b id="tol" class="num">—</b></span><span class="chip" title="ما تعطيه المسارات حين تُلصق في Illustrator بفرشاة خطية ثابتة: Illustrator لا ينقل الضغط">في Illustrator <b id="iouI" class="num">—</b></span><span class="chip" id="cnt">—</span></div>
+      <div class="legend" id="legend"><i style="background:#1c1c1c"></i>متطابق<i style="background:#d8432b"></i>ناقص من الرسم<i style="background:#2b6ed8"></i>زائد عن الأصل</div>
+    </div>
+    <div class="bar">
+      <button id="play" type="button" class="pri">▶ ارسم</button>
+      <button id="prev" type="button" aria-label="الضربة السابقة">→ السابقة</button>
+      <button id="next" type="button" aria-label="الضربة التالية">التالية ←</button>
+      <select id="speed" aria-label="سرعة الرسم"><option value=".5">بطيء</option><option value="1" selected>عادي</option><option value="2">سريع</option><option value="4">سريع جدًا</option></select>
+      <span style="flex:1"></span>
+      <button id="mEdit" type="button" aria-pressed="true">تحريك النقاط</button>
+      <button id="mPen" type="button" aria-pressed="false">قلم: ضربة جديدة</button>
+      <button id="undo" type="button" aria-label="تراجع">↶</button>
+      <button id="redo" type="button" aria-label="إعادة">↷</button>
+    </div>
+    <div class="status" id="status" role="status"></div>
+  </section>
+
+  <aside class="side">
+    <section class="card">
+      <h2>إعدادات الفرشاة الخطية</h2>
+      <div class="nib">
+        <svg id="nibsvg" viewBox="0 0 160 160" aria-label="شكل السن ومخطط السُّمك حسب اتجاه الحركة"></svg>
+        <div>
+          <p class="fitline">المستخرج من الشعار:<br><b id="fitv" class="num">—</b></p>
+          <p class="fitline" id="gtline" hidden>الفرشاة الحقيقية للشعار التجريبي:<br><b id="gtv" class="num"></b></p>
+        </div>
+      </div>
+      <div class="row"><label for="ang">الزاوية</label><input type="range" id="ang" min="-90" max="90" step=".5"><input type="number" id="angN" min="-90" max="90" step=".5" aria-label="الزاوية بالدرجات"></div>
+      <div class="row"><label for="rnd">الاستدارة %</label><input type="range" id="rnd" min="2" max="100" step="1"><input type="number" id="rndN" min="2" max="100" step="1" aria-label="الاستدارة بالمئة"></div>
+      <div class="row"><label for="siz">الحجم px</label><input type="range" id="siz" min="2" max="160" step=".5"><input type="number" id="sizN" min="1" max="400" step=".5" aria-label="الحجم بالبكسل"></div>
+      <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="method">طريقة الرسم</label><select id="method"><option value="fixed">قلم خطّي ثابت: ما يرسمه Illustrator فعلًا («شاي»، «هلا»، «مكة»)</option><option value="auto" selected>تلقائي: الأدق على الشاشة (قد يستعمل الضغط)</option><option value="press">قلم خطّي بالضغط (Illustrator بقلم لوحي)</option><option value="round">فرشاة أكثر استدارة بالضغط («مغزل»، «كالا»، الآيباد)</option><option value="mono">قلم دائري أحادي السمك («جلمود»)</option></select></div>
+      <p class="small" id="methodv"></p>
+      <label class="chk"><input type="checkbox" id="press"> الضغط (Size: Pressure): كل ضربة ترقّ وتغلظ على طولها</label>
+      <label class="chk"><input type="checkbox" id="perAng"> زاوية سنّ خاصة لكل ضربة (عند تحسين الدقة)</label>
+      <label class="chk"><input type="checkbox" id="copyRep" checked> انسخ الأجزاء المتكررة كما يفعل المصمم (السحب مع Alt): تُرسم الضربة مرة وتُنسخ إلى كل مكان يتكرر فيه حبرها، ولا تُنسخ إلا إن لم ينقص التطابق</label>
+      <div class="bar"><button id="refine" type="button">تحسين الدقة</button><button id="reanal" type="button">إعادة التحليل</button></div>
+    </section>
+
+    <section class="card" id="stepsCard">
+      <h2>خطوات المصمم لهذا الشعار</h2>
+      <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="text">نص الشعار</label><input id="text" type="text" dir="rtl" lang="ar" autocomplete="off" placeholder="مثل: أوسان"></div>
+      <label class="chk"><input type="checkbox" id="hand"> ارسم حرفًا حرفًا كما في الفيديو: كل حرف ضرباته، ويبدأ الحرف التالي فوق نهاية السابق</label>
+      <p class="small" id="textv">اكتبه لتعرف الأداة حروفه: تُسمّى كل ضربة بحرفها وتُرتّب كما يكتبها الخطاط، ونقاط الكلمة بعدها. الرسم نفسه لا يتغير.</p>
+      <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="nword">كلمة جديدة</label><input id="nword" type="text" dir="rtl" lang="ar" autocomplete="off" placeholder="مثل: بناء"></div>
+      <div class="bar"><button id="nwGo" type="button">اكتبها بخط هذا الشعار</button><button id="nwBack" type="button" hidden>رجوع إلى الشعار</button></div>
+      <p class="small" id="nwv">بعد أن يُرسم الشعار ويُكتب نصه، اكتب كلمة أخرى: تُكتب بضربات الشعار نفسها وقلمه وحجم حروفه. الحرف الذي ليس في الشعار يُؤخذ من عائلته فيه (ب ← ت، ع ← غ…) مع نقاطه بأسلوب نقاط الشعار، وما لا عائلة له يُرسم من خط الرقعة بقلم الشعار ويظهر برتقاليًا: هو تخمين، فعدّله أو ارسمه.</p>
+      <div id="stepsBody"><p class="small">ارفع شعارًا لتظهر خطوات رسمه: الفرش التي ينشئها المصمم، ثم الضربات بالترتيب.</p></div>
+    </section>
+
+    <section class="card" id="dgCard">
+      <h2>التشخيص: ماذا تعني الأرقام</h2>
+      <p class="busy" id="dgBusy" hidden>⏳ التحسين جارٍ: الأرقام ليست نهائية بعد، انتظر كلمة «جاهز».</p>
+      <div id="dgBody"><p class="small">ارفع شعارًا لتظهر الأرقام.</p></div>
+      <label class="chk"><input type="checkbox" id="vWorst"> أظهر أضعف المواضع على اللوحة</label>
+      <div class="bar"><button id="dgVideo" type="button">ارسم بسنّ ثابت بلا ضغط</button></div>
+    </section>
+
+    <section class="card">
+      <h2>العرض</h2>
+      <div class="toggles">
+        <label class="chk"><input type="checkbox" id="vOrig" checked> الأصل تحت الرسم</label>
+        <label class="chk"><input type="checkbox" id="vSpine" checked> المسار والنقاط</label>
+        <label class="chk"><input type="checkbox" id="vInk"> تعبئة نهائية</label>
+        <label class="chk"><input type="checkbox" id="vDiff"> مقارنة بالأصل</label>
+        <label class="chk"><input type="checkbox" id="vGuide" checked> خطوط الإرشاد</label>
+        <label class="chk"><input type="checkbox" id="vCells" checked> حدود الحروف</label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>التصحيح النهائي (كما في FontLab)</h2>
+      <p class="small">بعد الرسم بالفرشاة يحوّل المصمم الضربات إلى أشكال (Expand Appearance) ثم يصحّح النقاط على حواف الأصل واحدة واحدة. هنا يحدث ذلك آليًا: تُضبط حافة الرسم على حافة الأصل في حدود المدى الذي تختاره، وتبقى الزوايا المقصوصة حادة.</p>
+      <div class="row"><label for="fxR">مدى التصحيح %</label><input type="range" id="fxR" min="0" max="100" step="1" value="60"><input type="number" id="fxRN" min="0" max="100" step="1" value="60" aria-label="أقصى مسافة يتحرك إليها الحد، بالمئة من حجم الفرشاة"></div>
+      <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="fxQ">المنحنيات</label><select id="fxQ"><option value=".5" selected>أعلى تطابق</option><option value=".75">متوازن</option><option value="1.3">أقل عدد من النقاط</option></select></div>
+      <label class="chk"><input type="checkbox" id="fxGap"> إكمال الأجزاء التي لم تصلها الفرشاة (مثل المصمم حين يضيف قطعة)</label>
+      <label class="chk"><input type="checkbox" id="vFix"> عرض الشكل المصحّح ونقاطه</label>
+      <p class="fitline">تطابق الشكل المصحّح: <b id="fxIou" class="num">—</b> <span id="fxN" class="small"></span></p>
+      <div class="bar"><button id="cFix" type="button">نسخ SVG المصحّح</button></div>
+    </section>
+
+    <section class="card" id="selcard">
+      <h2 id="selh">الضربة المحددة</h2>
+      <div id="selbody">
+        <p class="small" id="selhint">اضغط على ضربة في اللوحة لتحديدها وسحب نقاطها ومقابضها، أو اختر «قلم» وارسم ضربة جديدة بإصبعك أو بالفأرة.</p>
+        <div id="seltools" hidden>
+          <p class="small" style="margin:0 0 4px">الضغط على طول الضربة (اسحب الأعمدة):</p>
+          <svg class="pp" id="pp" viewBox="0 0 200 64" preserveAspectRatio="none"></svg>
+          <div class="small" style="display:flex;justify-content:space-between"><span>البداية</span><span>النهاية</span></div>
+          <p class="small" style="margin:10px 0 2px">فرشاة هذه الضربة: المصمم يغيّر الزاوية أو الاستدارة أو الحجم لبعض الضربات.</p>
+          <div class="row"><label for="sAng">الزاوية</label><input type="range" id="sAng" min="-90" max="90" step=".5"><input type="number" id="sAngN" min="-90" max="90" step=".5" aria-label="زاوية هذه الضربة بالدرجات"></div>
+          <div class="row"><label for="sRnd">الاستدارة %</label><input type="range" id="sRnd" min="2" max="100" step="1"><input type="number" id="sRndN" min="2" max="100" step="1" aria-label="استدارة هذه الضربة بالمئة"></div>
+          <div class="row"><label for="sSz">الحجم %</label><input type="range" id="sSz" min="30" max="200" step="1"><input type="number" id="sSzN" min="30" max="200" step="1" aria-label="حجم هذه الضربة نسبةً إلى حجم الفرشاة"></div>
+          <div class="bar"><button id="sAngR" type="button">مثل الفرشاة الرئيسية</button><span class="small" id="sAngT"></span></div>
+          <div class="bar" style="margin-top:8px"><button id="sUp" type="button">تقديم</button><button id="sDown" type="button">تأخير</button><button id="sRev" type="button">عكس الاتجاه</button><button id="sDel" type="button">حذف</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>القيم لنافذة Calligraphic Brush</h2>
+      <div class="row" style="grid-template-columns:auto minmax(0,1fr)"><label for="mm">عرض الشعار عند التنفيذ (مم)</label><input type="number" id="mm" value="100" min="1" step="1"></div>
+      <div class="ill"><div><b id="iA">—</b><span>Angle</span></div><div><b id="iR">—</b><span>Roundness</span></div><div><b id="iS">—</b><span>Size</span></div></div>
+      <p class="small" id="angs" hidden></p>
+      <div class="bar">
+        <button id="cOut" type="button">نسخ SVG المُعبّأ</button>
+        <button id="cSpn" type="button">نسخ المسارات فقط</button>
+        <button id="cJson" type="button">نسخ المشروع</button>
+        <button id="lJson" type="button">تحميل مشروع ملصق</button>
+      </div>
+      <p class="small" id="outmsg">المسارات فقط تُلصق في Illustrator ثم تُطبَّق عليها الفرشاة بالقيم أعلاه، كما في الفيديو.</p>
+      <textarea id="out" aria-label="النص المنسوخ أو مشروع للتحميل" placeholder="يظهر هنا ما تنسخه، ويمكنك لصق مشروع JSON هنا ثم الضغط على «تحميل مشروع ملصق»."></textarea>
+    </section>
+  </aside>
+</main>
+
+<section class="learn">
+  <div class="wrap">
+    <h2>ما تعلّمته الأداة من الفيديوهات</h2>
+    <p class="lede">الخط في هذه الشعارات لا يُرسم كأشكال مغلقة، بل كمسار رفيع واحد لكل ضربة يمشي عليه سنّ قلم مائل. السُّمك يأتي من اتجاه الحركة وحده.</p>
+    <div class="cols">
+      <article class="wide">
+        <h3>يد المصمم: من أين يبدأ كل حرف (من الفيديوهات)</h3>
+        <p>هكذا رسم المصمم كل حرف بأداة Paintbrush، كما ظهر في الفيديوهات الخمسة الأخيرة والسابقة:</p>
+        <ul>
+          <li><b>ا الألف:</b> ضربة واحدة من رأسها نازلة. وإذا اتصلت بما قبلها («سا» في «شاي») جاء القلم على السطر ثم صعد إليها في الضربة نفسها.</li>
+          <li><b>ل اللام:</b> قائمة من الأعلى نازلة، ينعطف أسفلها يمينًا فيدخل في الحرف السابق. هي ضربة وحدها تتراكب مع الوصلة («هلا»، «على»).</li>
+          <li><b>لا:</b> اللام نازلة، ثم الألف ضربة مائلة من أعلى اليسار حتى ملتقاهما، ثم قاعدة قصيرة («هلا»).</li>
+          <li><b>س ش:</b> من اليمين: السنّ الأولى نزولًا، ثم السنّان التاليتان صعودًا ونزولًا، ثم المدّة الطويلة، كلها في ضربة واحدة («شاي»). نقاط الشين بعد الكلمة: شرطة مكان نقطتين، ومعيّن فوقها.</li>
+          <li><b>ي ى في آخر الكلمة:</b> ضربة وحدها من رأسها: عقفة صغيرة، ثم نزول إلى اليسار، ثم ذيل يعود تحت السطر إلى اليمين («شاي»، والكأس الكبيرة في «على»).</li>
+          <li><b>هـ في أول الكلمة:</b> ضربة واحدة كالرقم 8: تبدأ أعلى اليسار، تمشي يمينًا ونزولًا، تلتفّ يسارًا وتصعد، تعبر نازلة إلى اليمين، ثم تخرج على السطر إلى اليسار («هلا»).</li>
+          <li><b>ع:</b> الرأس أولًا عقفة صغيرة، ثم الجسم («على»). وفي «عدن» الذيل ضربة وحدها يجرّبها المصمم مرارًا: يحرّكها، يكبّرها، يحذفها، ثم يعيد رسمها أطول تحت الكلمة.</li>
+          <li><b>ص:</b> الرأس حلقة واحدة: تبدأ أسفل اليسار بخط رفيع يصعد على ميل السن، تمرّ فوقًا غليظة، ثم تُغلق («صنعاء»).</li>
+          <li><b>بـ في أول الكلمة:</b> سنّ قصيرة نازلة، ثم على السطر («بِشت»).</li>
+          <li><b>ـت في آخر الكلمة:</b> طرف قصير صاعد في آخر المدّة، ونقطتاه شرطة واحدة («شات»).</li>
+          <li><b>و:</b> الرأس، ثم الذيل في الضربة نفسها («أوسان»).</li>
+          <li><b>ن:</b> الكأس ضربة، ونقطتها بعدها («أوسان»).</li>
+          <li><b>مـ ك ة:</b> في «مكة» الميم حلقة صغيرة، وكل مائلة من الكاف ضربة على خط إرشاد مائل، وشرطة الكاف الأفقية ضربة وحدها، والتاء المربوطة ضربة واحدة.</li>
+          <li><b>النقاط والحركات:</b> بعد الحرف أو بعد الكلمة كلها. النقطة دفعة قصيرة بالسن: معيّن بالقلم المسطح، ودائرة بالفرشاة المستديرة («مغزل»). الفتحة والكسرة والهمزة في الآخر («عزنا بطعنا»، «بِشت»).</li>
+          <li><b>القاعدة:</b> من اليمين إلى اليسار، كلمةً كلمة وحرفًا حرفًا، والقوائم من الأعلى. كثيرًا ما يكون الحرف ضربة وحده تتراكب عند الوصل، لا خطًّا واحدًا للكلمة كلها.</li>
+          <li><b>التكرار:</b> ما يتكرر يُنسخ ولا يُعاد رسمه: «شاي ← شات» نسخ «شا» وأضاف التاء، وأسنان «مكة» المائلة منسوخة على خط الإرشاد.</li>
+        </ul>
+      </article>
+      <article>
+        <h3>إعدادات الفرشاة في كل فيديو</h3>
+        <table><tr><th>الشعار</th><th>Angle</th><th>Roundness</th><th>Size</th></tr>
+          <tr><td>صنعاء، عدن</td><td class="num">67°</td><td class="num">18%</td><td class="num">15 pt</td></tr>
+          <tr><td>عزنا بطعنا</td><td class="num">85°</td><td class="num">7%</td><td class="num">15 pt</td></tr>
+          <tr><td>شاي شات</td><td class="num">68°</td><td class="num">10%</td><td class="num">10 pt</td></tr>
+          <tr><td>هلا، بِشت، على</td><td class="num">68°</td><td class="num">12%</td><td class="num">15 pt</td></tr>
+          <tr><td>مكة</td><td class="num">40°</td><td class="num">15%</td><td class="num">15 pt</td></tr>
+          <tr><td>مغزل</td><td class="num">70°</td><td class="num">13%</td><td class="num">15 pt</td></tr></table>
+        <p>في كل نوافذ Calligraphic Brush Options التباين (Variation) صفر، سواء كان الخيار Fixed أو Random: سنّ ثابت. زاوية 67–68° هي يده المعتادة، والاستدارة بين 7% و18%، أي سنّ مسطح كالقصبة المبريّة. والحجم 10–15 pt.</p>
+        <p>الضغط يظهر في مواضع أخرى: رسم الآيباد بقلم Apple Pencil في «عزنا بطعنا»، والفرشاة الفنية المدبّبة في «حبشتكلات».</p>
+      </article>
+      <article>
+        <h3>طرق الرسم في الفيديوهات، وأين هي في الأداة</h3>
+        <ol>
+          <li><b>قلم خطّي ثابت في Illustrator</b> بأداة Paintbrush وقلم لوحي: «صنعاء»، «عدن»، «عزنا بطعنا»، «شاي شات»، «هلا»، «مكة» ← <b>قلم خطّي ثابت بلا ضغط</b>.</li>
+          <li><b>فرشاة بالضغط:</b> الآيباد في «عزنا بطعنا»، وأطراف «مغزل» المدبّبة ونقطته المستديرة ← <b>قلم خطّي بالضغط</b> أو <b>فرشاة أكثر استدارة بالضغط</b>.</li>
+          <li><b>فرشاة فنية مدبّبة (Art Brush)</b> من لوحة Brushes: «حبشتكلات» ← تقرّبها <b>الفرشاة الأكثر استدارة بالضغط</b>.</li>
+          <li><b>FontLab:</b> هيكل بقلم مسطح أو متوازي أضلاع، ثم Expand، ثم تعديل النقاط حتى تصير الأطراف مدبّبة: «أوسان» والفيديو الثاني ← أي طريقة، ثم <b>التصحيح النهائي</b>.</li>
+          <li><b>قلم دائري أحادي السمك</b> ثم Expand وتعديل: «جلمود» بحلقاته ← <b>قلم دائري أحادي السمك</b> ثم التصحيح النهائي.</li>
+          <li><b>بناء هندسي</b> بأداة القلم والمستطيلات: «برادا»، «جلمود» الزاوي، «فيلاريه»، نسخة «عزنا» الكوفية، «درب الحياة» ← <b>التصحيح النهائي</b> يعطي الحواف مباشرة.</li>
+        </ol>
+        <p><b>«تلقائي»</b> يقرأ القلم بطريقتين: قراءة الفيديوهات (عرض واحد لكل اتجاه) وقراءة المحرك الأول. يجرّبهما على شعارك بالضغط، ثم السنّ الثابت حين يمكن أن يفوز، ويُبقي الأدق. وإذا وجدت القراءتان سنّين مختلفين جدًا، بقي على قراءة الفيديوهات ما لم ترسم الأخرى أدق بوضوح. وإذا رسم السنّ الثابت بدقة الضغط تقريبًا اختاره، لأنه ما يرسمه Illustrator. وبطاقة «خطوات المصمم» تعرض نافذة كل فرشاة بقيمها، ثم الضربات بترتيب رسمها.</p>
+      </article>
+      <article>
+        <h3>نافذة الفرشاة في Illustrator</h3>
+        <p>في فيديو «مغزل»: <span class="num">Angle 70°</span>، <span class="num">Roundness 13%</span>، <span class="num">Size 15 pt</span>، والتباين صفر، أي فرشاة ثابتة.</p>
+        <p>الزاوية: ميل حدّ السن عن الأفق. الاستدارة: نسبة عرض السن إلى طوله، و13% تعني سنًّا مسطحًا كالقصبة المبريّة. الحجم: طول السن، وهو أغلظ خط ممكن.</p>
+        <p>في FontLab استخدم الفكرة نفسها بفرشاة عرضها <span class="num">120.4</span> وحدة.</p>
+      </article>
+      <article>
+        <h3>لماذا يغلظ الخط ويرقّ</h3>
+        <p>السن قطع ناقص نصف قطريه a وb ومائل بزاوية φ. إذا تحرك القلم باتجاه θ فعرض الأثر:</p>
+        <span class="f">w(θ) = 2·√(a²·sin²(θ−φ) + b²·cos²(θ−φ))</span>
+        <p>يكون شعرةً حين يمشي القلم موازيًا لحدّ السن، ويبلغ أقصاه عموديًا عليه. الأداة تقيس العرض والاتجاه في آلاف النقاط على هيكل الشعار، ثم تحلّ هذه المعادلة لتستخرج الزاوية والاستدارة والحجم.</p>
+      </article>
+      <article>
+        <h3>كيف يمشي بالقلم</h3>
+        <p>لكل ضربة مسار واحد بثلاث إلى خمس نقاط فقط: عند بداية المنحنى ونهايته وحيث يتغير الاتجاه، والمقابض تضبط الانسياب. الأداة تدمج النقاط الزائدة حتى تبلغ هذا العدد. الضربة المتصلة تُرسم مرة واحدة دون رفع القلم.</p>
+        <p>الاتجاه من اليمين إلى اليسار ومن الأعلى إلى الأسفل. الألف تبدأ من رأسها نازلة. والأطراف ترقّ لأن الضغط يخف عند البداية والنهاية.</p>
+      </article>
+      <article>
+        <h3>ترتيب الرسم في فيديو «أوسان»</h3>
+        <ol>
+          <li>الألف، ثم الواو برأسها وذيلها.</li>
+          <li>«سا» في ضربة واحدة: من الكأس الطويلة صعودًا إلى الألف.</li>
+          <li>النون، ثم المدّة الرفيعة المائلة.</li>
+          <li>نقطة النون والهمزة.</li>
+          <li>معاينة بالأسود، ثم تحويل الضربات إلى أشكال ودمجها.</li>
+        </ol>
+        <p>فيديو برادا وأوسان المفرّغ رُسما بأداة القلم مباشرة، وجلمود بفرشاة دائرية أحادية السمك، أي استدارة 100% هنا.</p>
+      </article>
+      <article>
+        <h3>فيديو «كالا»: فرشاة مستديرة تنتفخ</h3>
+        <p>أسلوب آخر: رسم المصمم كل حرف بخط رفيع واحد يبدأ من الأعلى وينزل ثم يلتفّ إلى الداخل حلزونًا، ثم أعطاه سُمكًا متغيرًا: رأس كالقطرة، وخصر رفيع، وبطن ممتلئة في اللفّة.</p>
+        <p>هنا السُّمك من الضغط لا من ميل السن، فالفرشاة شبه مستديرة (الأداة تجد استدارة نحو <span class="num">58%</span>) ومنحنى الضغط هو الذي يرسم القطرة والخصر. أربع ضربات فقط تكفي للشعار كله.</p>
+      </article>
+      <article>
+        <h3>فيديو «مكة»: القيم الكاملة لنافذة الفرشاة</h3>
+        <p>تظهر نافذة Calligraphic Brush Options كاملة: <span class="num">Angle 40°</span>، <span class="num">Roundness 15%</span>، <span class="num">Size 15 pt</span>، والتباين صفر في الثلاثة، أي قلم ثابت بلا ضغط.</p>
+        <p>ثم يرسم الكلمة بأربع ضربات فقط، ويمدّ خطوط إرشاد مائلة موازية يضبط عليها الضربات القطرية وأطرافها، وخطّين أفقيين للسطر وأعلى الحروف.</p>
+        <p>لكن أطراف الضربات المقصوصة في الرسم نفسه مائلة نحو 55° لا 40°، والأداة تقرأ 59° من الشعار النهائي. فالأرجح أنه غيّر الفرشاة أو دوّر الضربات بعد تلك اللقطة.</p>
+      </article>
+      <article>
+        <h3>«حبشتكلات» و«فيلاريه»: أنواع أخرى من الفرش</h3>
+        <p>«حبشتكلات»: فرشاة فنية (Art Brush) غليظة في أولها تدقّ حتى رأس مدبّب، تُمطّ على طول كل ضربة. هنا السُّمك من شكل الفرشاة على طول المسار، لا من الاتجاه.</p>
+        <p>«فيلاريه»: خط أحادي السمك بأطراف مقصوصة مستقيمة، ثم في FontLab أضاف المصمم زوائد أفقية (سيريفات) أعلى الحروف وصحّح النقاط واحدة واحدة.</p>
+        <p>كلا الأسلوبين خارج نموذج القلم المائل، والأداة تقرّبهما بالضغط على طول الضربة.</p>
+      </article>
+      <article>
+        <h3>من أين يبدأ الحرف ومتى يُرفع القلم</h3>
+        <p>في «مكة» يرسم المصمم كل قطعة مستقيمة في ضربة: «ة/ه» الأخيرة ضربة، وكل مائلة من «ك» ضربة على خط الإرشاد المائل، والشرطة الأفقية فوق «ك» ضربة وحدها. وفي «أوسان» تبدأ الألف من أعلى إلى أسفل، ثم الواو، ثم «سا»، ثم النون، ثم المدّة، ثم النقاط والهمزة.</p>
+        <ul>
+          <li><b>رفع القلم عند الزاوية الحادة:</b> رأس حرف A، ومرفق «ك» (ضربة عليا وضربة سفلى)، وحيث تخرج الألف من السطر.</li>
+          <li><b>الألف والقوائم ضربة مستقلة من الأعلى</b>، وكذلك رأس «ر» يبدأ منه القلم.</li>
+          <li><b>تقسيم الكلمة إلى حروف:</b> الحروف العربية تتصل بخط رفيع على السطر؛ فالعمود الذي ليس فيه إلا هذا الخط الواصل حدٌّ بين حرفين (يظهر خطًّا أحمر متقطعًا عند تفعيل «حدود الحروف»). كل ضربة تنتمي إلى الحرف الذي تبدأ منه، فتُرسم الكلمة حرفًا حرفًا من اليمين، وداخل الحرف من الأعلى: في «تركيانا» التاء ثم الراء من رأسها ثم الكاف بضرباتها الثلاث ثم سنّ الياء ثم الألف من أعلى ثم النون ثم الألف.</li>
+          <li><b>الترتيب:</b> السطر العلوي أولًا؛ العربي من اليمين إلى اليسار والحرف بأجزائه متتالية على مسار القلم، ثم النقاط والحركات والشرطات. السطر اللاتيني من اليسار إلى اليمين حرفًا حرفًا.</li>
+          <li><b>المنحنى المستدير لا يُقطع:</b> لفّة «كالا» وكأس النون ورأس الواو تبقى ضربة واحدة، وكذلك الطرف القصير المعقوف.</li>
+          <li><b>اليد الثابتة لا تمسّ الضربات القصيرة</b> (سنّ النون والياء ورؤوس الحروف) حتى تبقى بشكلها.</li>
+        </ul>
+      </article>
+      <article>
+        <h3>الخطوة الأخيرة في الفيديوهات: التصحيح بعد الفرشاة</h3>
+        <p>في «مكة» يحدّد المصمم الضربة بعد تحويلها إلى شكل ويسحب نقاطها بالفأرة ليطابق الحافة. وفي «فيلاريه» يفتح الشكل في FontLab: النقاط عند أطراف المنحنيات (أعلى وأسفل ويمين ويسار)، ومقابضها أفقية أو عمودية، والزوايا المقصوصة حادة، والزوائد مستطيلات مسطحة.</p>
+        <p>لذلك يمر الرسم بمرحلتين: الفرشاة تعطي الحركة والسُّمك (تطابق 86–96%)، ثم «التصحيح النهائي» يضبط الحافة على الأصل كما يفعل المصمم بيده (تطابق 98–99%). الفرق الباقي حواف بكسلات الصورة نفسها.</p>
+      </article>
+      <article>
+        <h3>من ورشة «حبراير» وجلسة مراجعة الأعمال</h3>
+        <p><b>الحرف يُبنى من أجزاء تتراكب:</b> في محرر الخطوط (Glyphs) يرسم المصمم «ش» و«ر» كأجزاء منفصلة: مسار بنقاط قليلة لكل جزء، والجزء الرمادي مكوّن يُعاد استعماله ويتراكب مع غيره في موضع الوصل. لهذا تسمح الأداة للضربات أن تتراكب، وتضيف ضربة قصيرة حيث يحتاج الحرف قطعة.</p>
+        <p><b>السن ليس بيضاويًا دائمًا:</b> في تجربة «بخرة» يجرّب سنًّا على شكل قطرة، والنقطة ختمة واحدة من السن. فرشاة Illustrator الخطية بيضاوية فقط، فحين يكون السن قطرة أو مستطيلًا حادًا تظهر الأطراف المقصوصة فرقًا يكمله التصحيح النهائي.</p>
+        <p><b>مسار القلم عبر الحروف:</b> في المراجعة يرسم المصمم خطوطًا خضراء فوق الشعار تتبع حركة القلم من حرف إلى حرف، ويحكم على التصميم بانسياب هذه الحركة واتساق الأطراف والارتفاعات. هذا ما تعرضه الأداة: المسار والترتيب وخطوط الإرشاد.</p>
+      </article>
+      <article>
+        <h3>الرقم الصادق: ماذا سيظهر في Illustrator؟</h3>
+        <p>الفرشاة الخطية في Illustrator سنّ ثابت: الزاوية والاستدارة والحجم، بلا ضغط إلا مع قلم لوحي. أما الأداة فترقّق أطراف كل ضربة بالضغط لتقترب من الأصل. لذلك تعرض رقمين: «التطابق» برسمها هي، و«في Illustrator» بالمسارات نفسها بسنّ ثابت، وهو ما ستراه فعلًا حين تلصق المسارات وتطبّق الفرشاة. الفرق بينهما يقول لك كم من شكل الشعار جاء من الضغط أو من التعديل باليد بعد الفرشاة.</p>
+        <p><b>الدقة على شعارك أولًا:</b> جُعل السنّ الثابت هو الأساس فترة، فانخفض تطابق الرسم مع الشعارات المرفوعة (مثلًا من 95% إلى 76%). الآن تختار «تلقائي» الطريقة الأدق على شعارك: بالضغط في أغلب الشعارات، وبالسنّ الثابت حين يرسمه أدق («مكة» 97.1%). ورقم «في Illustrator» يبقى ظاهرًا وحده، وهو ما تعطيه المسارات بفرشاة ثابتة.</p>
+        <p><b>كم فرشاة استعمل المصمم؟</b> المصمم يرسم الشعار بفرشاة أو اثنتين أو ثلاث لكل سطر، لا بفرشاة لكل ضربة. كانت الأداة تعطي كل ضربة قراءتها الخاصة، فتتفاوت ضربات الحرف الواحد. الآن تُجمع الضربات في فرش السطر: الرئيسية كما قُرئت، وفرشاة إضافية (للحركات مثلًا) لا تبقى إلا إذا أفادت الضربات التي تخصها فعلًا. على الرسوم التجريبية المعروفة الفرش يصيب العدد الآن في 22 من 44 (كان 19 قبل هذه الخطوة).</p>
+        <p><b>هل الأداة تجد الفرشاة الصحيحة؟</b> نرسم حركات حقيقية بفرشاة نعرفها، ثم نطلب من الأداة قراءتها: 44 تجربة، بالضغط وبدونه، وبعضها بفرشاتين. بلا ضغط تُقرأ الاستدارة بخطأ نحو 9% والزاوية بنحو درجة. مع الضغط الأمر أصعب: سنّ أكثر استدارة بضغط مختلف قد يرسم الشكل نفسه تقريبًا، فلا يكفي التطابق للتمييز بينهما. لذلك إذا اختلفت القراءتان كثيرًا بقيت الأداة على قراءة الفيديوهات، ما لم ترسم الأخرى أدق بأكثر من 1.5 نقطة. ومنذ صار «تلقائي» يختار الأدق ارتفع تطابق هذه الرسوم من 89% إلى 95%. في المقابل صار خطأ الاستدارة الوسيط 18% والزاوية نحو درجتين، بعد 12% ودرجة حين كان السنّ الثابت مفروضًا: الدقة على الشعار أولًا، ورقم الفرشاة معروض كما هو.</p>
+        <p><b>التصدير:</b> مع الضغط يُصدَّر تحت المسارات دليل باهت للشكل الحقيقي؛ اقفله وعدّل الأطراف فوقه بأداة Width (Shift+W).</p>
+        <p><b>التشخيص:</b> يشرح الأرقام، ويقول كم الأداة واثقة من قراءة القلم (الفرق بين الطريقتين)، ويرقّم على اللوحة أضعف ثلاثة مواضع لتبدأ بها التعديل.</p>
+      </article>
+      <article>
+        <h3>ما أضافته الأداة مما تعلّمناه</h3>
+        <p><b>فرشاة لكل ضربة عند الحاجة:</b> قد يغيّر المصمم زاوية القلم أو استدارته لضربة واحدة. الأداة تقيس كل ضربة وحدها، ولا تعطيها فرشاة خاصة إلا إذا صار الرسم أقرب للأصل بها. تظهر كل فرشاة بلون في اللوحة وفي قائمة «الفرش المستخدمة»، ويمكنك تعديل زاوية الضربة المحددة واستدارتها وحجمها.</p>
+        <p><b>فرشاة لكل جزء من الشعار:</b> كثيراً ما تُكتب الكلمة بقلم عريض والسطر تحتها (مثل «SALON» أو «TURKIANA») بقلم رفيع مستدير. الأداة تقسم الشعار إلى أسطر بينها فراغ، وتقيس فرشاة كل سطر بحجمها، وتأخذ الفرشاة الرئيسية من الجزء الأكبر.</p>
+        <p><b>النقاط:</b> النقطة دفعة قصيرة واحدة بالقلم، فتخرج معيّناً أو مربعاً. وإذا كانت مرسومة بزاوية قلم غير زاوية الكلمة أخذت زاويتها الخاصة. والنقطتان المتلاصقتان تُفصلان وتُرسم كل واحدة وحدها.</p>
+        <p><b>طريقتان لقراءة القلم:</b> قراءة الفيديوهات (عرض واحد لكل اتجاه، والاتجاهات كلها بوزن واحد)، وقراءة المحرك الأول (كل العينات بوزنها، وهي أنسب للحروف المصممة ذات الأطراف المقصوصة). قد تخرج أيٌّ منهما أسطح من الأخرى أو أكثر استدارة. في «تلقائي» تجرّب الأداة الاثنتين على شعارك وتُبقي الأدق. وفي الخيارات اليدوية يأخذ «قلم خطّي بالضغط» الأسطحَ منهما، و«فرشاة أكثر استدارة» الأكثرَ استدارة.</p>
+        <p><b>لقطة شاشة كاملة:</b> يمكنك رفع لقطة من Illustrator أو الهاتف كما هي؛ الأداة تتجاهل أشرطة البرنامج وخطوط الإطار وتأخذ الشعار وحده.</p>
+        <p><b>نقاط أقل دون ضياع التفاصيل:</b> لا تُدمج نقطتان إلا إذا لم يتغيّر حبر الضربة أكثر من 2%.</p>
+        <p><b>اليد الثابتة:</b> الخط المستقيم يُرسم مستقيماً تماماً بمقبضين على امتداده، والمقبضان عند كل نقطة على استقامة واحدة فلا تنكسر المنحنيات. الخطوط القريبة من الأفقي أو العمودي تُضبط عليه، والخطوط المتقاربة الميل تُجعل متوازية.</p>
+        <p><b>خطوط الإرشاد:</b> خط القاعدة وأعلى الحروف (حين يظهران بوضوح في الشعار)، وخطوط مائلة بميل الشعار، كما يرسمها المصمم قبل البدء.</p>
+      </article>
+      <article>
+        <h3>النقل إلى Illustrator</h3>
+        <ol>
+          <li>اضغط «نسخ المسارات فقط» واحفظ النص كملف ‎.svg‎ أو الصقه في Illustrator.</li>
+          <li>من لوحة Brushes اختر New Brush ثم Calligraphic Brush، وأدخل القيم الثلاث أعلاه.</li>
+          <li>حدّد المسارات وطبّق عليها الفرشاة.</li>
+          <li>Object ← Expand Appearance ثم Pathfinder ← Unite.</li>
+        </ol>
+        <p>ترقيق الأطراف بالضغط يحتاج قلم رسم في Illustrator، فإن أردت الشكل كما هو تمامًا فاستخدم «نسخ SVG المُعبّأ».</p>
+      </article>
+    </div>
+  </div>
+</section>
+<footer class="wrap">الشعار التجريبي مرسوم بفرشاة معروفة القيم لاختبار دقة الاستخراج؛ ارفع شعارك بدلًا منه. كل المعالجة تجري في متصفحك.</footer>
+
+<script src="engine.js"></script>
+<script>
+{
+'use strict';
+const {measure,st,applyText,brushes,geo,strokeD,BR,guides,D2R,fixShape,fixV,nib,PRATIO,pack,unpack,bump,mk,V,fitCurve,resample,smooth,NP,refine,pressToSize,wModel,METHODS,copyOf,strokeRole,strokeLetter,handNote,composeWord,copyStep,runAnalysis,strokePath,spineD,proj,copyIdx,copyShift,prep,sampleStroke,parseText,readLetters,rasterFixed,renderCov,strokeCov,strokeDiff,optStroke,cl,renderMask,analyze,iouHalf,simplify,mergeAt,scorer,bend,edt,thin,buildGraph,chainUp,toPoly,widthSamples,fitNib,ctx2,setMask,ENGINE}=FSH;
+
+/* what the page keeps for itself: the view, the playback, undo */
+Object.assign(st,{mode:'edit',view:{orig:true,spine:true,ink:false,diff:false,guide:true,fix:false,cells:true,worst:false},anim:{on:false,playing:false,k:0,u:1,last:0,hold:0,speed:1},
+  undo:[],redo:[],vt:{sc:1,ox:0,oy:0}});
+/* a new word written in the logo's hand: the logo's own state while it is shown, and whether the Ruqaa font has loaded */
+let logo=null,fontOK=false;
+/* the page's side of the engine: its options, its messages, and what to show when the drawing changes */
+Object.assign(FSH.hooks,{
+  status:t=>status(t),statusNow:()=>$('#status').textContent,
+  opt:k=>k==='method'?($('#method')?$('#method').value:'auto'):k==='perAng'?$('#perAng').checked:k==='copyRep'?$('#copyRep').checked:k==='font'?(fontOK?'FSH Ruqaa':undefined):
+    k==='fix'?{r:+$('#fxR').value,gap:$('#fxGap').checked,q:+$('#fxQ').value}:undefined,
+  start:()=>{stopAnim();st.view.ink=false;$('#vInk').checked=false;},
+  busy:on=>{$('#refine').textContent=on?'إيقاف التحسين':'تحسين الدقة';if(on)diag();},
+  stroke:k=>{if(k===st.sel)selUI();},
+  measured:full=>{hud();if(full)stepsUI();},
+  sync:()=>{syncBrush();selUI();},fixed:()=>fixHud(),press:on=>{$('#press').checked=on;},method:()=>showMethod(),
+  textDone:()=>textDone(),redraw:()=>draw(),save:()=>save(),done:(t0,cx)=>doneMsg(t0,cx)});
+const $=s=>document.querySelector(s);
+const status=t=>{$('#status').textContent=t;};
+let mT=0;const later=()=>{clearTimeout(mT);mT=setTimeout(()=>{measure();draw();save();},250);};
+const doneMsg=(t0,cx)=>{if(!st.inRun)textDone();status(`${cx?'أُوقف التحسين':'جاهز'}: ${st.strokes.length} ضربة (${((performance.now()-t0)/1000).toFixed(1)} ث). اضغط «ارسم» لمشاهدة الرسم، أو اضغط على ضربة لتعديلها.`);};
+/* the letters of the typed text, read again on the finished drawing (never between the stages of an analysis: the order of the strokes is part of how they are refined) */
+function textDone(){try{applyText();}catch(e){console.error(e);st.letters=null;}const v=$('#textv');if(v){const n=st.letters?st.letters.length:0;
+  v.textContent=!st.text.trim()?'اكتبه لتعرف الأداة حروفه: تُسمّى كل ضربة بحرفها وتُرتّب كما يكتبها الخطاط، ونقاط الكلمة بعدها. الرسم نفسه لا يتغير.':n?`قُرئت الحروف على الحبر: ${st.letters.map(L=>L.ch).join(' ')}${st.textNote?`. انتبه: ${st.textNote}`:''}. الحدود والأسماء على اللوحة («حدود الحروف»).`:st.textNote||'لم تُقرأ الحروف.';}
+  stepsUI();draw();save();}
+const cv=$('#cv'),box=$('#cvbox');let penPts=null,drag=null;
+/* the figures sit above the logo, never over it: on a phone they take two rows */
+const hudH=()=>{const e=document.querySelector('.hud');return e?e.offsetHeight+14:64;};
+function fitBox(){if(!st.W)return;const w=box.clientWidth,h=Math.round(Math.min(innerHeight*.66,700,Math.max(260,w*st.H/st.W*1.02+hudH()+8)));if(Math.abs(box.clientHeight-h)>2)box.style.height=h+'px';}
+function draw(){fitBox();
+  const x=cv.getContext('2d'),dpr=Math.min(2.5,window.devicePixelRatio||1),cw=cv.clientWidth,ch=cv.clientHeight;
+  if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);}
+  x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);if(!st.W)return;
+  const top=Math.min(hudH(),ch*.4),sc=Math.min(cw/st.W,(ch-top)/st.H)*.96,ox=(cw-st.W*sc)/2,oy=top+(ch-top-st.H*sc)/2;st.vt={sc,ox,oy};
+  x.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);const Vw=st.view,A=st.anim,px=1/sc,ink=Vw.ink&&!A.on;
+  $('#legend').style.display=Vw.diff&&!A.on?'block':'none';
+  if(Vw.diff&&!A.on){if(!st.diffC)measure();if(st.diffC)x.drawImage(st.diffC,0,0);}
+  else if(Vw.fix&&!A.on&&st.strokes.length&&st.mask){if(Vw.orig&&st.origC){x.globalAlpha=.12;x.drawImage(st.origC,0,0);x.globalAlpha=1;}drawFix(x,px);}
+  else{
+    if(Vw.orig&&st.origC&&st.mask){x.globalAlpha=ink?.08:.16;x.drawImage(st.origC,0,0);x.globalAlpha=1;}
+    if(Vw.guide&&!A.on)drawGuides(x,px);if(Vw.cells&&!A.on)drawCells(x,px);
+    const bl=brushes(),bi=new Map();bl.forEach((o,j)=>o.ids.forEach(id=>bi.set(id-1,j)));
+    let tip=null,tipM=0,tipB=st.brush;const cpA=A.on?animCopy(A.k):null;
+    st.strokes.forEach((s,i)=>{if(A.on&&i>A.k)return;const g=geo(s);let path=g.path;
+      if(A.on&&i===A.k&&cpA)path=movedPath(g.path,cpA,A.u);
+      else if(A.on&&i===A.k){tipM=Math.max(1,Math.round(g.samp.length*A.u));path=new Path2D(strokeD(g.samp,BR(s),st.brush.press,tipM));tip=g.samp[tipM-1];tipB=BR(s);}
+      if(ink){x.fillStyle=i===st.sel?'#4f1f47':s.src==='guess'?'#9a4f12':'#141014';x.fill(path);return;}
+      /* each brush has its own outline colour, matching the brush list */
+      x.lineJoin='round';x.lineWidth=2*px;x.strokeStyle=i===st.sel?'#4f1f47':BCOL[(bi.get(i)||0)%BCOL.length];x.stroke(path);
+      x.fillStyle=i===st.sel?'#ead6e5':A.on&&i===A.k?'#cdcdcd':SRCC[s.src]||'#e3e3e3';x.fill(path);});
+    if(Vw.cells&&!A.on&&!ink)drawLetterNames(x,px);
+    if(Vw.spine||st.sel>=0)st.strokes.forEach((s,i)=>{if(A.on&&i>A.k)return;if(ink&&i!==st.sel)return;if(!Vw.spine&&i!==st.sel)return;const g=geo(s);
+      x.lineWidth=(i===st.sel?1.4:.9)*px;x.strokeStyle=i===st.sel?'#4f1f47':'#333';
+      if(A.on&&i===A.k&&cpA){x.stroke(movedPath(g.sp,cpA,A.u));return;}
+      if(A.on&&i===A.k){x.beginPath();for(let j=0;j<tipM;j++){const o=g.samp[j];j?x.lineTo(o.x,o.y):x.moveTo(o.x,o.y);}x.stroke();return;}
+      x.stroke(g.sp);const P=s.pts,h=(i===st.sel?7:4.5)*px;
+      if(i===st.sel){x.lineWidth=px;x.strokeStyle='#9a6326';for(let k=0;k<P.length;k+=3){if(k)line(x,P[k],P[k-1]);if(k+1<P.length)line(x,P[k],P[k+1]);}
+        x.fillStyle='#9a6326';for(let k=0;k<P.length;k++)if(k%3){x.beginPath();x.arc(P[k][0],P[k][1],h*.5,0,7);x.fill();}}
+      x.fillStyle=i===st.sel?'#4f1f47':'#333';for(let k=0;k<P.length;k+=3)x.fillRect(P[k][0]-h/2,P[k][1]-h/2,h,h);
+      if(i===st.sel){x.fillStyle='#fff';x.fillRect(P[0][0]-h/4,P[0][1]-h/4,h/2,h/2);}});
+    if(tip)drawPen(x,tip,px,tipB);
+  }
+  if(Vw.worst&&!A.on){if(!st.worst)measure();drawWorst(x,px);}
+  if(penPts&&penPts.length>1){x.lineWidth=2*px;x.strokeStyle='#9a6326';x.beginPath();penPts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke();}
+}
+/* the designer's guides: the baseline and the top of the letter bodies (the two strongest rows of ink), and slanted lines along the logo's main slant:
+   the shared angle of its straight runs if it has some, else the direction in which the nib draws its thickest line */
+const BCOL=['#5b5b5b','#b5651d','#1f7a8c','#8e3b8f','#4c8c2b'];
+/* a new word: a letter guessed from the font shows orange, a join added along the line blue */
+const SRCC={guess:'#f5cc9f',join:'#cfe0f2'};
+function drawCells(x,px){if(st.letters){drawLetters(x,px);return;}if(!st.cells)return;x.save();x.strokeStyle='rgba(176,60,60,.75)';x.lineWidth=1.3*px;x.setLineDash([4*px,3*px]);for(const c of st.cells.seps)line(x,[c.x,c.y0-6],[c.x,c.y1+6]);x.restore();}
+/* the letters read from the typed text: a dashed border between letters, each letter's name above its ink, its dots ringed */
+function drawLetters(x,px){x.save();x.strokeStyle='rgba(176,60,60,.75)';x.lineWidth=1.3*px;x.setLineDash([4*px,3*px]);
+  for(const L of st.letters)if(L.cut!=null)line(x,[L.cut+.5,L.gy[0]-6],[L.cut+.5,L.gy[1]+6]);x.restore();}
+/* the names over the strokes, so a dot or a stroke above a letter does not hide them */
+function drawLetterNames(x,px){if(!st.letters)return;x.save();
+  x.font=`bold ${15*px}px sans-serif`;x.textAlign='center';x.textBaseline='bottom';
+  for(const L of st.letters){const cx=(L.box[0]+L.box[2])/2,top=Math.min(L.box[1],...L.got.filter(m=>m.box[3]<=L.box[1]+.5*(L.box[3]-L.box[1])).map(m=>m.box[1]-2)),ty=Math.max(20*px,top-5*px);x.fillStyle='rgba(255,255,255,.85)';x.beginPath();x.arc(cx,ty-8*px,10*px,0,7);x.fill();
+    x.fillStyle='#b03c3c';x.fillText(L.ch,cx,ty);x.strokeStyle='rgba(176,60,60,.5)';x.lineWidth=px;for(const m of L.got){const b=m.box;x.strokeRect(b[0]-2,b[1]-2,b[2]-b[0]+4,b[3]-b[1]+4);}}
+  x.restore();}
+function drawGuides(x,px){const g=guides();if(!g)return;x.save();x.lineWidth=px;x.strokeStyle='rgba(31,150,190,.55)';
+  for(const y of[g.base,g.top])if(y!=null)line(x,[-st.W,y],[2*st.W,y]);
+  x.strokeStyle='rgba(31,150,190,.28)';x.setLineDash([6*px,5*px]);for(const y of[g.y0,g.y1+1])line(x,[-st.W,y],[2*st.W,y]);x.setLineDash([]);
+  const a=g.slant*D2R,dx=Math.cos(a),dy=-Math.sin(a),sp=st.brush.size*1.6,nx=-dy,ny=dx,R=Math.hypot(st.W,st.H);x.strokeStyle='rgba(31,150,190,.22)';
+  for(let t=-R;t<=R;t+=sp){const cx=st.W/2+nx*t,cy=st.H/2+ny*t;line(x,[cx-dx*R,cy-dy*R],[cx+dx*R,cy+dy*R]);}
+  x.restore();}
+function drawFix(x,px){const f=fixShape();x.fillStyle='#141014';x.fill(f.path,'evenodd');
+  const re=/[MLC]([^MLCZ]+)/g;let m;x.fillStyle='#fff';x.strokeStyle='#1f7a8c';x.lineWidth=px;const h=4*px;
+  while((m=re.exec(f.d))){const v=m[1].trim().split(/\s+/).map(Number);const X=v[v.length-2],Y=v[v.length-1];x.fillRect(X-h/2,Y-h/2,h,h);x.strokeRect(X-h/2,Y-h/2,h,h);}
+  fixHud();}
+function fixHud(){const f=st.fix;diag();stepsFix();if(!f){$('#fxIou').textContent='—';$('#fxN').textContent='';return;}$('#fxIou').textContent=(fixV(f)*100).toFixed(1)+'%';$('#fxN').textContent=`· ${f.nodes} نقطة`;}
+function line(x,a,b){x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();}
+function drawPen(x,o,px,br){const nb=nib(br),k=st.brush.press?o.p:1;x.save();x.translate(o.x,o.y);
+  x.save();x.rotate(-br.ang*D2R);x.beginPath();x.ellipse(0,0,Math.max(nb.A*k,1),Math.max(nb.B*k,.5),0,0,Math.PI*2);x.fillStyle='rgba(79,31,71,.35)';x.fill();x.lineWidth=1.5*px;x.strokeStyle='#4f1f47';x.stroke();x.restore();
+  x.rotate(-50*D2R);const L=70*px,w=7*px;x.beginPath();x.moveTo(0,0);x.lineTo(w*1.6,-w);x.lineTo(L,-w);x.lineTo(L,w);x.lineTo(w*1.6,w);x.closePath();x.fillStyle='#9a6326';x.fill();x.strokeStyle='#4a2c10';x.lineWidth=px;x.stroke();x.restore();}
+function hud(){$('#iou').textContent=st.iou==null?'—':(st.iou*100).toFixed(1)+'%';$('#iouI').textContent=st.iou==null||st.iouIll==null?'—':(st.iouIll*100).toFixed(1)+'%';diag();$('#tol').textContent=st.iou==null?'—':(st.tol*100).toFixed(1)+'%';
+  const n=st.strokes.length,A=st.anim,nn=st.strokes.reduce((t,s)=>t+(s.pts.length-1)/3+1,0);$('#cnt').textContent=A.on?`الضربة ${A.k+1} من ${n}`:`${n} ضربة · ${nn} نقطة`;
+  $('#play').textContent=A.playing?'❚❚ إيقاف':'▶ ارسم';$('#undo').disabled=!st.undo.length;$('#redo').disabled=!st.redo.length;}
+
+/* ---------- diagnostics: what the numbers mean, how sure the tool is, where it is weakest ---------- */
+const pc=v=>v==null?'—':(v*100).toFixed(1)+'%';
+function diag(){const el=$('#dgBody');if(!el)return;
+  $('#dgBusy').hidden=!st.busy;
+  if(st.iou==null){el.innerHTML='<p class="small">ارفع شعارًا لتظهر الأرقام.</p>';return;}
+  const pr=st.brush.press,a=pr?st.iou:null,b=st.iouIll,f=st.fix&&!st.busy?fixV(st.fix):null,gap=pr&&a!=null&&b!=null?a-b:0;
+  let rd;
+  if(!pr)rd='سنّ ثابت بلا ضغط كما في «شاي» و«هلا» و«مكة»: هذا الرقم هو ما ستراه في Illustrator. الضربات الرفيعة أخذت فرشاة أصغر.';
+  else if(gap<.02)rd='الشعار مكتوب بقلم ثابت تقريبًا: الفرشاة وحدها تكفي في Illustrator، والضغط لا يضيف إلا قليلًا.';
+  else if(gap<.08)rd='في الشعار ضغط متوسط: ارسم بالفرشاة في Illustrator ثم عدّل الأطراف بأداة Width، أو خذ الشكل المصحّح.';
+  else rd='سُمك الشعار يتغير كثيرًا (ضغط أو أشكال رُسمت باليد بعد الفرشاة): الفرشاة تعطيك الهيكل، والتصحيح النهائي ضروري هنا كما يفعل المصمم في FontLab.';
+  if(pr&&gap>=.02)rd+=' وإن أردت رسمًا يطابق Illustrator بلا قلم لوحي فاختر «قلم خطّي ثابت بلا ضغط» من «طريقة الرسم»، فيُعاد التحليل له.';
+  let mc='';
+  if(st.methodIou){const R=st.methodIou,m=Math.abs(R.press-R.round)*100,r2=`استدارة ${Math.round(R.ra*100)}% و${Math.round(R.rb*100)}%`;
+    mc=R.ra&&Math.abs(Math.log(R.rb/R.ra))<Math.log(PRATIO)?`قراءتا القلم تجدان سنًّا متقاربًا (${r2}): ثقة عالية في الفرشاة.`
+      :m<.5?`قراءتا القلم تختلفان (${r2}) وترسمان الشعار بالدقة نفسها تقريبًا (الفرق ${m.toFixed(1)} نقطة): الضغط يخفي الفرق، فجرّب الخيارين اليدويين في «طريقة الرسم».`
+      :m<2?`الفرق بين قراءتي القلم ${m.toFixed(1)} نقطة: ثقة متوسطة في الفرشاة.`:`الفرق بين قراءتي القلم ${m.toFixed(1)} نقطة: ثقة عالية في الفرشاة.`;}
+  const W=st.worst,ws=W&&W.list.length&&W.tot?Math.round(W.list.reduce((t,o)=>t+o.n,0)/W.tot*100):0;
+  el.innerHTML=`<table class="dg"><tr><td>الفرشاة بالضغط</td><td class="num">${pr?pc(a):'— (مطفأ)'}</td></tr>
+    <tr><td>بلا ضغط: في Illustrator</td><td class="num"><b>${pc(b)}</b></td></tr>
+    <tr><td>بعد التصحيح النهائي</td><td class="num">${pc(f)}</td></tr></table>
+    <p class="small">${rd}</p>${mc?`<p class="small">${mc}</p>`:''}
+    <p class="small">${W&&W.list.length?`أضعف ${W.list.length} مواضع تجمع ${ws}% من الفرق كله، وهي مرقّمة على اللوحة حين تفعّل الخيار أدناه.`:'لا موضع ضعيف بارز: الفرق موزّع على الحواف.'}</p>`;
+  $('#dgVideo').textContent=pr?'ارسم بسنّ ثابت بلا ضغط':'ارسم بالضغط (Size: Pressure)';}
+function drawWorst(x,px){const W=st.worst;if(!W||!W.list.length)return;x.save();x.lineWidth=2*px;x.font=`bold ${14*px}px sans-serif`;x.textAlign='center';x.textBaseline='middle';
+  W.list.forEach((o,i)=>{x.strokeStyle='rgba(216,67,43,.9)';x.setLineDash([5*px,4*px]);x.beginPath();x.arc(o.x,o.y,o.r,0,7);x.stroke();x.setLineDash([]);
+    const tx=o.x+o.r*.75,ty=o.y-o.r*.75;x.fillStyle='#d8432b';x.beginPath();x.arc(tx,ty,9*px,0,7);x.fill();x.fillStyle='#fff';x.fillText(String(i+1),tx,ty+.5*px);});x.restore();}
+
+/* ---------- playback ---------- */
+function play(){const A=st.anim;if(A.playing){A.playing=false;hud();return;}if(!st.strokes.length)return;
+  if(!A.on||(A.k>=st.strokes.length-1&&A.u>=1)){A.k=0;A.u=0;}A.on=true;A.playing=true;A.hold=0;A.last=performance.now();st.sel=-1;selUI();hud();requestAnimationFrame(tick);}
+function tick(t){const A=st.anim;if(!A.playing)return;const dt=Math.min(.05,(t-A.last)/1000);A.last=t;
+  if(A.hold>0)A.hold-=dt;else{const g=geo(st.strokes[A.k]),len=g.samp[g.samp.length-1].s||1;A.u=Math.min(1,A.u+dt*A.speed*(animCopy(A.k)?1.4:380/Math.max(len,140)));
+    if(A.u>=1){if(A.k<st.strokes.length-1){A.k++;A.u=0;A.hold=.22/A.speed;}else{A.playing=false;A.on=false;st.view.ink=true;$('#vInk').checked=true;}}}
+  draw();hud();if(A.playing)requestAnimationFrame(tick);}
+function step(d){const A=st.anim,n=st.strokes.length;if(!n)return;A.playing=false;if(!A.on){A.on=true;A.k=d>0?-1:n;}A.k=Math.max(0,Math.min(n-1,A.k+d));A.u=1;draw();hud();}
+const stopAnim=()=>{const A=st.anim;if(A.on){A.on=false;A.playing=false;hud();}};
+const snap=()=>JSON.stringify({b:st.brush,s:st.strokes.map(pack)});
+function restore(j){const o=JSON.parse(j);st.brush=o.b;st.strokes=o.s.map(unpack);st.sel=Math.min(st.sel,st.strokes.length-1);bump();syncBrush();selUI();draw();later();}
+function pushUndo(j){st.undo.push(j||snap());if(st.undo.length>60)st.undo.shift();st.redo=[];hud();}
+$('#undo').onclick=()=>{if(!st.undo.length)return;st.redo.push(snap());restore(st.undo.pop());hud();};
+$('#redo').onclick=()=>{if(!st.redo.length)return;st.undo.push(snap());restore(st.redo.pop());hud();};
+const toImg=e=>{const r=cv.getBoundingClientRect(),{sc,ox,oy}=st.vt;return[(e.clientX-r.left-ox)/sc,(e.clientY-r.top-oy)/sc];};
+let hitC=null;
+function hit(p){hitC=hitC||mk(4,4);const x=hitC.getContext('2d');for(let i=st.strokes.length-1;i>=0;i--)if(x.isPointInPath(geo(st.strokes[i]).path,p[0],p[1]))return i;
+  let best=-1,bd=12/st.vt.sc;st.strokes.forEach((s,i)=>{for(const o of geo(s).samp){const d=Math.hypot(o.x-p[0],o.y-p[1]);if(d<bd){bd=d;best=i;}}});return best;}
+cv.addEventListener('pointerdown',e=>{if(!st.W)return;stopAnim();const p=toImg(e);cv.setPointerCapture(e.pointerId);
+  if(st.mode==='pen'){penPts=[p];return;}
+  if(st.sel>=0){const P=st.strokes[st.sel].pts,r=14/st.vt.sc;let bi=-1,bd=r;P.forEach((q,k)=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<bd||(d===bd&&k%3===0)){bd=d;bi=k;}});
+    if(bi>=0){drag={k:bi,last:p,j:snap(),moved:false};return;}}
+  st.sel=hit(p);selUI();draw();});
+cv.addEventListener('pointermove',e=>{if(penPts){const p=toImg(e),l=penPts[penPts.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>1.5){penPts.push(p);draw();}return;}
+  if(!drag)return;const p=toImg(e),s=st.strokes[st.sel],P=s.pts,dx=p[0]-drag.last[0],dy=p[1]-drag.last[1];drag.last=p;
+  if(!drag.moved){pushUndo(drag.j);drag.moved=true;}
+  const mv=k=>{if(k>=0&&k<P.length){P[k]=[P[k][0]+dx,P[k][1]+dy];}};mv(drag.k);if(drag.k%3===0){mv(drag.k-1);mv(drag.k+1);}
+  else{const k=drag.k,a=k%3===1?k-1:k+1,o=k%3===1?k-2:k+2,ax=(s.ax||[])[a/3];
+    if(ax==='h')P[k][1]=P[a][1];else if(ax==='v')P[k][0]=P[a][0];
+    if(o>=0&&o<P.length){const L=V.len(V.sub(P[o],P[a])),d=V.nrm(V.sub(P[a],P[k]));P[o]=[P[a][0]+d[0]*L,P[a][1]+d[1]*L];}}
+  s.v++;st.diffC=null;draw();});
+const up=()=>{if(penPts){const P=penPts;penPts=null;if(P.length>3){let L=0;for(let i=1;i<P.length;i++)L+=V.len(V.sub(P[i],P[i-1]));
+    if(L>6){pushUndo();const pts=fitCurve(resample(smooth(P,2),2),2);const pp=Array.from({length:NP},(_,i)=>{const u=i/(NP-1);return+Math.min(1,.45+u*4,.45+(1-u)*4).toFixed(3);});
+      st.strokes.push({pts,pp,v:0});st.sel=st.strokes.length-1;selUI();later();}}draw();return;}
+  if(drag){if(drag.moved)later();drag=null;}};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+const setMode=m=>{st.mode=m;$('#mEdit').setAttribute('aria-pressed',m==='edit');$('#mPen').setAttribute('aria-pressed',m==='pen');status(m==='pen'?'القلم: ارسم ضربة واحدة في اللوحة، وستتحول إلى مسار بنقاط قليلة.':'');};
+$('#mEdit').onclick=()=>setMode('edit');$('#mPen').onclick=()=>setMode('pen');
+
+/* ---------- selected stroke panel ---------- */
+const ppS=$('#pp');
+function selUI(){const s=st.strokes[st.sel];{const sk=$('#skList');if(sk)for(const x of sk.children)x.setAttribute('aria-current',String(+x.dataset.k===st.sel));}$('#seltools').hidden=!s;$('#selhint').hidden=!!s;$('#selh').textContent=s?`الضربة ${st.sel+1} من ${st.strokes.length}`:'الضربة المحددة';
+  if(s){drawPP();const b=BR(s),a=b.ang,r=Math.round(b.round*100),z=Math.round((s.sz??1)*100);
+    $('#sAng').value=a;$('#sAngN').value=+a.toFixed(1);$('#sRnd').value=r;$('#sRndN').value=r;$('#sSz').value=z;$('#sSzN').value=z;
+    const own=[s.ang!=null&&'الزاوية',s.rnd!=null&&'الاستدارة',s.sz!=null&&'الحجم'].filter(Boolean);
+    $('#sAngT').textContent=own.length?`خاص بهذه الضربة: ${own.join('، ')}`:'تتبع الفرشاة الرئيسية';}}
+let aPend=null;
+for(const[ids,key,to]of[[['sAng','sAngN'],'ang',v=>v],[['sRnd','sRndN'],'rnd',v=>Math.min(1,Math.max(.02,v/100))],[['sSz','sSzN'],'sz',v=>Math.min(2,Math.max(.3,v/100))]])for(const id of ids){
+  $('#'+id).addEventListener('input',e=>{const s=st.strokes[st.sel],v=+e.target.value;if(!s||isNaN(v))return;if(!aPend)aPend=snap();s[key]=to(v);s.v++;st.diffC=null;stopAnim();selUI();draw();ill();});
+  $('#'+id).addEventListener('change',()=>{if(aPend){pushUndo(aPend);aPend=null;}later();});}
+$('#sAngR').onclick=()=>{const s=st.strokes[st.sel];if(!s)return;pushUndo();s.ang=null;s.rnd=null;s.sz=null;s.v++;selUI();draw();ill();later();};
+function drawPP(){const s=st.strokes[st.sel];if(!s)return;const w=200/NP,y1=64-64/1.6;
+  ppS.innerHTML=s.pp.map((v,i)=>{const h=Math.max(1,v/1.6*64);return`<rect x="${(200-(i+1)*w+1).toFixed(1)}" y="${(64-h).toFixed(1)}" width="${(w-2).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="currentColor"/>`;}).join('')+`<line x1="0" x2="200" y1="${y1}" y2="${y1}" stroke="#9a6326" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>`;
+  ppS.style.color='var(--plum)';}
+let ppDrag=null;
+function ppSet(e){const s=st.strokes[st.sel];if(!s)return;const r=ppS.getBoundingClientRect(),i=Math.max(0,Math.min(NP-1,NP-1-Math.floor((e.clientX-r.left)/r.width*NP))),v=Math.max(.05,Math.min(1.6,(1-(e.clientY-r.top)/r.height)*1.6));
+  s.pp[i]=+v.toFixed(3);s.v++;st.diffC=null;drawPP();draw();}
+ppS.addEventListener('pointerdown',e=>{if(st.sel<0)return;ppS.setPointerCapture(e.pointerId);pushUndo();ppDrag=true;ppSet(e);});
+ppS.addEventListener('pointermove',e=>{if(ppDrag)ppSet(e);});
+ppS.addEventListener('pointerup',()=>{if(ppDrag){ppDrag=null;later();}});
+const selAct=f=>()=>{if(st.sel<0)return;pushUndo();f(st.strokes[st.sel]);selUI();draw();later();};
+$('#sDel').onclick=selAct(()=>{st.strokes.splice(st.sel,1);st.sel=-1;});
+$('#sRev').onclick=selAct(s=>{s.pts.reverse();s.pp.reverse();if(s.ax)s.ax.reverse();s.v++;});
+$('#sUp').onclick=selAct(()=>{const i=st.sel;if(i>0){[st.strokes[i-1],st.strokes[i]]=[st.strokes[i],st.strokes[i-1]];st.sel--;}});
+$('#sDown').onclick=selAct(()=>{const i=st.sel;if(i<st.strokes.length-1){[st.strokes[i+1],st.strokes[i]]=[st.strokes[i],st.strokes[i+1]];st.sel++;}});
+
+/* ---------- brush controls ---------- */
+const ctl=[['ang','angN',v=>v,v=>v],['rnd','rndN',v=>v/100,v=>Math.round(v*100)],['siz','sizN',v=>v,v=>+v.toFixed(1)]],key={ang:'ang',rnd:'round',siz:'size'};
+let pend=null;
+for(const[r,n,to]of ctl){const on=e=>{if(!pend)pend=snap();const v=+e.target.value;if(isNaN(v))return;st.brush[key[r]]=to(v);bump();stopAnim();syncBrush(e.target);draw();};
+  for(const id of[r,n]){$('#'+id).addEventListener('input',on);$('#'+id).addEventListener('change',()=>{if(pend){pushUndo(pend);pend=null;}later();});}}
+$('#perAng').onchange=e=>{if(st.busy||logo){e.target.checked=!e.target.checked;return;}pushUndo();if(e.target.checked)refine(1);else{for(const s of st.strokes){s.ang=null;s.v++;}selUI();ill();draw();later();}};
+const setPress=v=>{if(st.busy)return false;pushUndo();st.brush.press=v;$('#press').checked=v;pressToSize(v);for(const s of st.strokes)s.v++;bump();draw();
+  st.method=v?(st.brush.round>.45?'round':'press'):(st.mono?'mono':'fixed');st.methodLog=null;showMethod();
+  /* the paths were fitted for the other pen: fit them again for this one, as the designer would redraw with a fixed nib */
+  if(st.strokes.length&&st.mask)refine(2);else later();return true;};
+$('#press').onchange=e=>{if(!setPress(e.target.checked))e.target.checked=!e.target.checked;};
+$('#dgVideo').onclick=()=>setPress(!st.brush.press);
+$('#vWorst').onchange=e=>{st.view.worst=e.target.checked;draw();};
+function syncBrush(src){const b=st.brush;for(const[r,n,,from]of ctl){const v=from(b[key[r]]);for(const id of[r,n]){const el=$('#'+id);if(el!==src)el.value=v;}}$('#press').checked=b.press!==false;drawNib();ill();
+  const f=st.fit;$('#fitv').textContent=f?`${f.ang}° · ${Math.round(f.round*100)}% · ${f.size.toFixed(1)}px`:'—';
+  $('#gtline').hidden=!st.gt;if(st.gt)$('#gtv').textContent=`${st.gt.ang}° · ${Math.round(st.gt.round*100)}% · ${st.gt.size}px`;}
+function drawNib(){const nb=nib(st.brush),c=80,R=62,mw=Math.max(2*nb.A,1e-6);let d='';
+  for(let k=0;k<=120;k++){const th=k*3*D2R,r=R*wModel(nb,th)/mw;d+=(k?'L':'M')+(c+r*Math.cos(th)).toFixed(1)+' '+(c-r*Math.sin(th)).toFixed(1);}
+  const ea=32,eb=Math.max(1.5,32*st.brush.round);
+  $('#nibsvg').innerHTML=`<circle cx="80" cy="80" r="${R}" fill="none" stroke="var(--line)"/><line x1="18" x2="142" y1="80" y2="80" stroke="var(--line)"/>
+  <path d="${d}Z" fill="color-mix(in srgb,var(--plum) 14%,transparent)" stroke="var(--plum)" stroke-width="1.5"/>
+  <ellipse cx="80" cy="80" rx="${ea}" ry="${eb}" transform="rotate(${-st.brush.ang} 80 80)" fill="var(--brass)"/>
+  <text x="80" y="154" text-anchor="middle" font-size="11" fill="var(--mut)">السُّمك حسب اتجاه الحركة</text>`;}
+const toPt=sz=>{const mm=+$('#mm').value||100;return sz*(mm*72/25.4)/(st.bw||1);},ptS=v=>`${v.toFixed(v<10?2:1)} pt`;
+function ill(){const b=st.brush;
+  $('#iA').textContent=`${b.ang.toFixed(1)}°`;$('#iR').textContent=`${Math.round(b.round*100)}%`;$('#iS').textContent=ptS(toPt(b.size));
+  const L=brushes();$('#angs').hidden=L.length<2;
+  $('#angs').innerHTML=L.length<2?'':'الفرش المستخدمة (أنشئ فرشاة لكل سطر، ولونها هو لون حدود ضرباتها في اللوحة):<br>'+L.map((o,j)=>`<i style="display:inline-block;width:.8em;height:.8em;border-radius:50%;vertical-align:-1px;background:${BCOL[j%BCOL.length]}"></i> <b>فرشاة ${j+1}${j?'':' (الرئيسية)'}</b>: ${o.b.ang.toFixed(1)}° · ${Math.round(o.b.round*100)}% · ${ptS(toPt(o.b.size))} — الضربات ${o.ids.join('، ')}`).join('<br>');}
+$('#mm').oninput=()=>{ill();stepsUI();};
+/* ---------- the designer's steps for this logo ----------
+   as in the videos: make the brushes (Calligraphic Brush Options), draw the strokes one by one in writing order, edit, then Expand and correct the edges */
+const ROLE_H={loop:'ه، و، م، ص، ف، ق',up:'ا، ل، ك، ط',run:'السطر أو الكشيدة',slant:'ك، لا، ذيل مائل',bowl:'ن، ي، ل، س، ق',arch:'رأس ع، ج، ح، ر',curve:'',dot:'',dash:''};
+/* Arabic counting: one stroke, two strokes, 3–10 strokes, 11 stroke and up */
+const nStrokes=n=>n===1?'ضربة واحدة':n===2?'ضربتين':n<=10?`${n} ضربات`:`${n} ضربة`;
+const nCopies=n=>n===1?'نسخة واحدة':n===2?'نسختان':n<=10?`${n} نسخ`:`${n} نسخة`;
+const nBrushes=n=>n===1?'الفرشاة':n===2?'فرشاتين':`${n} فرش`;
+/* Illustrator's Size: Pressure with Variation V draws between Size − V and Size + V: both are read from the spread of the strokes' pressure */
+function pressSpread(ids){const v=[];for(const i of ids){const s=st.strokes[i-1];if(s)for(const p of s.pp)v.push(p);}if(!v.length)return null;v.sort((a,b)=>a-b);
+  const q=f=>v[Math.min(v.length-1,Math.floor(f*v.length))];return{lo:q(.1),hi:q(.9)};}
+function brushDialog(o,j,press){
+  const b=o.b,pt=toPt(b.size),sp=press?pressSpread(o.ids):null,S=sp?pt*(sp.lo+sp.hi)/2:pt,Vv=sp?Math.min(S,pt*(sp.hi-sp.lo)/2):0;
+  const nm=`${Math.max(1,Math.round(S))} pt. Round${j?' '+(j+1):''}`,eb=Math.max(1,17*b.round);
+  return `<div class="cbo" role="group" aria-label="نافذة Calligraphic Brush Options للفرشاة ${j+1}"><div class="t">Calligraphic Brush Options</div>
+    <div class="nm"><span>Name:</span><b>${nm}</b><svg viewBox="0 0 46 46" aria-hidden="true"><line x1="4" x2="42" y1="23" y2="23" stroke="#bbb" stroke-width=".7"/><ellipse cx="23" cy="23" rx="17" ry="${eb.toFixed(1)}" transform="rotate(${(-b.ang).toFixed(1)} 23 23)" fill="#111"/></svg></div>
+    <div class="r"><span>Angle:</span><b>${b.ang.toFixed(1)}°</b><em>Fixed</em><i>Variation: —</i></div>
+    <div class="r"><span>Roundness:</span><b>${Math.round(b.round*100)}%</b><em>Fixed</em><i>Variation: —</i></div>
+    <div class="r"><span>Size:</span><b>${ptS(S)}</b><em>${sp?'Pressure':'Fixed'}</em><i>Variation: ${sp?ptS(Vv):'—'}</i></div>
+    <div class="u"><b style="color:${BCOL[j%BCOL.length]}">●</b> فرشاة ${j+1}${j?'':' (الرئيسية)'}: الضربات ${o.ids.join('، ')}</div></div>`;}
+function stepsUI(){const el=$('#stepsBody');if(!el)return;
+  if(!st.strokes.length){el.innerHTML='<p class="small">ارفع شعارًا لتظهر خطوات رسمه: الفرش التي ينشئها المصمم، ثم الضربات بالترتيب.</p>';return;}
+  const L=brushes(),pr=!!st.brush.press,M=METHODS[st.method],bi=new Map();L.forEach((o,j)=>o.ids.forEach(i=>bi.set(i-1,j)));
+  const seen=new Set(),co=copyOf(),nc=co.filter(j=>j>=0).length;
+  const items=st.strokes.map((s,i)=>{const r=strokeRole(s),j=bi.get(i)||0,h=ROLE_H[r.k],tl=st.letters?strokeLetter(s):null;
+    /* with the text: the letter's name, and the first time a letter comes, how the designer draws it in the videos */
+    let lead='',note='';if(tl){const T=tl.L;lead=`<b class="lt">${tl.mark?(T.dots?'نقاط ':T.marks.some(m=>m.ch==='ء')?'همزة ':'حركة '):''}${T.ch}</b> `;if(!tl.mark&&!seen.has(T.li)){seen.add(T.li);const n=handNote(T);if(n)note=`<br><small>في الفيديو: ${n}</small>`;}}
+    return `<li data-k="${i}" tabindex="0" aria-current="${i===st.sel}"><b style="background:${BCOL[j%BCOL.length]}">${i+1}</b><span>${lead}${co[i]>=0?`<b>نسخة من الضربة ${co[i]+1}</b>: حدّد تلك الضربة واسحبها مع Alt إلى هنا`:r.t}${!tl&&h&&co[i]<0?` <small>(${h})</small>`:''}${L.length>1?` <small>· فرشاة ${j+1}</small>`:''}${note}</span></li>`;}).join('');
+  el.innerHTML=`<p class="small" style="margin:0 0 6px">الطريقة: <b>${M?M.name:'—'}</b>. هكذا يُرسم هذا الشعار في Illustrator، خطوة خطوة:</p>
+    <ol class="steps">
+    <li><b>أنشئ ${nBrushes(L.length)}</b>: لوحة Brushes ← New Brush ← Calligraphic Brush، بهذه القيم (والشعار بعرض ${$('#mm').value} مم):${L.map((o,j)=>brushDialog(o,j,pr)).join('')}</li>
+    <li><b>ارسم ${nStrokes(st.strokes.length)} بهذا الترتيب</b>${nc?`، منها ${nCopies(nc)} لا تُرسم بل تُنسخ`:''} بأداة Paintbrush (B)${pr?' وقلم لوحي: اضغط حيث تغلظ الضربة وخفّف عند أطرافها':''}، من اليمين إلى اليسار حرفًا حرفًا، والنقاط والحركات بعد حروفها. اضغط ضربة لتراها في اللوحة:
+      <ol class="sk" id="skList">${items}</ol></li>
+    ${st.textM?'<li><b>السطور اللاتينية</b> (اسم الاستوديو، الموقع) حروف مطبوعة لا تُرسم بالفرشاة: اكتبها بخطها في Illustrator، أو خذها من الشكل المصحّح كما هي.</li>':''}
+    <li><b>عدّل كما يعدّل المصمم</b>: حرّك النقاط والمقابض بأداة Direct Selection (A)، وانسخ الأجزاء المتكررة بسحبها مع Alt، كما في «شاي ← شات» و«مكة».</li>
+    <li><b>Object ← Expand Appearance</b>، ثم صحّح الحواف على الأصل (بطاقة «التصحيح النهائي»): <b id="stFix" class="num">${st.fix&&!st.busy?pc(fixV(st.fix)):'—'}</b></li>
+    <li><b>صدّر</b>: «نسخ المسارات فقط» لتطبّق الفرش في Illustrator، أو «نسخ SVG المُعبّأ» للشكل كما هو${pr?'. الضغط لا ينتقل باللصق، فخذ المعبّأ إن أردت الشكل نفسه':''}.</li>
+    </ol>`;}
+function stepsFix(){const e=$('#stFix');if(e)e.textContent=st.fix&&!st.busy?pc(fixV(st.fix)):'—';}
+const pickStep=li=>{const k=+li.dataset.k;if(!st.strokes[k])return;stopAnim();st.sel=k;selUI();draw();};
+$('#stepsBody').onclick=e=>{const li=e.target.closest('li[data-k]');if(li)pickStep(li);};
+$('#stepsBody').onkeydown=e=>{const li=e.target.closest('li[data-k]');if(li&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pickStep(li);}};
+
+$('#refine').onclick=async()=>{if(logo){status(NOORIG);return;}if(st.busy){refine(3);return;}pushUndo();const cx=await refine(3);if(!cx)await copyStep();};
+$('#reanal').onclick=()=>{if(!st.mask||st.busy)return;pushUndo();runAnalysis(st.gt);};
+for(const[id,k]of[['vOrig','orig'],['vSpine','spine'],['vInk','ink'],['vDiff','diff'],['vGuide','guide'],['vFix','fix'],['vCells','cells']])$('#'+id).onchange=e=>{st.view[k]=e.target.checked;stopAnim();draw();};
+$('#play').onclick=play;$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);$('#speed').onchange=e=>{st.anim.speed=+e.target.value;};
+
+/* ---------- export / import ---------- */
+const svgHead=()=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${st.W} ${st.H}" width="${st.W}" height="${st.H}">`;
+for(const[r,n]of[['fxR','fxRN']]){$('#'+r).oninput=()=>{$('#'+n).value=$('#'+r).value;st.fix=null;updFix();};$('#'+n).oninput=()=>{$('#'+r).value=$('#'+n).value;st.fix=null;updFix();};}
+$('#method').onchange=()=>{if(st.mask&&!st.busy)runAnalysis(st.gt);};
+$('#fxGap').onchange=$('#fxQ').onchange=()=>{st.fix=null;updFix();};
+function updFix(){if(!st.strokes.length||!st.mask)return;fixShape();fixHud();draw();}
+$('#cFix').onclick=()=>{if(!st.strokes.length)return;if(!st.mask){status(NOORIG);return;}const f=fixShape();fixHud();
+  copy(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${st.W} ${st.H}" width="${st.W}" height="${st.H}">\n<!-- الشكل بعد التصحيح النهائي: ${f.nodes} نقطة، تطابق ${(fixV(f)*100).toFixed(1)}% -->\n<path fill="#000" fill-rule="evenodd" d="${f.d}"/>\n</svg>`,'الشكل المصحّح جاهز للصق في Illustrator أو FontLab.');};
+async function copy(t,msg){$('#out').value=t;try{await navigator.clipboard.writeText(t);$('#outmsg').textContent=msg+' نُسخ إلى الحافظة.';}catch(_){$('#out').select();$('#outmsg').textContent=msg+' حدّد النص في المربع وانسخه.';}}
+$('#cOut').onclick=()=>copy(`${svgHead()}<g fill="#000" fill-rule="nonzero">\n${st.strokes.map(s=>`<path d="${strokePath(s,1.5)}"/>`).join('\n')}\n</g></svg>`,'الشكل المعبأ:');
+$('#cSpn').onclick=()=>{const L=brushes(),pr=st.brush.press,ill=st.iouIll!=null?(st.iouIll*100).toFixed(1)+'%':'—';
+  /* Illustrator's calligraphic brush has no pressure: a faint locked layer of the real outlines sits under the paths, so the Width Tool can follow it */
+  const guide=`<g id="outline-guide" opacity="0.25" fill="#c0392b" stroke="none">\n<!-- دليل باهت: الشكل كما رسمته الأداة بالضغط. اقفل هذه المجموعة وعدّل السُّمك فوقها بأداة Width (Shift+W) -->\n${st.strokes.map((t,i)=>`<path id="outline-${i+1}" d="${strokePath(t,1.5)}"/>`).join('\n')}\n</g>`;
+  copy(`${svgHead()}\n<!-- تنبيه: Illustrator لا ينقل الضغط. بفرشاة ثابتة تعطي هذه المسارات تطابقًا ${ill} (رقم «في Illustrator» في الأداة). -->\n${pr?guide+'\n':''}${L.map((o,j)=>`<!-- Brush ${j+1}: Calligraphic Brush, Angle ${o.b.ang.toFixed(1)}deg, Roundness ${Math.round(o.b.round*100)}%, Size ${ptS(toPt(o.b.size))} at ${$('#mm').value} mm -->\n<g id="brush-${j+1}" fill="none" stroke="#000" stroke-width="1" data-angle="${o.b.ang.toFixed(1)}" data-roundness="${Math.round(o.b.round*100)}">\n${o.ids.map(i=>`<path id="stroke-${i}" d="${spineD(st.strokes[i-1])}"/>`).join('\n')}\n</g>`).join('\n')}\n</svg>`,
+    pr?`المسارات مجمّعة حسب الفرشاة، وتحتها دليل باهت للشكل الحقيقي. تنبيه: Illustrator لا ينقل الضغط، فالفرشاة الثابتة تعطي ${ill}؛ عدّل الأطراف بأداة Width فوق الدليل، أو استعمل وضع «كما في الفيديو».`
+      :`المسارات مجمّعة حسب الفرشاة (وضع «كما في الفيديو»: ما تراه هنا هو ما سيظهر في Illustrator، ${ill}).`);};
+$('#cJson').onclick=()=>copy(JSON.stringify(proj()),'المشروع:');
+$('#lJson').onclick=()=>{try{const o=JSON.parse($('#out').value);if(!o.strokes||!o.brush)throw 0;pushUndo();
+    if(o.W!==st.W||o.H!==st.H){st.mask=null;st.origC=null;st.W=o.W;st.H=o.H;st.gt=null;}
+    st.bw=o.bw||st.bw;st.brush=o.brush;st.fit=o.fit||null;st.strokes=o.strokes.map(unpack);st.sel=-1;setText(o.t||'');bump();syncBrush();selUI();textDone();later();$('#outmsg').textContent='حُمّل المشروع.';}
+  catch(_){$('#outmsg').textContent='النص في المربع ليس مشروعًا صالحًا من هذه الأداة.';}};
+let sT=0;function save(){if(logo)return;clearTimeout(sT);sT=setTimeout(()=>{try{localStorage.setItem('fsh-proj',JSON.stringify({p:proj(),gt:st.gt,m:st.origC&&st.mask?st.origC.toDataURL('image/png'):null}));}catch(_){}},600);}
+function showMethod(){const el=$('#methodv');if(!el)return;const M=METHODS[st.method],L=st.methodLog;
+  const why=L&&M&&!M.press&&L.fixed<L.press?': يكاد يساوي الضغط، وهو ما يرسمه Illustrator فعلًا':'، الأدق';
+  el.textContent=!M?'':L?`جُرّبت الطرق على شعارك: بالضغط ${pc(L.press)}، وبسنّ ثابت ${L.fixed==null?'أقل بكثير':pc(L.fixed)} ← اختيرت «${M.name}»${why}.`:`الطريقة: ${M.name}.`;}
+/* in the playback a copy is not drawn again: it slides from the stroke it copies to its place, as the designer drags it with Alt */
+function animCopy(k){const j=copyIdx(k);return j<0?null:copyShift(st.strokes[j],st.strokes[k]);}
+const movedPath=(P,d,u)=>{const o=new Path2D();o.addPath(P,new DOMMatrix([1,0,0,1,-(1-u)*d[0],-(1-u)*d[1]]));return o;};
+/* ---------- a new word in this logo's hand ----------
+   the logo stays as it is: while the new word is shown, its state waits here, and «رجوع إلى الشعار» brings it back */
+const NOORIG='هذه كلمة جديدة لا أصل لها لتُقاس عليه: ارجع إلى الشعار لتحسين دقته.';
+const KEEP=['W','H','mask','maskH','Wh','Hh','origC','diffC','letters','letterLab','bands','guides','cells','iou','iouIll','tol','worst','fix','strokes','sel','undo','redo'];
+const grab=()=>{const o={};for(const k of KEEP)o[k]=st[k];return o;},putBack=o=>{for(const k of KEEP)st[k]=o[k];};
+const KIND={same:'من الشعار',form:'من الشعار بشكل آخر للحرف',family:f=>`جسم «${f}» من الشعار، ونقاطه بأسلوب نقاطه`,guess:'تخمين من خط الرقعة بقلم الشعار (برتقالي)',none:'لم يُرسم: ليس في الشعار ولا في الخط'};
+function leaveWord(){if(!logo)return;putBack(logo);logo=null;$('#nwBack').hidden=true;}
+async function writeWord(){const t=$('#nword').value.trim();if(!t||st.busy)return;stopAnim();
+  if(!fontOK){try{await document.fonts.load('200px "FSH Ruqaa"','عبد');fontOK=document.fonts.check('200px "FSH Ruqaa"','عبد');}catch(_){}}
+  const shown=logo?grab():null;if(logo)putBack(logo);
+  if(!st.letters||!st.strokes.length){$('#nwv').textContent=st.strokes.length?'اكتب نص الشعار أولًا في «نص الشعار»: الكلمة الجديدة تُكتب بحروفه.':'ارفع شعارًا أولًا.';if(shown)putBack(shown);return;}
+  let r=null;try{r=composeWord(t);}catch(e){console.error(e);}
+  if(!r||!r.strokes.length){$('#nwv').textContent=r&&r.note||'تعذّرت كتابة الكلمة.';if(shown)putBack(shown);draw();return;}
+  logo=grab();
+  Object.assign(st,{W:r.W,H:r.H,mask:null,maskH:null,origC:null,diffC:null,letters:null,letterLab:null,bands:null,cells:null,worst:null,strokes:r.strokes,sel:-1,undo:[],redo:[]});
+  bump();measure();selUI();stepsUI();draw();$('#nwBack').hidden=false;
+  const n=k=>r.rows.filter(o=>o.kind===k).length,g=n('guess'),z=n('none');
+  $('#nwv').innerHTML=`كُتبت «${t}» بقلم الشعار وحجم حروفه: `+r.rows.map(o=>`<b>${o.ch}</b> ${typeof KIND[o.kind]==='function'?KIND[o.kind](o.from):KIND[o.kind]}`).join('؛ ')+'.'+
+    (g?` ${g===1?'حرف واحد':g+' حروف'} تخمين: عدّله بسحب نقاطه، أو احذفه وارسمه بالقلم.`:'')+(z?` ${z===1?'حرف لم يُرسم':z+' حروف لم تُرسم'}: ارسمه بالقلم.`:'')+' الكلمة تُصدَّر مثل الشعار (المسارات أو المعبّأ).';
+  status(`«${t}» بخط الشعار: ${st.strokes.length} ضربة. اضغط «ارسم» لمشاهدتها تُكتب.`);}
+$('#nwGo').onclick=writeWord;$('#nword').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();writeWord();}};
+$('#nwBack').onclick=()=>{if(!logo)return;stopAnim();leaveWord();bump();measure();selUI();textDone();draw();$('#nwv').textContent='عدت إلى الشعار.';status('الشعار كما كان.');};
+function loadImage(src,gt){leaveWord();status('جارٍ قراءة الصورة…');setTimeout(()=>{try{prep(src);if(gt)gt={...gt,size:+(gt.size*st.T).toFixed(1)};st.undo=[];st.redo=[];runAnalysis(gt);}catch(err){console.error(err);status('تعذّر التحليل: '+err.message);}},20);}
+const setText=t=>{st.text=t;const e=$('#text');if(e&&e.value!==t)e.value=t;};
+$('#hand').checked=st.hand;
+$('#hand').onchange=e=>{st.hand=e.target.checked;if(!st.text.trim()){const v=$('#textv');if(v)v.textContent='اكتب نص الشعار أولًا: الرسم حرفًا حرفًا يحتاج أن تعرف الأداة الحروف.';return;}if(st.mask&&!st.busy){pushUndo();runAnalysis(st.gt);}};
+$('#text').oninput=e=>{st.text=e.target.value;if(!st.busy&&!st.inRun&&st.strokes.length){textDone();
+  /* the strokes were cut on the letters of the text as it was: say how to cut them on the new one */
+  if(st.hand){const v=$('#textv');if(v)v.textContent+=' لتُقسَّم الضربات على هذه الحروف اضغط «إعادة التحليل».';}}else save();};
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;setText(window.__forceText??'');st.letters=null;const img=new Image();img.onload=()=>loadImage(img,null);img.onerror=()=>status('تعذّرت قراءة الصورة.');img.src=URL.createObjectURL(f);e.target.value='';};
+box.addEventListener('dragover',e=>e.preventDefault());
+box.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&f.type.startsWith('image/')){setText('');st.letters=null;const img=new Image();img.onload=()=>loadImage(img,null);img.src=URL.createObjectURL(f);}});
+
+/* demo «أوسان»: spines drawn with a known nib, so the extraction can be checked against the truth */
+const DEMO={brush:{ang:35,round:.12,size:40},W:1000,H:500,s:[
+  [[[912,128],[907,230],[901,345]],[.5,1,.75]],
+  [[[858,262],[832,232],[808,250],[818,280],[850,276],[852,312],[822,362],[762,392]],[.8,1,.4]],
+  [[[748,302],[738,352],[690,392],[598,402],[520,388],[480,340],[472,250],[478,128]],[.55,1,.5]],
+  [[[392,258],[382,336],[336,388],[266,394],[212,362],[194,302],[204,244]],[.55,1,.45]],
+  [[[540,298],[738,170]],[.5,1,.5]],
+  [[[300,212],[310,232]],[.85,.85,.85]],
+  [[[930,72],[912,60],[900,72],[915,84],[894,98]],[.5,.7,.5]]]};
+function crPts(P){if(P.length===2){const a=P[0],b=P[1];return[a,[a[0]+(b[0]-a[0])/3,a[1]+(b[1]-a[1])/3],[a[0]+2*(b[0]-a[0])/3,a[1]+2*(b[1]-a[1])/3],b];}
+  const o=[P[0]];for(let i=0;i<P.length-1;i++){const p0=P[Math.max(0,i-1)],p1=P[i],p2=P[i+1],p3=P[Math.min(P.length-1,i+2)];o.push([p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6],[p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6],p2);}return o;}
+const taper=([a,m,b])=>Array.from({length:NP},(_,i)=>{const u=i/(NP-1);return u<.18?a+(m-a)*u/.18:u>.82?b+(m-b)*(1-u)/.18:m;});
+function demo(){const c=mk(DEMO.W,DEMO.H),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#111';
+  for(const[p,t]of DEMO.s)x.fill(new Path2D(strokeD(sampleStroke({pts:crPts(p),pp:taper(t)},1),DEMO.brush,true)));loadImage(c,DEMO.brush);}
+$('#demo').onclick=()=>{setText('أوسان');st.letters=null;demo();};
+window.__fsh=st;window.__fshF={DEMO,crPts,taper,parseText,readLetters,applyText,strokeLetter,textDone,rasterFixed,renderCov,strokeCov,BR,brushes,fixShape,strokeDiff,optStroke,cl,renderMask,measure,analyze,sampleStroke,strokeD,nib,iouHalf,simplify,mergeAt,scorer,bend,edt,thin,buildGraph,chainUp,toPoly,widthSamples,fitNib,wModel};
+new ResizeObserver(()=>draw()).observe(box);
+drawNib();hud();
+(()=>{let o=null;try{o=JSON.parse(localStorage.getItem('fsh-proj')||'null');}catch(_){}
+  if(!o||!o.p||!o.p.strokes||!o.m){setText('أوسان');demo();return;}
+  const im=new Image();im.onload=()=>{const c=mk(o.p.W,o.p.H),x=ctx2(c);x.drawImage(im,0,0);const d=x.getImageData(0,0,o.p.W,o.p.H).data,m=new Uint8Array(o.p.W*o.p.H);
+    for(let i=0;i<m.length;i++)m[i]=d[i*4+3]>127?1:0;setMask(m,o.p.W,o.p.H);st.bw=o.p.bw||st.bw;st.brush=o.p.brush;st.fit=o.p.fit;st.gt=o.gt;setText(o.p.t||'');
+    if((o.p.v||1)<ENGINE){status('حُدّثت الأداة منذ آخر مرة: أُعيد تحليل شعارك بالمحرك الجديد…');runAnalysis(o.gt);return;}
+    st.strokes=o.p.strokes.map(unpack);bump();syncBrush();selUI();measure();textDone();status('استُعيد آخر مشروع عملت عليه.');};
+  im.onerror=demo;im.src=o.m;})();
+}
+</script>
+</body>
+</html>
