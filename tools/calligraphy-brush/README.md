@@ -159,8 +159,26 @@ taken in this order:
    the logo's nib. Guesses are marked so they can be fixed by hand.
 
 Letters are joined along the baseline by straight strokes (blue). The gaps between word parts and between words come from the
-logo. A stroke that runs on through several letters is cut at the letter cells, and each letter keeps its piece plus half a nib
-past its edges. Without the cut, the letter the stroke was not voted to would have no body. «رجوع إلى الشعار» brings the logo back
+logo, measured between the letters' borders, so a word part that tucks under the one before it keeps that overlap. A stroke that
+runs on through several letters is cut at the letter borders, and each letter keeps its piece plus half a nib past its edges.
+Without the cut, the letter the stroke was not voted to would have no body.
+
+How a letter is cut out of the logo:
+
+- **Borders where the letters really meet.** Once the strokes are drawn, the borders inside each piece of ink are found again.
+  A border should be crossed by the pen once, on the baseline (the join). No stroke should cross it above or below the line,
+  because that would cut a head, a loop or a tail in two. The reading's own border only pulls weakly.
+- **Each word part keeps its own ink.** A stroke point counts for a letter only on that letter's ink, so word parts that overlap
+  in x do not take each other's strokes (ر no longer carries the tall stroke of the س that tucks under it).
+- **Two or three dots drawn as one dash are dots.** A flat piece about a nib thick, wholly under the baseline (or above the
+  letters) and a few nibs long, where the text has two or three dots, is read as those dots, not as a body.
+- **لا is parted by its arms, not by an upright border.** Its two arms cross. The left top is the alef's, the right top the lam's.
+  A stroke holding both tops is cut at its lowest point between them, and the foot stays with the lam. Copied together into
+  a new لا, the two keep the logo's own crossing.
+
+Measured on four «نيوبرسيلا» sketches. The logo's own word is written again from the letters cut out of it, then matched against
+the logo (ink overlap, best shift). Before: 32.4 / 36.1 / 41.5 / 42.8, mean 38.2. After: 64.6 / 54.9 / 50.7 / 46.2, mean 54.1.
+Known flaw: in one of the four, لا was not parted. The lam's stem went to the ي before it, so that logo has no alef to lend. «رجوع إلى الشعار» brings the logo back
 untouched. The word exports like the logo. The font is bundled in `fonts/` (SIL OFL 1.1, `fonts/OFL.txt`).
 
 Measured on two two-line logos: write one line from the letters of the other line, and match it against the real line. The score

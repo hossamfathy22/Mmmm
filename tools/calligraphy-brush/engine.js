@@ -560,7 +560,12 @@ function readLetters(sz0){
     let yb=bd.y0,bestR=-1;for(let y=Math.max(0,bd.y0);y<=Math.min(H-1,bd.y1);y++){let c=0;for(let x=0;x<W;x++)c+=mask[y*W+x];if(c>bestR){bestR=c;yb=y;}}
     const cs=[];for(let l=0;l<nl;l++){const b=box[l];if(b[4]<3)continue;const cy=(b[1]+b[3])/2;if(cy<bd.y0-3*sz||cy>bd.y1+3*sz)continue;if(B.some(q=>q!==bd&&q.ltr&&cy>=q.y0&&cy<=q.y1))continue;cs.push(l);}
     const big=Math.max(1,...cs.map(l=>box[l][4]));
-    const isMark=l=>{const b=box[l];return b[4]<.1*big&&Math.max(b[2]-b[0],b[3]-b[1])<2.6*sz||!inBand(b,bd);};
+    /* two or three dots drawn as one dash: a flat piece, about a nib thick, wholly under the baseline (or above the letters), no longer
+       than a few nibs, where the text has dots there to give */
+    const wantB=parts.flat().some(L=>L.dots>1&&L.side==='b'),wantA=parts.flat().some(L=>L.dots>1&&L.side==='a');
+    const dash=l=>{const b=box[l],w=b[2]-b[0]+1,h=b[3]-b[1]+1;if(w<1.25*h||h>2*sz||w>6*sz||b[4]>.35*big)return false;
+      return wantB&&b[1]>yb+.5*sz||wantA&&b[3]<yb-2.5*sz;};
+    const isMark=l=>{const b=box[l];return b[4]<.1*big&&Math.max(b[2]-b[0],b[3]-b[1])<2.6*sz||!inBand(b,bd)||dash(l);};
     const main=cs.filter(l=>!isMark(l)).sort((a,b)=>box[b][2]-box[a][2]),marks=cs.filter(isMark);
     /* word parts to pieces of ink, from the right: one to one, or a part drawn in two or three pieces, or two or three parts that touch
        in one piece; a piece the text does not explain, or a part with no ink, costs most */
@@ -611,7 +616,7 @@ function readLetters(sz0){
     for(const m of todo){const cx=(m.b[0]+m.b[2])/2,cy=(m.b[1]+m.b[3])/2,above=cy<yb;let best=null,bv=1e9;
       for(const L of mine){const dx=cx<L.xl?L.xl-cx:cx>L.xr?cx-L.xr:0,side=L.side?(L.side==='a')===above:L.marks.some(q=>(q.side==='a')===above);
         const left=need(L),v=dx/sz+(left>0?(side?0:2):2.5);if(v<bv){bv=v;best=L;}}
-      if(best)best.got.push({l:m.l,box:m.b.slice(0,4),n:Math.max(1,Math.min(3,Math.round(m.b[4]/dot)))});}
+      if(best)best.got.push({l:m.l,box:m.b.slice(0,4),n:dash(m.l)?Math.max(1,Math.min(3,need(best))):Math.max(1,Math.min(3,Math.round(m.b[4]/dot)))});}
   });
   if(!letters.length){st.textNote='لم يُعثر على كتابة عربية تطابق النص.';return;}
   if(ok<expect)notes.push(`قُرئ ${ok} حرفًا من ${expect}`);
@@ -651,19 +656,66 @@ const BODY=(ch,form)=>{const a=AR[ch];if(!a)return'';let f=a[3];const jl=a[0]&&(
 const FORMD=(a,b,ch)=>{if(a===b)return 0;const f=(AR[ch]||[])[3];if(f==='ain'||f==='heh')return 99;
   if(f==='alef'||f==='dal'||f==='reh'||f==='waw'||f==='tah')return 1;return((a==='ini'||a==='med')===(b==='ini'||b==='med'))?1:99;};
 const extent=S=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const s of S)for(const o of sampleStroke(s,2)){x0=Math.min(x0,o.x);x1=Math.max(x1,o.x);y0=Math.min(y0,o.y);y1=Math.max(y1,o.y);}return{x0,y0,x1,y1};};
+/* where two letters of one piece of ink really meet. The reading cuts a piece where its columns are thinnest, pulled towards the letters'
+   usual widths; once the strokes are drawn a better border is known: the pen crosses it once, on the baseline (the join), and no stroke
+   crosses it above or below the line (that would cut a letter's head, loop or tail in two) */
+function letterCellsBy(){const L=st.letters,W=st.W,sz=st.brush.size||10,cell=new Map(L.map(T=>[T,{xl:T.xl,xr:T.xr}]));
+  const lines=st.strokes.map(s=>sampleStroke(s,2)),sep=Math.max(2,Math.round(.6*sz));
+  /* the letters that share one piece of ink, in reading order */
+  const groups=[];for(const T of L){const g=groups[groups.length-1];if(g&&g[0].line===T.line&&g[0].comps.join()===T.comps.join())g.push(T);else groups.push([T]);}
+  for(const G of groups){const k=G.length-1;if(k<1)continue;const set=new Set(G[0].comps),xa=Math.floor(G[k].xl+1),xb=Math.ceil(G[0].xr),n=xb-xa+1;if(n<2*sep*(k+1))continue;
+    /* each column: how the strokes on this piece cross it */
+    const cr=new Float64Array(n),yb=G[0].yb;
+    for(const g of lines)for(let j=1;j<g.length;j++){const p=g[j-1],q=g[j],lo=Math.ceil(Math.min(p.x,q.x)),hi=Math.floor(Math.max(p.x,q.x));if(hi<lo)continue;
+      const y=(p.y+q.y)/2,id=st.letterLab[Math.round(y-.5)*W+Math.round((p.x+q.x)/2-.5)];if(id>=0&&!set.has(id))continue;
+      const v=Math.abs(y-yb)>.9*sz?3:.4;for(let x=Math.max(lo,xa);x<=Math.min(hi,xb);x++)if(x!==hi||hi===lo)cr[x-xa]+=v;}
+    /* right to left: dp[q][i] the best q+1 borders with the last at column i; a border stays near the reading's own, weakly */
+    const want=G.slice(0,k).map(T=>T.xl),lam=1.5,dp=Array.from({length:k},()=>new Float64Array(n).fill(1e9)),from=Array.from({length:k},()=>new Int32Array(n).fill(-1));
+    for(let q=0;q<k;q++){let best=q?1e9:0,arg=-1;
+      for(let i=n-1-sep;i>=sep;i--){if(q){const pi=i+sep;if(pi<n&&dp[q-1][pi]<best){best=dp[q-1][pi];arg=pi;}}
+        dp[q][i]=best+cr[i]+lam*Math.abs(xa+i-want[q])/n;from[q][i]=arg;}}
+    let i=-1,bv=1e9;for(let c=sep;c<n-sep;c++)if(dp[k-1][c]<bv){bv=dp[k-1][c];i=c;}
+    const cuts=[];for(let q=k-1;q>=0&&i>=0;q--){cuts.unshift(xa+i);i=from[q][i];}
+    if(cuts.length!==k)continue;
+    for(let q=0;q<k;q++){cell.get(G[q]).xl=cuts[q];cell.get(G[q+1]).xr=cuts[q];}}
+  return cell;}
 /* the logo's letters with their strokes: the body, and the marks with how many dots each holds */
-function letterBank(){const L=st.letters;if(!L||!st.letterLab)return[];const B=L.map(T=>({T,body:[],marks:[]}));
-  for(const s of st.strokes){const r=strokeLetter(s);if(!r)continue;const b=B[L.indexOf(r.L)];if(!b)continue;
+function letterBank(){const L=st.letters;if(!L||!st.letterLab)return[];const B=L.map(T=>({T,body:[],marks:[]})),C=letterCellsBy(),W=st.W,H=st.H,sz=st.brush.size||10;
+  /* a point of a stroke belongs to a letter only on that letter's own ink: word parts that overlap in x keep their own strokes */
+  const pid=q=>{const x=Math.round(q.x-.5),y=Math.round(q.y-.5);return x<0||y<0||x>=W||y>=H?-1:st.letterLab[y*W+x];};
+  /* a piece of a stroke between two sample points, with its own share of the pen pressure */
+  const piece=(s,run,Lt)=>{const pts=fitCurve(run.map(q=>[q.x,q.y]),Math.max(.6,.08*sz)),a=run[0].s/Lt,c=run[run.length-1].s/Lt;
+    return pts.length>=4?{pts,pp:Array.from({length:NP},(_,i)=>+profAt(s.pp,a+(c-a)*i/(NP-1)).toFixed(3)),ang:s.ang,rnd:s.rnd,sz:s.sz,ax:[],v:0,cut:true}:null;};
+  /* لا: the two arms cross, so no upright border parts them; the pair is gathered as one, then parted by its arms below */
+  const pair=new Map();for(let i=0;i+1<L.length;i++){const l=L[i],a=L[i+1];if(l.ch==='ل'&&l.lamAlef&&a.lamAlef&&a.ch==='ا'&&l.line===a.line){pair.set(a,l);C.get(l).xl=C.get(a).xl;}}
+  const owner=T=>pair.get(T)||T;
+  for(const s of st.strokes){const r=strokeLetter(s);if(!r)continue;const b=B[L.indexOf(r.mark?r.L:owner(r.L))];if(!b)continue;
     if(r.mark){const g=sampleStroke(s,2),o=g[g.length>>1],id=st.letterLab[Math.round(o.y-.5)*st.W+Math.round(o.x-.5)],m=r.L.got.find(q=>q.l===id);
       b.marks.push({s,n:m?m.n:1,above:o.y<r.L.yb});continue;}
-    /* a stroke that runs through several letters (the pen carried on along the baseline) is cut at the letters' cells,
+    /* a stroke that runs through several letters (the pen carried on along the baseline) is cut at the letters' borders,
        each letter keeping its piece plus half a nib past its edges: otherwise the letter the stroke was not voted to has no body */
-    const ov=.5*(st.brush.size||10),g=sampleStroke(s,2),Ls=L.filter(T=>T.line===r.L.line),Lt=g[g.length-1].s||1,inn=(T,q)=>q.x>=T.xl-ov&&q.x<=T.xr+ov;
-    if(Ls.filter(T=>g.some(q=>inn(T,q))).length<2||g.every(q=>inn(r.L,q))){b.body.push(s);continue;}
-    for(const T of Ls){let run=[];const flush=()=>{if(run.length>2&&run[run.length-1].s-run[0].s>=.8*(st.brush.size||10)){
-        const pts=fitCurve(run.map(q=>[q.x,q.y]),Math.max(.6,.08*(st.brush.size||10))),a=run[0].s/Lt,c=run[run.length-1].s/Lt;
-        if(pts.length>=4)B[L.indexOf(T)].body.push({pts,pp:Array.from({length:NP},(_,i)=>+profAt(s.pp,a+(c-a)*i/(NP-1)).toFixed(3)),ang:s.ang,rnd:s.rnd,sz:s.sz,ax:[],v:0,cut:true});}run=[];};
+    const ov=.5*sz,g=sampleStroke(s,2);let last=-1;for(const q of g){const id=pid(q);if(id>=0)last=id;q.id=last;}
+    {let f=-1;for(const q of g){if(q.id>=0){f=q.id;break;}}for(const q of g){if(q.id<0)q.id=f;else break;}}
+    const Ls=L.filter(T=>T.line===r.L.line&&!pair.has(T)),Lt=g[g.length-1].s||1,inn=(T,q)=>{const c=C.get(T);return q.x>=c.xl-ov&&q.x<=c.xr+ov&&(q.id<0||T.comps.includes(q.id));};
+    const me=owner(r.L);
+    if(Ls.filter(T=>g.some(q=>inn(T,q))).length<2||g.every(q=>inn(me,q))){b.body.push(s);continue;}
+    for(const T of Ls){let run=[];const flush=()=>{if(run.length>2&&run[run.length-1].s-run[0].s>=.8*sz){const o=piece(s,run,Lt);if(o)B[L.indexOf(T)].body.push(o);}run=[];};
       for(const q of g){if(inn(T,q))run.push(q);else flush();}flush();}}
+  /* parting لا: its two tops, the highest point and the highest one well apart from it above the line; the left top is the alef's
+     (the designer's alef comes down from the upper left to where they meet). A stroke holding one top goes with it; a stroke holding
+     both is cut at its lowest point between them; the rest (the foot, the join coming in from the right) stays with the lam */
+  for(const[a,l]of pair){const bl=B[L.indexOf(l)],ba=B[L.indexOf(a)],pool=bl.body;if(!pool.length)continue;
+    const G=pool.map(s=>sampleStroke(s,2)),all=G.flat();let t1=all[0];for(const q of all)if(q.y<t1.y)t1=q;
+    let t2=null;for(const q of all)if(Math.abs(q.x-t1.x)>1.5*sz&&q.y<l.yb-1.5*sz&&(!t2||q.y<t2.y))t2=q;
+    if(!t2)continue;const tA=t1.x<t2.x?t1:t2,tL=tA===t1?t2:t1,near=(q,t)=>Math.hypot(q.x-t.x,q.y-t.y)<=.6*sz;
+    const toL=[],toA=[];
+    pool.forEach((s,k)=>{const g=G[k],iA=g.findIndex(q=>near(q,tA)),iL=g.findIndex(q=>near(q,tL));
+      if(iA<0){toL.push(s);return;}if(iL<0){toA.push(s);return;}
+      const lo=Math.min(iA,iL),hi=Math.max(iA,iL);let m=lo;for(let i=lo;i<=hi;i++)if(g[i].y>g[m].y)m=i;
+      const Lt=g[g.length-1].s||1,p1=piece(s,g.slice(0,m+1),Lt),p2=piece(s,g.slice(m),Lt),aFirst=iA<iL;
+      if(p1)(aFirst?toA:toL).push(p1);if(p2)(aFirst?toL:toA).push(p2);});
+    if(!toA.length||!toL.length)continue;bl.body=toL;ba.body=toA;}
+  for(const b of B){const c=C.get(b.T);b.xl=c.xl;b.xr=c.xr;if(pair.has(b.T)||[...pair.values()].includes(b.T)){const e=extent(b.body);if(b.body.length&&isFinite(e.x0)){b.xl=e.x0;b.xr=e.x1;}}}
   return B.filter(b=>b.body.length);}
 /* the font's letter at 200 px: its body ink (dots and marks dropped: they are drawn the logo's way) and its centre lines */
 const glyphC=new Map();
@@ -683,9 +735,11 @@ function composeWord(text,o={}){
   if(!bank.length)return{strokes:[],rows,note:'لم تُقرأ حروف الشعار بعد: اكتب نص الشعار أولًا.'};
   /* the logo's measures: its letter height, the gaps between word parts and between words, where its dots sit */
   const hgt=med(bank.map(b=>b.T.box[3]-b.T.box[1]))||4*sz,gapP=[],gapW=[];
-  const Ls=st.letters;for(let i=0;i+1<Ls.length;i++){const a=Ls[i],b=Ls[i+1];if(a.line!==b.line||AR[a.ch]&&AR[a.ch][0]&&a.word===b.word&&a.form!=='fin'&&a.form!=='iso')continue;
-    const g=a.box[0]-b.box[2];if(g>-sz&&g<6*sz)(a.word===b.word?gapP:gapW).push(g);}
-  const gp=Math.max(.2*sz,Math.min(3*sz,med(gapP)??.8*sz)),gw=Math.max(gp+sz,med(gapW)??Math.max(2*gp,1.6*sz));
+  /* measured between the letters' borders as the bank keeps them: a word part that tucks under the one before it (its first letter
+     starting right of where the last one ends) gives a negative gap, and the new word keeps that overlap */
+  const Ls=st.letters,cellOf=new Map(bank.map(b=>[b.T,b]));for(let i=0;i+1<Ls.length;i++){const a=Ls[i],b=Ls[i+1];if(a.line!==b.line||AR[a.ch]&&AR[a.ch][0]&&a.word===b.word&&a.form!=='fin'&&a.form!=='iso')continue;
+    const ca=cellOf.get(a),cb=cellOf.get(b),g=ca&&cb?ca.xl-cb.xr:a.box[0]-b.box[2];if(g>-2.5*sz&&g<6*sz)(a.word===b.word?gapP:gapW).push(g);}
+  const gp=Math.max(-2*sz,Math.min(3*sz,med(gapP)??.8*sz)),gw=Math.max(gp+sz,.6*sz,med(gapW)??Math.max(2*gp,1.6*sz));
   const dA=[],dB=[];for(const b of bank){const e=extent(b.body);for(const m of b.marks){const f=extent([m.s]),cy=(f.y0+f.y1)/2;(m.above?dA:dB).push(m.above?cy-e.y0:cy-e.y1);}}
   const offA=med(dA)??-.9*sz,offB=med(dB)??.9*sz;
   const proto=n=>{let p=null;for(const b of bank)for(const m of b.marks)if(m.n===n&&!p)p=m.s;return p;};
@@ -698,13 +752,15 @@ function composeWord(text,o={}){
   const kf=med(bank.map(b=>{const g=glyph(b.T.ch,b.T.form);return g?(b.T.box[3]-b.T.box[1])/Math.max(1,g.box[3]-g.box[1]):NaN;}))??(()=>{const g=glyph('ب','iso');return g?.5*hgt/Math.max(1,g.box[3]-g.box[1]):null;})();
   const out=[];let y=0;const lineH=Math.max(2.4*hgt,hgt+6*sz);
   lines.forEach(words=>{let cur=0;
-    words.forEach((parts,wi)=>{if(wi)cur-=gw;parts.forEach((P,pi)=>{if(pi)cur-=gp;let prev=null;
+    words.forEach((parts,wi)=>{if(wi)cur-=gw;parts.forEach((P,pi)=>{if(pi)cur-=gp;let prev=null,lamD=null;
       P.forEach(N=>{
         let best=null,bv=1e9;for(const b of o.fontOnly?[]:bank){const T=b.T;let v;
           if(T.ch===N.ch)v=FORMD(T.form,N.form,N.ch);else if(BODY(T.ch,T.form)&&BODY(T.ch,T.form)===BODY(N.ch,N.form))v=4+FORMD(T.form,N.form,N.ch);else continue;if(v>=99)continue;
           if(!!T.lamAlef!==!!N.lamAlef)v+=2;if(v<bv){bv=v;best=b;}}
         let S=[],kind,from='',adv,e;
-        if(best){const T=best.T,d=[cur-T.xr,y-T.yb];S=best.body.map(s=>Object.assign(shiftS(s,d),{src:'logo'}));kind=T.ch===N.ch?(bv===0?'same':'form'):'family';from=T.ch;adv=Math.max(.3*sz,T.xr-T.xl);e=extent(S);
+        /* the alef of لا copied with the logo's own lam stays where the logo has it against that lam: the two arms cross */
+        const sib=lamD&&N.lamAlef&&N.ch==='ا'&&best&&best.T.lamAlef&&st.letters.indexOf(best.T)===st.letters.indexOf(lamD.T)+1;
+        if(best){const T=best.T,d=sib?lamD.d:[cur-best.xr,y-T.yb];S=best.body.map(s=>Object.assign(shiftS(s,d),{src:'logo'}));kind=T.ch===N.ch?(bv===0?'same':'form'):'family';from=T.ch;adv=Math.max(.3*sz,best.xr-best.xl);e=extent(S);
           const exact=T.ch===N.ch;
           if(exact)for(const m of best.marks)S.push(Object.assign(shiftS(m.s,d),{src:'logo'}));
           else if(N.dots){const cx=(e.x0+e.x1)/2,cy=N.side==='a'?e.y0+offA:e.y1+offB;for(const t of dotsAt(N.dots,cx,cy))S.push(Object.assign(t,{src:'dots'}));}
@@ -715,8 +771,10 @@ function composeWord(text,o={}){
           S=g.lines.map(Pl=>{const Q=Pl.map(p=>[p[0]*k+dx,p[1]*k+dy]);const pts=fitCurve(Q,Math.max(.6,.08*sz));return pts.length>=4?{pts,pp:Array(NP).fill(1),ang:null,rnd:null,sz:null,ax:[],v:0,src:'guess'}:null;}).filter(Boolean);
           adv=(g.box[2]-g.box[0])*k;e=extent(S);
           if(N.dots){const cx=(e.x0+e.x1)/2,cy=N.side==='a'?e.y0+offA:e.y1+offB;for(const t of dotsAt(N.dots,cx,cy))S.push(Object.assign(t,{src:'dots'}));}}
+        if(best&&sib){adv=Math.max(0,cur-(lamD.d[0]+best.xl));}
+        lamD=best&&N.lamAlef&&N.ch==='ل'&&best.T.lamAlef?{T:best.T,d:[cur-best.xr,y-best.T.yb]}:null;
         /* the join: the last letter leaves the line where this one comes in; a gap between them is closed along the line */
-        if(prev&&S.length){const near=(A,f)=>{let b=null;for(const s of A){if(s.src==='dots')continue;for(const o of sampleStroke(s,2))if(Math.abs(o.y-y)<=1.2*sz&&(!b||f(o,b)))b=o;}return b;};
+        if(prev&&S.length&&!sib){const near=(A,f)=>{let b=null;for(const s of A){if(s.src==='dots')continue;for(const o of sampleStroke(s,2))if(Math.abs(o.y-y)<=1.2*sz&&(!b||f(o,b)))b=o;}return b;};
           const ex=near(prev,(o,b)=>o.x<b.x),en=near(S,(o,b)=>o.x>b.x);
           if(ex&&en&&ex.x-en.x>.35*sz&&ex.x-en.x<8*sz){const a=[ex.x,ex.y],c=[en.x,en.y];out.push({pts:[a,[a[0]+(c[0]-a[0])/3,a[1]+(c[1]-a[1])/3],[a[0]+2*(c[0]-a[0])/3,a[1]+2*(c[1]-a[1])/3],c],pp:Array(NP).fill(1),ang:null,rnd:null,sz:null,ax:[],v:0,src:'join'});}}
         out.push(...S);rows.push({ch:N.ch,kind,from});cur-=adv;prev=AR[N.ch]&&AR[N.ch][0]&&(N.form==='ini'||N.form==='med')?S:null;});});});
