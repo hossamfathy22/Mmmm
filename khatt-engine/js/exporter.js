@@ -69,7 +69,15 @@ export async function exportPNG(strokes, style, { pxPerUnit = 40, color = '#000'
   return new Promise((res) => c.toBlob(res, 'image/png'));
 }
 
-export function download(name, data, type = 'text/plain') {
+let DL = null; // claude.ai artifact "downloads" capability, when the page runs as an artifact
+try { if (globalThis.claude?.use) globalThis.claude.use('downloads').then((d) => { DL = d; }).catch(() => {}); } catch { /* not an artifact */ }
+
+/** Save a file: the artifact downloads capability when available, a normal browser download otherwise */
+export async function download(name, data, type = 'text/plain') {
+  if (DL) {
+    try { await DL.save({ filename: name, data }); return 'saved'; }
+    catch (e) { if (e?.code === 'declined' || e?.code === 'rate_limited') return e.code; }
+  }
   const blob = data instanceof Blob ? data : new Blob([data], { type });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -77,6 +85,7 @@ export function download(name, data, type = 'text/plain') {
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  return 'browser';
 }
 
 function escapeXml(s) { return String(s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c])); }

@@ -46,7 +46,7 @@ textarea { width: 100%; font: 22px/1.4 var(--font); direction: rtl; border: 1px 
 #layers .ly .k { font-size: 10px; color: #fff; border-radius: 3px; padding: 0 4px; }
 #layers .ly .k.main { background: #b91c1c; } #layers .ly .k.sub { background: #1d4ed8; } #layers .ly .k.dot { background: #7c3aed; } #layers .ly .k.mark { background: #0f766e; } #layers .ly .k.user { background: #a16207; }
 #layers .ly .eye { margin-inline-start: auto; opacity: .6; }
-footer#bottom { height: 210px; flex: none; background: var(--panel); border-top: 1px solid var(--line); display: flex; flex-direction: column; }
+footer#bottom { height: clamp(130px, 26vh, 210px); flex: none; background: var(--panel); border-top: 1px solid var(--line); display: flex; flex-direction: column; }
 .tabs { display: flex; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
 .tabBody { flex: 1; overflow: auto; padding: 8px 12px; }
 .hidden { display: none !important; }
@@ -65,3 +65,7 @@ kbd { background: #eee; border: 1px solid #ccc; border-radius: 3px; padding: 0 4
 .help-cols { columns: 3; column-gap: 24px; font-size: 12px; }
 .help-cols h4 { margin: 4px 0; color: var(--accent); break-after: avoid; }
 .help-cols p { margin: 2px 0 8px; break-inside: avoid; }
+
+.dlg { position: fixed; top: 30%; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; box-shadow: 0 10px 40px #0003; z-index: 20; min-width: 340px; display: flex; flex-direction: column; gap: 6px; }
+.dlg button { background: #f3efe6; border-color: var(--line); color: var(--ink); }
+.dlg button.primary { background: var(--accent); color: #fff; }

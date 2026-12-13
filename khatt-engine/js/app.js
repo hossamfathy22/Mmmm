@@ -98,12 +98,23 @@ class App {
   repeat() {
     const ids = [...this.state.sel];
     if (!ids.length) return this.toast('حدد جرّة أولاً');
-    const n = +prompt('عدد النسخ', '3') || 0;
-    const dx = +prompt('الإزاحة الأفقية بالنقاط (سالب = يسار)', '-2') || 0;
-    const dy = +prompt('الإزاحة الرأسية بالنقاط', '0') || 0;
-    let src = ids;
-    for (let i = 0; i < n; i++) src = duplicateStrokes(this.state.doc, src, { dx, dy, linked: true });
-    this.commit();
+    this.ask('تكرار بإزاحة ثابتة (نسخ مرتبطة)', [['n', 'عدد النسخ', 3], ['dx', 'الإزاحة الأفقية بالنقاط (سالب = يسار)', -2], ['dy', 'الإزاحة الرأسية بالنقاط', 0]], (v) => {
+      let src = ids;
+      for (let i = 0; i < Math.min(50, Math.max(0, Math.round(v.n))); i++) src = duplicateStrokes(this.state.doc, src, { dx: v.dx, dy: v.dy, linked: true });
+      this.commit();
+    });
+  }
+  /** small in-page dialog (prompt() is not available inside artifacts) */
+  ask(title, fields, done) {
+    const box = el('form', { class: 'dlg' });
+    box.append(el('b', {}, title));
+    const inputs = fields.map(([k, label, val]) => { const i = el('input', { type: 'number', step: 'any', value: val, name: k }); box.append(el('div', { class: 'row' }, el('label', {}, label), i)); return i; });
+    const ok = el('button', { type: 'submit', class: 'primary' }, 'تنفيذ');
+    const no = el('button', { type: 'button', on: { click: () => box.remove() } }, 'إلغاء');
+    box.append(el('div', { class: 'row' }, ok, no));
+    box.addEventListener('submit', (e) => { e.preventDefault(); const v = {}; inputs.forEach((i) => { v[i.name] = +i.value || 0; }); box.remove(); done(v); });
+    document.body.append(box);
+    inputs[0].focus();
   }
   mirror() {
     const ids = [...this.state.sel];
@@ -153,6 +164,8 @@ class App {
     $('#btnCopy').onclick = async () => { const { svg } = exportSVG(this.strokes(), this.state.doc.style, { nibPt: this.state.doc.nibPt }); try { await navigator.clipboard.writeText(svg); this.toast('تم نسخ SVG — الصقه في Illustrator'); } catch { download('logo.svg', svg, 'image/svg+xml'); } };
     $('#btnSkel').onclick = () => download('skeleton.svg', exportSkeletonSVG(this.strokes(), { nibPt: this.state.doc.nibPt }), 'image/svg+xml');
     $('#btnSave').onclick = () => download('khatt-project.json', serialize(this.state.doc), 'application/json');
+    // inside a claude.ai artifact the downloads capability may be unavailable: keep the copy button as the main export
+    try { if (globalThis.claude?.use) globalThis.claude.use('downloads').then((d) => { if (!d) document.querySelectorAll('#btnSVG,#btnPNG,#btnSkel,#btnSave').forEach((b) => { b.title += ' (قد لا يعمل التنزيل هنا — استخدم «نسخ SVG»)'; }); }); } catch { /* standalone */ }
     $('#fileOpen').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; this.state.doc = deserialize(await f.text()); this.history.snap(this.state.doc); this.afterLoad(); this.fitView(); };
     $('#txt').addEventListener('input', () => { this.state.doc.text = $('#txt').value; this.regenerate(); });
     $('#autoGen').onchange = (e) => { this.state.doc.autoGen = e.target.checked; if (e.target.checked) this.regenerate(true); };
