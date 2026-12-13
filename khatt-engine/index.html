@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>خطّاط — محرك رسم الشعارات العربية</title>
+<link rel="stylesheet" href="css/app.css">
+<script src="js/vendor/clipper.js"></script>
+</head>
+<body>
+<header id="top">
+  <div class="brand"><b>خطّاط</b><span>محرك رسم الشعارات العربية بالقلم</span></div>
+  <div class="tools" id="toolbar">
+    <button data-tool="select" title="تحديد وتحريك الجرّات (V) — Alt+سحب = نسخ">⬚ تحديد</button>
+    <button data-tool="node" title="تعديل النقاط والمقابض (A) — دبل كليك = زاوية/ناعمة، Shift = 45°">◇ نقاط</button>
+    <button data-tool="nib" title="زاوية السن لكل نقطة (R) — مثل Power Nib في FontLab">∠ زاوية السن</button>
+    <button data-tool="draw" title="رسم حر بالضغط (P) — التابلت/القلم">✎ رسم حر</button>
+    <button data-tool="pen" title="أداة القلم: نقرات = نقاط، Enter للإنهاء (B)">✒ قلم</button>
+    <button data-tool="dot" title="ختم نقطة بالسن (D)">◆ نقطة</button>
+    <button data-tool="calib" title="ارسم الألف الأول ليستنتج المحرك القانون (الارتفاع والميل)">↧ الحرف الأول</button>
+    <span class="sep"></span>
+    <button id="btnUndo" title="تراجع (Ctrl+Z)">↶</button>
+    <button id="btnRedo" title="إعادة (Ctrl+Shift+Z)">↷</button>
+    <button id="btnDup" title="نسخ المحدد كنسخة مستقلة (Ctrl+D)">⧉ نسخ</button>
+    <button id="btnLink" title="نسخة مرتبطة (Component): تتغير مع الأصل">🔗 نسخة مرتبطة</button>
+    <button id="btnRepeat" title="تكرار بإزاحة ثابتة (مثل مكة)">⋯ تكرار</button>
+    <button id="btnMirror" title="عكس أفقي للمحدد">⇋ عكس</button>
+    <button id="btnDel" title="حذف (Delete)">✕</button>
+    <span class="sep"></span>
+    <button id="btnPlay" title="تشغيل حركة القلم (الدكتس)">▶ حركة القلم</button>
+  </div>
+  <div class="tools">
+    <button id="btnSVG" class="primary" title="SVG موحّد ومنعّم">⬇ SVG</button>
+    <button id="btnPNG">⬇ PNG</button>
+    <button id="btnCopy" title="نسخ SVG للصق في Illustrator">⎘ نسخ SVG</button>
+    <button id="btnSkel" title="هياكل الجرّات كخطوط (لتطبيق فرشاة Illustrator)">⬇ هياكل</button>
+    <button id="btnSave" title="حفظ المشروع JSON">⬇ مشروع</button>
+    <label class="btn" title="فتح مشروع JSON">⬆ فتح<input type="file" id="fileOpen" accept=".json" hidden></label>
+  </div>
+</header>
+
+<main>
+  <aside id="left" class="panel">
+    <section>
+      <h3>النص والتركيب</h3>
+      <textarea id="txt" rows="3" spellcheck="false">هلا بشر</textarea>
+      <div class="row"><label>أسلوب الحروف (DNA)</label><select id="dnaPreset"></select></div>
+      <div class="row"><label><input type="checkbox" id="autoGen" checked> توليد تلقائي</label><button id="btnGen">توليد ↻</button></div>
+      <p class="hint" id="genHint"></p>
+    </section>
+    <section>
+      <h3>القانون (المقاييس بالنقاط)</h3>
+      <div id="dnaSliders"></div>
+    </section>
+    <section>
+      <h3>الأشكال والنقاط</h3>
+      <div id="dnaOptions"></div>
+    </section>
+    <section>
+      <h3>التخطيط</h3>
+      <div id="layoutCtl"></div>
+    </section>
+    <section>
+      <h3>الأدلة</h3>
+      <div id="guideCtl"></div>
+    </section>
+  </aside>
+
+  <div id="stageWrap">
+    <canvas id="stage"></canvas>
+    <div id="hud"></div>
+    <div id="nibCursor"></div>
+  </div>
+
+  <aside id="right" class="panel">
+    <section>
+      <h3>فرش الفيديوهات</h3>
+      <div id="presets" class="chips"></div>
+      <p class="hint" id="presetNote"></p>
+    </section>
+    <section>
+      <h3>الطريقة والقلم</h3>
+      <div class="row"><label>طريقة الرسم</label><select id="method"></select></div>
+      <div id="penCtl"></div>
+      <div id="methodCtl"></div>
+      <div class="nibPreview"><canvas id="nibCanvas" width="220" height="120"></canvas></div>
+    </section>
+    <section>
+      <h3>الجرّة المحددة</h3>
+      <div id="strokeInfo" class="hint">لا شيء محدد</div>
+    </section>
+    <section>
+      <h3>الطبقات / الجرّات</h3>
+      <div id="layers"></div>
+    </section>
+  </aside>
+</main>
+
+<footer id="bottom">
+  <nav class="tabs">
+    <button data-tab="letters" class="on">دراسة الحروف</button>
+    <button data-tab="harmony">محلل الانسجام</button>
+    <button data-tab="learn">التعلّم</button>
+    <button data-tab="library">مكتبة اليد</button>
+    <button data-tab="help">الطريقة والاختصارات</button>
+  </nav>
+  <div class="tabBody" id="tab-letters"></div>
+  <div class="tabBody hidden" id="tab-harmony"></div>
+  <div class="tabBody hidden" id="tab-learn"></div>
+  <div class="tabBody hidden" id="tab-library"></div>
+  <div class="tabBody hidden" id="tab-help"></div>
+</footer>
+<div id="toast"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+{
+ "video": "v13",
+ "logo": "شاي / شات",
+ "illustrator": {
+  "angle": 74,
+  "roundness": 0.1,
+  "sizePt": 10,
+  "variation": "Fixed"
+ },
+ "learned_by_engine": {
+  "frames": 63,
+  "size": [
+   324,
+   156
+  ],
+  "strokes": 4,
+  "samples": 13,
+  "nib": {
+   "angle": 73,
+   "roundness": 0.4,
+   "widthPx": 10.28,
+   "errPx": 0.73,
+   "n": 13,
+   "estimator": "area",
+   "alt": {
+    "angle": 38,
+    "roundness": 0.22,
+    "widthPx": 19.6,
+    "errPx": 1.41,
+    "n": 13
+   }
+  },
+  "ms": 272
+ },
+ "note": "زاوية السن المستنتجة من الفيديو مقابل الإعداد الحقيقي الظاهر في نافذة Calligraphic Brush Options",
+ "params": {
+  "t0": 2.5,
+  "t1": 4.6,
+  "crop": [
+   0,
+   0.33,
+   1,
+   0.27
+  ],
+  "ink": [
+   180,
+   10,
+   10
+  ],
+  "tol": 90,
+  "width": 324
+ }
+}
