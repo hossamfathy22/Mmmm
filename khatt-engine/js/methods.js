@@ -11,7 +11,7 @@
 // Every method returns polygons in design units; union/fit happens at export.
 // ============================================================================
 import { sweepStroke, nibPolygon } from './nib.js';
-import { sampleSkeleton, rdp, DEG, sub, norm, add, mul, perp, dist, convexHull } from './geom.js';
+import { sampleSkeleton, rdp, DEG, sub, norm, add, mul, perp, dist, convexHull, toBeziers, bezPoint } from './geom.js';
 import { unionPolys, strokePolyline, offsetPolygons, booleanOp, halfPlane } from './boolean.js';
 import { rdpClosed } from './fit.js';
 
@@ -71,21 +71,24 @@ const ends = (pts) => {
 function calligraphic(stroke, style, i, opts) {
   const pen = { ...style.pen, ...(stroke.pen || {}) };
   if (style.dnaTerminal === 'taper' && stroke.kind === 'main' && (!pen.profile || pen.profile.type === 'none')) pen.profile = { type: 'taper-end', end: 1.8, min: 0.05 };
-  return sweepStroke(stroke.n, pen, { strokeIndex: i, closed: stroke.closed, upto: opts.upto }).pieces;
+  return sweepStroke(stroke.n, pen, { strokeIndex: i, closed: stroke.closed, upto: opts.upto, step: opts.step }).pieces;
 }
 
 function pressure(stroke, style, i, opts) {
   const pen = { ...style.pen, shape: 'round', roundness: 1, ...(stroke.pen || {}) };
   const hasP = stroke.n.some((n) => n.p != null && n.p !== 1);
-  if (!pen.profile || pen.profile.type === 'none') pen.profile = hasP ? { type: 'pressure', min: 0.03 } : { type: 'taper-both', start: 1.4, end: 1.8, min: 0.03 };
-  if (stroke.kind === 'dot') pen.profile = { type: 'leaf', min: 0.2 };
-  return sweepStroke(stroke.n, pen, { strokeIndex: i, closed: stroke.closed, upto: opts.upto }).pieces;
+  // measured widths (traced from an image) already carry the whole profile: no extra taper
+  const hasW = stroke.n.some((n) => n.w != null && n.w !== 1);
+  if (hasW && !hasP) pen.profile = { type: 'none' };
+  else if (!pen.profile || pen.profile.type === 'none') pen.profile = hasP ? { type: 'pressure', min: 0.03 } : { type: 'taper-both', start: 1.4, end: 1.8, min: 0.03 };
+  if (stroke.kind === 'dot' && !hasW) pen.profile = { type: 'leaf', min: 0.2 };
+  return sweepStroke(stroke.n, pen, { strokeIndex: i, closed: stroke.closed, upto: opts.upto, step: opts.step }).pieces;
 }
 
 function marker(stroke, style, i, opts) {
   const pen = { ...style.pen, shape: 'ellipse', roundness: Math.max(0.35, style.pen.roundness), angleMode: 'random', angleVar: style.marker.jitter, sizeMode: 'random', sizeVar: 0.08, ...(stroke.pen || {}) };
   pen.profile = stroke.kind === 'dot' ? { type: 'none' } : { type: 'spike', start: 1.0, end: 1.4, min: 0.12 };
-  return sweepStroke(stroke.n, pen, { strokeIndex: i, closed: stroke.closed, upto: opts.upto }).pieces;
+  return sweepStroke(stroke.n, pen, { strokeIndex: i, closed: stroke.closed, upto: opts.upto, step: opts.step }).pieces;
 }
 
 function polylineOf(stroke, opts, step = 0.05) {
@@ -187,7 +190,7 @@ function faceted(stroke, style, i, opts) {
 
 function latin(stroke, style, i, opts) {
   const pen = { ...style.pen, shape: 'rect', angle: style.pen.angle ?? 8, ...(stroke.pen || {}) };
-  return sweepStroke(stroke.n, pen, { strokeIndex: i, closed: stroke.closed, upto: opts.upto }).pieces;
+  return sweepStroke(stroke.n, pen, { strokeIndex: i, closed: stroke.closed, upto: opts.upto, step: opts.step }).pieces;
 }
 
 const IMPL = { calligraphic, pressure, marker, monoline, geometric, faceted, outline: calligraphic, latin };
@@ -202,6 +205,26 @@ function balls(stroke, style) {
   return out;
 }
 
+/** Flatten a closed Bézier contour (+ holes) into polygons: outer CCW, holes CW (nonzero union keeps holes) */
+export function shapePolys(stroke) {
+  if (stroke.polys) return stroke.polys;
+  const flat = (nodes) => {
+    const out = [];
+    toBeziers(nodes, true).forEach((sg) => {
+      const L = Math.hypot(sg.p1.x - sg.p0.x, sg.p1.y - sg.p0.y) + Math.hypot(sg.p2.x - sg.p1.x, sg.p2.y - sg.p1.y) + Math.hypot(sg.p3.x - sg.p2.x, sg.p3.y - sg.p2.y);
+      const k = Math.max(2, Math.min(48, Math.ceil(L / 0.06)));
+      for (let i = 0; i < k; i++) out.push(bezPoint(sg.p0, sg.p1, sg.p2, sg.p3, i / k));
+    });
+    return out;
+  };
+  const area = (r) => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j].x * r[i].y - r[i].x * r[j].y; return a / 2; };
+  const outer = flat(stroke.n);
+  if (outer.length < 3) return [];
+  if (area(outer) < 0) outer.reverse();
+  const holes = (stroke.holes || []).map(flat).filter((h) => h.length >= 3).map((h) => (area(h) > 0 ? h.reverse() : h));
+  return [outer, ...holes];
+}
+
 /**
  * Render one stroke to polygons.
  * opts.upto: arc length for progressive drawing (ductus animation)
@@ -209,7 +232,7 @@ function balls(stroke, style) {
 export function renderStroke(stroke, style, index = 0, opts = {}) {
   if (stroke.hidden) return [];
   if (stroke.kind === 'dot' && stroke.dotShape && style.method !== 'geometric') return dotShape(stroke, style);
-  if (stroke.kind === 'shape') return stroke.polys || []; // imported/drawn outline shapes
+  if (stroke.kind === 'shape') return shapePolys(stroke); // outline shapes (Pen tool / image trace)
   const method = stroke.method || style.method;
   const fn = IMPL[method] || calligraphic;
   let polys = fn(stroke, style, index, opts);

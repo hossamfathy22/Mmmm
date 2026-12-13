@@ -65,6 +65,7 @@ export function duplicateStrokes(doc, ids, { dx = 0.6, dy = -0.6, linked = false
     } else {
       const c = { ...JSON.parse(JSON.stringify(s)), id: uid(), generated: false, name: (s.name || '') + ' (نسخة)' };
       c.n = transformNodes(resolveNodes(doc, s), mat);
+      if (c.holes) c.holes = c.holes.map((h) => transformNodes(h, mat));
       delete c.ref;
       out.push(c);
     }
@@ -80,6 +81,7 @@ export function transformStrokes(doc, ids, m) {
     if (!s) return;
     if (s.ref) { s.ref.m = M.mul(m, s.ref.m); s.n = resolveNodes(doc, s); }
     else s.n = transformNodes(s.n, m);
+    if (s.holes) s.holes = s.holes.map((h) => transformNodes(h, m));
     if (s.generated) doc.modified = true;
   });
 }

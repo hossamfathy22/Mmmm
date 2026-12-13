@@ -170,3 +170,60 @@ test('video learning recovers the nib angle from synthetic frames', () => {
   assert.ok(Math.abs(r.nib.widthPx - 12) < 3, `width ${r.nib.widthPx}`);
   void fitNib;
 });
+
+// ------------------------------------------------------------------ from a logo image
+const { analyzeLogoImage } = await import('../js/imagelearn.js');
+
+/** rasterise convex polygons (design units, y-up) into an RGBA image (white background) */
+function rasterLogo(polys, pxPerUnit, pad = 30) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  polys.forEach((p) => p.forEach((q) => { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }));
+  const W = Math.ceil((x1 - x0) * pxPerUnit) + 2 * pad, H = Math.ceil((y1 - y0) * pxPerUnit) + 2 * pad;
+  const img = new Uint8ClampedArray(W * H * 4).fill(255);
+  const T = (q) => ({ x: (q.x - x0) * pxPerUnit + pad, y: (y1 - q.y) * pxPerUnit + pad });
+  for (const poly0 of polys) {
+    const poly = poly0.map(T);
+    let a0 = Infinity, b0 = Infinity, a1 = -Infinity, b1 = -Infinity;
+    poly.forEach((p) => { a0 = Math.min(a0, p.x); a1 = Math.max(a1, p.x); b0 = Math.min(b0, p.y); b1 = Math.max(b1, p.y); });
+    for (let y = Math.max(0, Math.floor(b0)); y <= Math.min(H - 1, Math.ceil(b1)); y++) for (let x = Math.max(0, Math.floor(a0)); x <= Math.min(W - 1, Math.ceil(a1)); x++) {
+      let pos = 0, neg = 0;
+      for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; const c = (b.x - a.x) * (y + 0.5 - a.y) - (b.y - a.y) * (x + 0.5 - a.x); if (c > 0) pos++; else if (c < 0) neg++; }
+      if (!(pos && neg)) { const k = (y * W + x) * 4; img[k] = img[k + 1] = img[k + 2] = 20; }
+    }
+  }
+  return { img, W, H };
+}
+
+test('logo image → pen law, strokes, outline (من صورة الشعار)', () => {
+  const logo = composeLogo('هلا بشر', makeDNA({ alef: 5.2 }), {});
+  const style = makeStyle({ pen: { angle: 64, roundness: 0.1 } });
+  const polys = renderAll(logo.strokes, style).flatMap((r) => r.polys);
+  const { img, W, H } = rasterLogo(polys, 24);
+  const rep = analyzeLogoImage(img, W, H);
+  assert.equal(rep.method, 'calligraphic');
+  assert.ok(Math.abs(rep.nib.angle - 64) <= 5, `angle ${rep.nib.angle}`);
+  assert.ok(Math.abs(rep.nib.roundness - 0.1) <= 0.08, `roundness ${rep.nib.roundness}`);
+  assert.ok(Math.abs(rep.unitPx - 24) / 24 < 0.12, `unit ${rep.unitPx}`);
+  assert.ok(rep.stem && Math.abs(rep.stem.height - 5.2) < 1.2, `alef ${rep.stem?.height}`);
+  assert.ok(rep.counts.strokes >= 6);
+  assert.ok(rep.shapes.length >= 3 && rep.shapes.every((s) => s.n.length >= 2));
+  // the two dots of ب/ش that are equal become linked copies of one source
+  assert.ok(rep.strokes.some((s) => s.ref), 'repeated pieces linked');
+  rep.strokes.filter((s) => s.ref).forEach((s) => assert.ok(rep.strokes.some((t) => t.id === s.ref.src)));
+});
+
+test('monoline image is recognised and centred (سُمك واحد)', () => {
+  const W = 220, H = 120;
+  const img = new Uint8ClampedArray(W * H * 4).fill(255);
+  const ink = (x, y) => { const j = (y * W + x) * 4; img[j] = img[j + 1] = img[j + 2] = 0; };
+  for (let y = 60; y < 78; y++) for (let x = 30; x < 190; x++) ink(x, y); // baseline bar, centre 68.5
+  for (let y = 10; y < 60; y++) for (let x = 100; x < 118; x++) ink(x, y); // stem
+  const rep = analyzeLogoImage(img, W, H, { outline: false });
+  assert.ok(['monoline', 'geometric'].includes(rep.method));
+  assert.ok(Math.abs(rep.baselinePx - 68.5) <= 1.5, `baseline ${rep.baselinePx}`);
+  assert.ok(Math.abs(rep.unitPx - 18) <= 2, `width ${rep.unitPx}`);
+  const ext = (s) => Math.max(...s.n.map((q) => q.x)) - Math.min(...s.n.map((q) => q.x));
+  const bar = rep.strokes.reduce((a, b) => (ext(b) > ext(a) ? b : a));
+  assert.ok(bar.n.every((q) => Math.abs(q.y) < 0.15), 'baseline bar sits on y=0');
+  assert.ok(Math.abs(ext(bar) - (160 - 18) / rep.unitPx) < 0.6, `bar length ${ext(bar)}`);
+});

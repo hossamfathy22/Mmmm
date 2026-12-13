@@ -39,7 +39,7 @@ export class View {
 
   /** polygons of a stroke, cached by geometry+style */
   polysOf(s, style, i) {
-    const key = JSON.stringify([s.n, s.kind, s.pen, s.method, s.closed, s.dotShape, s.dotSize]) + this.styleHash;
+    const key = JSON.stringify([s.n, s.kind, s.pen, s.method, s.closed, s.dotShape, s.dotSize, s.holes]) + this.styleHash;
     const hit = this.cache.get(s.id);
     if (hit && hit.key === key) return hit.polys;
     const polys = renderStroke(s, style, i);
@@ -68,9 +68,18 @@ export class View {
     const style = doc.style;
     style.dnaTerminal = doc.dna.terminal;
     this.styleHash = JSON.stringify(style);
+    // reference image (the uploaded logo) under everything, aligned to the traced strokes
+    const ref = doc.refImg;
+    if (ref && ref.show !== false && this.refEl && this.refEl.complete && this.refEl.naturalWidth) {
+      const tl = this.S({ x: -(ref.rightPx + 0.5) / ref.unitPx, y: (ref.baselinePx + 0.5) / ref.unitPx }); // pixel centres
+      const k = ref.scale / ref.unitPx * this.zoom;
+      g.save(); g.globalAlpha = ref.opacity ?? 0.35; g.imageSmoothingQuality = 'high';
+      g.drawImage(this.refEl, tl.x, tl.y, ref.w * k, ref.h * k);
+      g.restore();
+    }
     this.drawGuides(doc, strokes);
     // ink
-    const inkColor = state.ink || '#141310';
+    const inkColor = state.ink || (ref && ref.show !== false && ref.compare ? 'rgba(194,65,12,0.6)' : '#141310');
     strokes.forEach((s, i) => {
       if (s.hidden) return;
       let polys;

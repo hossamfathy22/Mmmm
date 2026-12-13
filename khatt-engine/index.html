@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>خطّاط — محرك رسم الشعارات العربية</title>
-<meta name="claude:search" content="Arabic logo lettering engine and editor: type an Arabic word and it is drawn with a simulated calligraphy pen (nib angle, roundness, pressure) as a logo. Edit nodes and per-node nib angles, switch between calligraphic, pressure, marker, monoline, Kufi, faceted and outline styles, follow guides, replay the pen motion and export clean SVG. Like a calligraphic brush in Illustrator combined with a lettering tool, in a right-to-left Arabic interface.">
+<meta name="claude:search" content="Arabic logo lettering engine and editor: upload a logo image and it is analysed (ink, stroke widths, skeleton, pen angle and proportions) and redrawn as editable pen strokes or an exact vector outline, or type an Arabic word and it is drawn with a simulated calligraphy pen (nib angle, roundness, pressure) as a logo. Edit nodes and per-node nib angles, switch between calligraphic, pressure, marker, monoline, Kufi, faceted and outline styles, follow guides, replay the pen motion and export clean SVG. Like a calligraphic brush in Illustrator combined with a lettering tool, in a right-to-left Arabic interface.">
 <link rel="stylesheet" href="css/app.css">
 <script src="js/vendor/clipper.js"></script>
 </head>
@@ -12,6 +12,8 @@
 <header id="top">
   <div class="brand"><b>خطّاط</b><span>محرك رسم الشعارات العربية بالقلم</span></div>
   <div class="tools" id="toolbar">
+    <label class="btn primary" title="ارفع صورة الشعار: يحللها المحرك ويستخرج القلم والقانون والجرّات ويعيد رسمه">🖼 رفع شعار<input type="file" id="imgOpen" accept="image/*" hidden></label>
+    <span class="sep"></span>
     <button data-tool="select" title="تحديد وتحريك الجرّات (V) — Alt+سحب = نسخ">⬚ تحديد</button>
     <button data-tool="node" title="تعديل النقاط والمقابض (A) — دبل كليك = زاوية/ناعمة، Shift = 45°">◇ نقاط</button>
     <button data-tool="nib" title="زاوية السن لكل نقطة (R) — مثل Power Nib في FontLab">∠ زاوية السن</button>
@@ -71,6 +73,14 @@
     <canvas id="stage"></canvas>
     <div id="hud"></div>
     <div id="nibCursor"></div>
+    <div id="startCard" class="hidden">
+      <b>ابدأ برفع صورة الشعار</b>
+      <p>يحلل المحرك الصورة: يفصل الحبر، يقيس سُمك الخط في كل نقطة، يستخرج هيكل كل جرّة واتجاهها، يستنتج زاوية القلم واستدارته وقانون الألف، ويكتشف القطع المكررة — ثم يعيد رسم الشعار مسارات قابلة للتعديل.</p>
+      <label class="btn primary big">🖼 اختر صورة الشعار<input type="file" id="imgOpen2" accept="image/*" hidden></label>
+      <p class="hint">أو اسحب الصورة إلى هنا، أو الصقها (Ctrl+V)</p>
+      <button id="startText" class="link">أو ابدأ بكتابة نص ←</button>
+    </div>
+    <div id="dropHint" class="hidden">أفلت الصورة هنا</div>
   </div>
 
   <aside id="right" class="panel">
@@ -99,13 +109,15 @@
 
 <footer id="bottom">
   <nav class="tabs">
-    <button data-tab="letters" class="on">دراسة الحروف</button>
+    <button data-tab="image" class="on">من صورة الشعار</button>
+    <button data-tab="letters">دراسة الحروف</button>
     <button data-tab="harmony">محلل الانسجام</button>
     <button data-tab="learn">التعلّم</button>
     <button data-tab="library">مكتبة اليد</button>
     <button data-tab="help">الطريقة والاختصارات</button>
   </nav>
-  <div class="tabBody" id="tab-letters"></div>
+  <div class="tabBody" id="tab-image"></div>
+  <div class="tabBody hidden" id="tab-letters"></div>
   <div class="tabBody hidden" id="tab-harmony"></div>
   <div class="tabBody hidden" id="tab-learn"></div>
   <div class="tabBody hidden" id="tab-library"></div>

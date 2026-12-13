@@ -12,6 +12,8 @@ import { FAMILY_INFO, glyphGeometry, setVariants, getVariants } from './letters.
 import { analyzeHarmony } from './analyzer.js';
 import { exportSVG, exportSkeletonSVG, exportPNG, download } from './exporter.js';
 import { learnFromVideo, trajectoriesToStrokes } from './videolearn.js';
+import { analyzeLogoImage, estimateStrokeWidth, suggestedStyle, inkField } from './imagelearn.js';
+import { refineToImage } from './imagefit.js';
 import { sampleSkeleton, bboxOf, M, DEG } from './geom.js';
 import { strokesBBox, uid } from './composer.js';
 
@@ -23,7 +25,8 @@ const el = (tag, attrs = {}, ...kids) => {
   return e;
 };
 
-const LS_DOC = 'khatt.doc.v1', LS_VAR = 'khatt.variants.v1';
+const LS_DOC = 'khatt.doc.v1', LS_VAR = 'khatt.variants.v1', LS_REF = 'khatt.ref.v1';
+const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('تعذر فتح الصورة')); i.src = src; });
 
 class App {
   constructor() {
@@ -41,6 +44,10 @@ class App {
     this.fitView();
     this.history.snap(this.state.doc);
     this.refreshPanels();
+    // the uploaded logo (kept apart from the document so undo snapshots stay small)
+    try { const r = localStorage.getItem(LS_REF); if (r && this.state.doc.refImg) this.setRefImage(r); } catch { /* none */ }
+    if (this.state.doc.refImg?.rep) { this.imgRep = { ...this.state.doc.refImg.rep, strokes: null, shapes: null }; this.buildImageTab(); }
+    if (!doc) $('#startCard').classList.remove('hidden');
   }
 
   // ------------------------------------------------------------- core
@@ -172,12 +179,28 @@ class App {
     $('#btnGen').onclick = () => { this.regenerate(true); this.fitView(); };
     const sel = $('#dnaPreset');
     Object.entries(DNA_PRESETS).forEach(([k, v]) => sel.append(el('option', { value: k }, v.name)));
-    sel.onchange = () => { const d = this.state.doc; d.dnaPreset = sel.value; d.dna = makeDNA(DNA_PRESETS[sel.value]); this.buildDNA(); this.regenerate(true); this.fitView(); };
+    sel.onchange = () => { const d = this.state.doc; if (sel.value === 'image' && !this.imgRep?.dna) { sel.value = d.dnaPreset; return this.toast('ارفع صورة شعار فيها ألف أو قائم أولاً'); } d.dnaPreset = sel.value; d.dna = makeDNA(sel.value === 'image' ? { ...this.imgRep.dna, name: 'من صورة الشعار' } : DNA_PRESETS[sel.value]); this.buildDNA(); this.regenerate(true); this.fitView(); };
     const ms = $('#method');
     Object.entries(METHODS).forEach(([k, v]) => ms.append(el('option', { value: k }, v.label)));
     ms.onchange = () => { this.state.doc.style.method = ms.value; this.buildPen(); this.styleChanged(); };
     BRUSH_PRESETS.forEach((p) => $('#presets').append(el('button', { title: p.src, 'data-id': p.id, on: { click: () => this.applyPreset(p.id) } }, p.name)));
     document.querySelectorAll('footer .tabs button').forEach((b) => b.addEventListener('click', () => this.showTab(b.dataset.tab)));
+    // upload a logo image: button, start card, drag & drop, paste
+    const onImg = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) this.loadImageFile(f); };
+    $('#imgOpen').onchange = onImg; $('#imgOpen2').onchange = onImg;
+    $('#startText').onclick = () => { $('#startCard').classList.add('hidden'); $('#txt').focus(); };
+    const wrap = $('#stageWrap');
+    const hasFile = (e) => [...(e.dataTransfer?.items || [])].some((i) => i.kind === 'file');
+    wrap.addEventListener('dragover', (e) => { if (hasFile(e)) { e.preventDefault(); $('#dropHint').classList.remove('hidden'); } });
+    wrap.addEventListener('dragleave', (e) => { if (!wrap.contains(e.relatedTarget)) $('#dropHint').classList.add('hidden'); });
+    wrap.addEventListener('drop', (e) => { e.preventDefault(); $('#dropHint').classList.add('hidden'); const f = [...(e.dataTransfer?.files || [])].find((x) => x.type.startsWith('image/')); if (f) this.loadImageFile(f); });
+    window.addEventListener('paste', (e) => {
+      if (e.target?.closest?.('textarea,input')) return;
+      const it = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/'));
+      if (it) { e.preventDefault(); this.loadImageFile(it.getAsFile()); }
+    });
+    $('#dnaPreset').append(el('option', { value: 'image' }, 'من صورة الشعار'));
+    this.buildImageTab();
     this.buildLetters();
     this.buildLearn();
     this.buildHelp();
@@ -553,6 +576,188 @@ class App {
     this.toast('وُحّد ميل القوائم على المتوسط');
   }
 
+  // ------------------------------------------------------------- from a logo image
+  get imgOpts() {
+    if (!this._imgOpts) this._imgOpts = { mode: 'strokes', invert: false, bias: 0, targetPx: 26, refine: true, applyPen: true, applyDNA: true, opacity: 0.35, showRef: true, compare: true };
+    return this._imgOpts;
+  }
+  setRefImage(src) {
+    return loadImg(src).then((img) => { this.view.refEl = img; this.refSrc = src; const th = $('#imgThumb'); if (th) { th.src = src; th.style.display = ''; } this.redraw(); return img; }).catch(() => null);
+  }
+  async loadImageFile(file) {
+    try {
+      const url = URL.createObjectURL(file);
+      const img = await loadImg(url);
+      // keep a normalised copy (≤1600px) for the reference layer and for re-analysis
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = el('canvas', { width: Math.max(1, Math.round(img.naturalWidth * k)), height: Math.max(1, Math.round(img.naturalHeight * k)) });
+      const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      const src = cv.toDataURL('image/png');
+      try { localStorage.setItem(LS_REF, src); } catch { /* quota: reference kept for this session */ }
+      this.refName = file.name || 'صورة ملصقة';
+      $('#startCard').classList.add('hidden');
+      this.showTab('image');
+      await this.setRefImage(src);
+      this.imgRep = null;
+      this.buildImageTab();
+      await this.analyzeImage(true);
+    } catch (e) { this.toast('تعذر فتح الصورة: ' + e.message); }
+  }
+  async analyzeImage(build = true) {
+    const img = this.view.refEl;
+    if (!img) return this.toast('ارفع صورة الشعار أولاً');
+    const o = this.imgOpts;
+    const out = $('#imgReport');
+    out.textContent = 'جاري التحليل… (فصل الحبر ← خريطة السُّمك ← الهيكل ← قانون القلم)';
+    await new Promise((r) => setTimeout(r, 30));
+    const grab = (scale) => {
+      const w = Math.max(8, Math.round(img.naturalWidth * scale)), h = Math.max(8, Math.round(img.naturalHeight * scale));
+      const cv = el('canvas', { width: w, height: h });
+      const g = cv.getContext('2d', { willReadFrequently: true });
+      g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, w, h);
+      return { data: g.getImageData(0, 0, w, h).data, w, h };
+    };
+    try {
+      const nat = Math.max(img.naturalWidth, img.naturalHeight);
+      const s1 = Math.min(1, 700 / nat);
+      const a = grab(s1);
+      const est = estimateStrokeWidth(a.data, a.w, a.h, { invert: o.invert, bias: o.bias });
+      if (!est) throw new Error('لم أجد خطوطاً واضحة في الصورة — جرّب «عكس الألوان» أو العتبة');
+      let scale = s1 * (o.targetPx / est);
+      scale = Math.min(scale, Math.sqrt(2.4e6 / (img.naturalWidth * img.naturalHeight)), 4, 2600 / nat);
+      scale = Math.max(scale, 0.03);
+      const b = grab(scale);
+      const rep = analyzeLogoImage(b.data, b.w, b.h, { invert: o.invert, bias: o.bias, outline: true });
+      rep.scale = scale;
+      this.imgRep = rep;
+      this.showImageReport();
+      if (build) this.buildFromImage();
+    } catch (e) { out.textContent = 'تعذر التحليل: ' + e.message; }
+  }
+  showImageReport() {
+    const r = this.imgRep, out = $('#imgReport');
+    if (!r) return;
+    const M_AR = { calligraphic: 'قلم خط عريض (السُّمك يتبع اتجاه الحركة)', monoline: 'سُمك واحد (Monoline)', geometric: 'كوفي هندسي (سُمك واحد بزوايا 45°)', pressure: 'سُمك متغير حر (فرشاة ضغط / محيط مرسوم)' };
+    const n = r.nib;
+    const parts = r.links.filter((l) => l.kind === 'part').length, dotG = r.links.filter((l) => l.kind === 'dot');
+    out.innerHTML = [
+      `<b>الطريقة المستنتجة:</b> ${M_AR[r.method]}`,
+      n ? `<b>قانون السن:</b> الزاوية ${n.angle}° · الاستدارة ${Math.round(n.roundness * 100)}% · ملاءمة القانون ${Math.round((1 - Math.min(1, n.relErr)) * 100)}% (${n.n} عينة)` : 'لم تكفِ العينات لقانون السن',
+      `<b>النقطة (عرض السن):</b> ${r.unitPx}px في صورة التحليل · تفاوت السُّمك ${Math.round(r.widths.cv * 100)}%`,
+      r.stem ? `<b>القانون:</b> ارتفاع الألف ${r.stem.height} نقطة · الميل ${r.stem.slant}° · ارتفاع الشعار كله ${r.heightDots} نقطة` : `<b>القانون:</b> لم أجد قائماً واضحاً (ألف/لام) · ارتفاع الشعار ${r.heightDots} نقطة`,
+      `<b>البناء:</b> ${r.counts.strokes} جرّة · ${r.counts.dots} نقطة · ${r.counts.linked} نسخة مرتبطة · ${r.counts.shapes} محيط`,
+      (parts || dotG.length) ? `<b>القطع المكررة:</b> ${parts ? parts + ' جزء منسوخ من جزء آخر' : ''}${parts && dotG.length ? ' · ' : ''}${dotG.map((g) => g.count + ' نقاط متطابقة').join(' · ')} — صارت نسخاً مرتبطة: عدّل الأصل فتتغير كلها` : '<b>القطع المكررة:</b> لا يوجد',
+      this.lastFit ? `<b>المطابقة بالصورة:</b> ${Math.round(this.lastFit.before * 100)}% ← <b>${Math.round(this.lastFit.after * 100)}%</b> تطابق بكسلي (${this.lastFit.moves} تعديل في ${(this.lastFit.ms / 1000).toFixed(1)} ث)${this.lastFit.pen ? ` · القلم بعد الضبط: ${this.lastFit.pen.angle}° / ${Math.round(this.lastFit.pen.roundness * 100)}% / حجم ${this.lastFit.pen.size}` : ''}` : '',
+      `<span id="imgFit" class="hint"></span>`,
+      `<span class="hint">زمن التحليل ${r.ms}ms · صورة التحليل ${r.sizePx.join('×')}px · الخلفية ${r.info.mode === 'alpha' ? 'شفافة' : 'rgb(' + r.info.background.join(',') + ')'}</span>`,
+    ].filter(Boolean).join('<br>');
+  }
+  buildFromImage() {
+    const rep = this.imgRep, img = this.view.refEl;
+    if (!rep || !img) return;
+    if (!rep.strokes) return this.analyzeImage(true); // restored from a saved document: analyse again
+    const d = this.state.doc, o = this.imgOpts;
+    d.strokes = d.strokes.filter((s) => !s.generated && s.src !== 'image' && s.src !== 'image-outline');
+    d.autoGen = false;
+    const strokes = JSON.parse(JSON.stringify(rep.strokes)), shapes = JSON.parse(JSON.stringify(rep.shapes));
+    const ids = new Map();
+    [...strokes, ...shapes].forEach((s) => { const id = uid(); ids.set(s.id, id); s.id = id; });
+    strokes.forEach((s) => { if (s.ref) s.ref.src = ids.get(s.ref.src); });
+    if (o.mode !== 'outline') d.strokes.push(...strokes);
+    if (o.mode !== 'strokes') d.strokes.push(...shapes.map((s) => ({ ...s, hidden: o.mode === 'both' })));
+    if (o.applyPen) {
+      const sg = suggestedStyle(rep);
+      d.style = makeStyle({ ...d.style, method: sg.method, pen: { ...d.style.pen, ...(sg.pen || {}) }, mono: { ...d.style.mono, ...(sg.mono || {}) }, geo: { ...d.style.geo, ...(sg.geo || {}) } });
+      d.preset = null;
+    }
+    if (o.applyDNA && rep.dna) { d.dna = makeDNA({ ...rep.dna, name: 'من صورة الشعار' }); d.dnaPreset = 'image'; }
+    const { strokes: _s, shapes: _sh, ...slim } = rep; // the report (without geometry) travels with the document
+    d.refImg = { w: img.naturalWidth, h: img.naturalHeight, scale: rep.scale, rightPx: rep.rightPx, baselinePx: rep.baselinePx, unitPx: rep.unitPx, opacity: o.opacity, show: o.showRef, compare: o.compare, rep: slim };
+    d.modified = false;
+    this.state.sel.clear();
+    this.view.cache.clear();
+    this.refreshPanels();
+    this.commit();
+    this.fitView();
+    this.toast(o.mode === 'outline' ? 'أُعيد رسم الشعار محيطاً دقيقاً — عدّل النقاط بأداة «نقاط»' : `أُعيد رسم الشعار: ${rep.counts.strokes} جرّة بالقلم — غيّر القلم أو الطريقة وسيتغير كله`);
+    this.lastFit = null;
+    if (o.refine && o.mode !== 'outline') this.refineImage(3);
+  }
+  /** move every node until the pen drawing matches the image (pixel XOR), pen included */
+  async refineImage(passes = 3) {
+    const rep = this.imgRep, img = this.view.refEl;
+    if (!rep || !img) return this.toast('ارفع صورة الشعار أولاً');
+    if (this._refining) return;
+    const d = this.state.doc;
+    if (!d.strokes.some((s) => s.src === 'image' && !s.hidden && s.kind !== 'shape')) return this.toast('لا توجد جرّات من الصورة لمطابقتها');
+    this._refining = true;
+    const w = Math.round(img.naturalWidth * rep.scale), h = Math.round(img.naturalHeight * rep.scale);
+    const cv = el('canvas', { width: w, height: h });
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, w, h);
+    const { mask } = inkField(g.getImageData(0, 0, w, h).data, w, h, { invert: this.imgOpts.invert, bias: this.imgOpts.bias });
+    const style = d.style; style.dnaTerminal = d.dna.terminal;
+    const prog = $('#imgFit');
+    try {
+      const r = await refineToImage({ strokes: d.strokes, style, mask, w, h, unit: rep.unitPx, rightPx: rep.rightPx, baselinePx: rep.baselinePx, passes,
+        onProgress: (f, t) => { if (prog) prog.textContent = `${t} ${Math.round(f * 100)}%`; this.view.cache.clear(); this.redraw(); } });
+      this.lastFit = r;
+      if (r.pen) { rep.penFit = r.pen; if (d.refImg?.rep) d.refImg.rep.penFit = r.pen; }
+      this.view.cache.clear();
+      this.refreshPanels();
+      this.commit();
+      this.showImageReport();
+      this.toast(`المطابقة بالصورة: ${Math.round(r.before * 100)}% ← ${Math.round(r.after * 100)}%`);
+    } catch (e) { if (prog) prog.textContent = 'تعذرت المطابقة: ' + e.message; }
+    this._refining = false;
+  }
+  writeInImageStyle() {
+    const rep = this.imgRep;
+    if (!rep) return this.toast('ارفع صورة الشعار أولاً');
+    const d = this.state.doc;
+    const sg = suggestedStyle(rep);
+    const pf = rep.penFit || rep.nib; // the pen after matching the image, else the fitted law
+    d.style = makeStyle({ ...d.style, method: sg.method === 'pressure' ? 'calligraphic' : sg.method, pen: { ...d.style.pen, ...(pf ? { angle: pf.angle, roundness: Math.max(0.03, pf.roundness) } : {}), size: 1, shape: 'ellipse', profile: { type: 'none' } } });
+    if (rep.dna) { d.dna = makeDNA({ ...rep.dna, name: 'من صورة الشعار' }); d.dnaPreset = 'image'; }
+    d.strokes.forEach((s) => { if (s.src === 'image' || s.src === 'image-outline') s.hidden = true; });
+    if (d.refImg) d.refImg.show = false;
+    d.autoGen = true;
+    this.refreshPanels();
+    this.regenerate(true);
+    this.fitView();
+    this.toast('اكتب النص في اللوحة اليمنى: يُرسم بقلم الشعار وقانونه');
+    $('#txt').focus();
+  }
+  buildImageTab() {
+    const box = $('#tab-image'); box.innerHTML = '';
+    const o = this.imgOpts, d = () => this.state.doc;
+    const g = el('div', { class: 'imgGrid' });
+    const thumb = el('img', { id: 'imgThumb', alt: '' });
+    if (this.refSrc) thumb.src = this.refSrc; else thumb.style.display = 'none';
+    const c1 = el('div', {}, el('b', {}, '١) صورة الشعار'), el('p', { class: 'hint' }, 'PNG أو JPG — أي لون حبر وأي خلفية (أو شفافة). اسحبها إلى اللوحة أو الصقها.'),
+      thumb, el('div', { class: 'row' }, el('label', { class: 'btn primary' }, '🖼 اختر صورة', el('input', { type: 'file', accept: 'image/*', hidden: true, on: { change: (e) => { const f = e.target.files[0]; if (f) this.loadImageFile(f); } } }))));
+    const c2 = el('div', {}, el('b', {}, '٢) طريقة إعادة الرسم'));
+    const rebuild = () => { if (this.imgRep) this.buildFromImage(); };
+    const reanalyze = () => this.analyzeImage(true);
+    this.select(c2, 'الناتج', { strokes: 'جرّات بالقلم (قابلة للتعديل)', outline: 'محيط دقيق مطابق للصورة', both: 'الاثنان (المحيط مخفي)' }, () => o.mode, (v) => { o.mode = v; }, rebuild);
+    this.check(c2, 'مطابقة دقيقة بالصورة (تحريك النقاط حتى يطابق الرسم الصورة)', () => o.refine, (v) => { o.refine = v; });
+    this.check(c2, 'اعتمد القلم المستنتج (الزاوية/الاستدارة/الطريقة)', () => o.applyPen, (v) => { o.applyPen = v; }, rebuild);
+    this.check(c2, 'اعتمد القانون المستنتج (ارتفاع الألف والميل)', () => o.applyDNA, (v) => { o.applyDNA = v; }, rebuild);
+    this.slider(c2, 'دقة التحليل (بكسل لكل نقطة)', () => o.targetPx, (v) => { o.targetPx = v; }, 14, 48, 1);
+    this.slider(c2, 'العتبة (أثخن ↔ أرق)', () => o.bias, (v) => { o.bias = v; }, -0.3, 0.3, 0.02);
+    this.check(c2, 'عكس الألوان (حبر فاتح على داكن)', () => o.invert, (v) => { o.invert = v; });
+    c2.append(el('div', { class: 'row' }, el('button', { class: 'primary', on: { click: reanalyze } }, 'حلّل وابنِ ↻'), el('button', { title: 'جولات إضافية بخطوات أدق', on: { click: () => this.refineImage(4) } }, 'حسّن المطابقة'), el('button', { title: 'يكتب أي نص جديد بقلم الشعار وقانونه', on: { click: () => this.writeInImageStyle() } }, 'اكتب نصاً بنفس الأسلوب')));
+    const refUpd = () => { const r = d().refImg; if (r) { r.opacity = o.opacity; r.show = o.showRef; r.compare = o.compare; this.save(); } this.redraw(); };
+    this.check(c2, 'إظهار الصورة تحت الرسم', () => o.showRef, (v) => { o.showRef = v; }, refUpd);
+    this.check(c2, 'تلوين الرسم للمقارنة', () => o.compare, (v) => { o.compare = v; }, refUpd);
+    this.slider(c2, 'شفافية الصورة', () => o.opacity, (v) => { o.opacity = v; }, 0, 1, 0.05, refUpd);
+    const c3 = el('div', {}, el('b', {}, '٣) ما استنتجه المحرك'), el('div', { id: 'imgReport', class: 'report' }, this.refSrc ? '' : 'لم تُرفع صورة بعد. ارفع صورة الشعار ليبدأ التحليل.'));
+    g.append(c1, c2, c3);
+    box.append(g);
+    if (this.imgRep) this.showImageReport();
+  }
+
   buildLearn() {
     const box = $('#tab-learn'); box.innerHTML = '';
     const g = el('div', { class: 'learnGrid' });
@@ -614,6 +819,8 @@ class App {
 
   buildHelp() {
     $('#tab-help').innerHTML = `<div class="help-cols">
+<h4>البدء من صورة الشعار</h4>
+<p>١) ارفع الصورة (زر «رفع شعار»، أو اسحبها إلى اللوحة، أو الصقها) ← ٢) يفصل المحرك الحبر عن الخلفية ويقيس سُمك الخط في كل نقطة ← ٣) يستخرج هيكل كل جرّة واتجاهها ويصل الجرّات عبر التقاطعات ← ٤) يستنتج القلم (الزاوية والاستدارة والعرض) من قانون السن، والقانون (ارتفاع الألف والميل والسطر) ← ٥) يكتشف القطع والنقاط المكررة ويجعلها نسخاً مرتبطة ← ٦) يعيد رسم الشعار جرّاتٍ بالقلم ثم يطابقها بالصورة بكسلاً ببكسل، أو محيطاً دقيقاً مطابقاً ← ٧) عدّل، غيّر القلم أو الطريقة، أو اكتب نصاً جديداً بنفس الأسلوب، ثم صدّر SVG.</p>
 <h4>سير العمل (كما في الفيديوهات)</h4>
 <p>١) اكتب النص ← ٢) اختر فرشاة فيديو أو طريقة ← ٣) اضبط القانون (ارتفاع الألف بالنقاط، الميل) أو ارسم الألف الأول ← ٤) فعّل الأدلة (السطر، سلّم النقاط، أدلة الميل) ← ٥) عدّل النقاط وزوايا السن ← ٦) انسخ القطع المتكررة (Alt+سحب أو نسخة مرتبطة) ← ٧) صدّر SVG موحّداً منعّماً.</p>
 <h4>القانون</h4>

@@ -39,6 +39,7 @@ export class Editor {
     for (let i = strokes.length - 1; i >= 0; i--) {
       const s = strokes[i];
       if (s.hidden || s.locked) continue;
+      if (s.kind === 'shape' && insideRing(sampleSkeleton(s.n, { step: 0.15, closed: true }), w)) return s;
       const sm = sampleSkeleton(s.n, { step: 0.08, closed: s.closed });
       if (sm.some((q) => Math.hypot(q.x - w.x, q.y - w.y) < tol + (this.doc.style.pen.size ?? 1) * 0.45)) return s;
     }
@@ -335,4 +336,13 @@ function constrain45(o, p) {
   const a = Math.round(Math.atan2(v.y, v.x) / (Math.PI / 4)) * (Math.PI / 4);
   const L = Math.hypot(v.x, v.y);
   return add(o, { x: Math.cos(a) * L, y: Math.sin(a) * L });
+}
+
+function insideRing(r, p) {
+  let c = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const a = r[i], b = r[j];
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c;
+  }
+  return c;
 }
