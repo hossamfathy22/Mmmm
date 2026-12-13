@@ -227,3 +227,34 @@ test('monoline image is recognised and centred (سُمك واحد)', () => {
   assert.ok(bar.n.every((q) => Math.abs(q.y) < 0.15), 'baseline bar sits on y=0');
   assert.ok(Math.abs(ext(bar) - (160 - 18) / rep.unitPx) < 0.6, `bar length ${ext(bar)}`);
 });
+
+test('letterforms learned from a logo image write new text (اكتب بحروف الشعار)', async () => {
+  const { learnGlyphs, coverage } = await import('../js/glyphlearn.js');
+  const { setVariants, glyphGeometry } = await import('../js/letters.js');
+  const text = 'بلسم نجم';
+  const logo = composeLogo(text, makeDNA({ alef: 5.2 }), {});
+  const polys = renderAll(logo.strokes, makeStyle({ pen: { angle: 64, roundness: 0.1 } })).flatMap((r) => r.polys);
+  const { img, W, H } = rasterLogo(polys, 24);
+  const rep = analyzeLogoImage(img, W, H, { outline: false });
+  const dna = makeDNA({ ...rep.dna });
+  const res = learnGlyphs({ text, strokes: rep.strokes, dna });
+  assert.equal(res.mode, 'parts', 'image parts matched to word parts');
+  const keys = Object.keys(res.variants);
+  for (const k of ['beh:init', 'lam:med', 'seen:med', 'meem:fin', 'jeem:med']) assert.ok(keys.includes(k), `learned ${k}`);
+  for (const [k, v] of Object.entries(res.variants)) {
+    const form = k.split(':')[1];
+    const m = v.strokes.find((s) => s.main);
+    assert.ok(m && v.adv > 0.5, `${k} has a main stroke`);
+    if (form === 'med' || form === 'fin') assert.ok(Math.hypot(m.n[0].x, m.n[0].y) < 1e-6, `${k} enters at (0,0)`);
+    if (form === 'init' || form === 'med') { const e = m.n[m.n.length - 1]; assert.ok(Math.hypot(e.x + v.adv, e.y) < 1e-6, `${k} leaves at (−adv,0)`); }
+    // widths stay in proportion with the engine's own letters (same law)
+    const bi = glyphGeometry(k.split(':')[0], form, dna, { builtin: true });
+    assert.ok(v.adv / bi.adv > 0.6 && v.adv / bi.adv < 1.8, `${k} advance ${v.adv} vs ${bi.adv}`);
+  }
+  setVariants(res.variants);
+  const c = coverage('نسيم بلسم', res.variants);
+  assert.ok(c.logo.length >= 6 && c.engine.includes('ي(وسط)'));
+  const line = composeLine('نسيم بلسم', dna);
+  assert.ok(line.strokes.filter((s) => s.kind === 'main').length === 2, 'each word part is still one pen stroke');
+  setVariants({});
+});

@@ -14,6 +14,7 @@ import { exportSVG, exportSkeletonSVG, exportPNG, download } from './exporter.js
 import { learnFromVideo, trajectoriesToStrokes } from './videolearn.js';
 import { analyzeLogoImage, estimateStrokeWidth, suggestedStyle, inkField } from './imagelearn.js';
 import { refineToImage } from './imagefit.js';
+import { learnGlyphs, coverage } from './glyphlearn.js';
 import { sampleSkeleton, bboxOf, M, DEG } from './geom.js';
 import { strokesBBox, uid } from './composer.js';
 
@@ -174,7 +175,7 @@ class App {
     // inside a claude.ai artifact the downloads capability may be unavailable: keep the copy button as the main export
     try { if (globalThis.claude?.use) globalThis.claude.use('downloads').then((d) => { if (!d) document.querySelectorAll('#btnSVG,#btnPNG,#btnSkel,#btnSave').forEach((b) => { b.title += ' (قد لا يعمل التنزيل هنا — استخدم «نسخ SVG»)'; }); }); } catch { /* standalone */ }
     $('#fileOpen').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; this.state.doc = deserialize(await f.text()); this.history.snap(this.state.doc); this.afterLoad(); this.fitView(); };
-    $('#txt').addEventListener('input', () => { this.state.doc.text = $('#txt').value; this.regenerate(); });
+    $('#txt').addEventListener('input', () => { this.state.doc.text = $('#txt').value; this.regenerate(); this.updateCoverage(); });
     $('#autoGen').onchange = (e) => { this.state.doc.autoGen = e.target.checked; if (e.target.checked) this.regenerate(true); };
     $('#btnGen').onclick = () => { this.regenerate(true); this.fitView(); };
     const sel = $('#dnaPreset');
@@ -578,7 +579,7 @@ class App {
 
   // ------------------------------------------------------------- from a logo image
   get imgOpts() {
-    if (!this._imgOpts) this._imgOpts = { mode: 'strokes', invert: false, bias: 0, targetPx: 26, refine: true, applyPen: true, applyDNA: true, opacity: 0.35, showRef: true, compare: true };
+    if (!this._imgOpts) this._imgOpts = { mode: 'strokes', invert: false, bias: 0, targetPx: 26, refine: true, applyPen: true, applyDNA: true, opacity: 0.35, showRef: true, compare: true, logoText: this.state?.doc?.refImg?.text || '', letters: true };
     return this._imgOpts;
   }
   setRefImage(src) {
@@ -649,6 +650,8 @@ class App {
       `<b>البناء:</b> ${r.counts.strokes} جرّة · ${r.counts.dots} نقطة · ${r.counts.linked} نسخة مرتبطة · ${r.counts.shapes} محيط`,
       (parts || dotG.length) ? `<b>القطع المكررة:</b> ${parts ? parts + ' جزء منسوخ من جزء آخر' : ''}${parts && dotG.length ? ' · ' : ''}${dotG.map((g) => g.count + ' نقاط متطابقة').join(' · ')} — صارت نسخاً مرتبطة: عدّل الأصل فتتغير كلها` : '<b>القطع المكررة:</b> لا يوجد',
       this.lastFit ? `<b>المطابقة بالصورة:</b> ${Math.round(this.lastFit.before * 100)}% ← <b>${Math.round(this.lastFit.after * 100)}%</b> تطابق بكسلي (${this.lastFit.moves} تعديل في ${(this.lastFit.ms / 1000).toFixed(1)} ث)${this.lastFit.pen ? ` · القلم بعد الضبط: ${this.lastFit.pen.angle}° / ${Math.round(this.lastFit.pen.roundness * 100)}% / حجم ${this.lastFit.pen.size}` : ''}` : '',
+      this.logoLearnHTML || '',
+      `<span id="imgCover"></span>`,
       `<span id="imgFit" class="hint"></span>`,
       `<span class="hint">زمن التحليل ${r.ms}ms · صورة التحليل ${r.sizePx.join('×')}px · الخلفية ${r.info.mode === 'alpha' ? 'شفافة' : 'rgb(' + r.info.background.join(',') + ')'}</span>`,
     ].filter(Boolean).join('<br>');
@@ -712,13 +715,82 @@ class App {
     } catch (e) { if (prog) prog.textContent = 'تعذرت المطابقة: ' + e.message; }
     this._refining = false;
   }
+  /** the image mask at the analysis scale */
+  imageMask() {
+    const rep = this.imgRep, img = this.view.refEl;
+    const w = Math.round(img.naturalWidth * rep.scale), h = Math.round(img.naturalHeight * rep.scale);
+    const cv = el('canvas', { width: w, height: h });
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, w, h);
+    return { mask: inkField(g.getImageData(0, 0, w, h).data, w, h, { invert: this.imgOpts.invert, bias: this.imgOpts.bias }).mask, w, h };
+  }
+  /** learn every letter of the logo (its text typed by the user) into the hand library */
+  learnLogoLetters() {
+    const rep = this.imgRep, d = this.state.doc, o = this.imgOpts;
+    const text = (o.logoText || '').trim();
+    if (!rep || !text) return null;
+    let strokes = resolvedStrokes(d).filter((s) => s.src === 'image' && s.kind !== 'shape').map((s) => ({ ...s, hidden: false }));
+    // a part of the logo (one line of several, or without an ornament): learn only from the selected strokes
+    const picked = strokes.filter((s) => this.state.sel.has(s.id));
+    if (picked.filter((s) => s.kind !== 'dot').length >= 1) strokes = picked;
+    if (!strokes.length && rep.strokes) strokes = rep.strokes;
+    if (!strokes.length) throw new Error('لا توجد جرّات من الصورة — اختر الناتج «جرّات بالقلم» ثم «حلّل وابنِ»');
+    const dna = makeDNA({ ...(rep.dna || d.dna), name: 'من صورة الشعار' });
+    let colInk = null;
+    if (this.view.refEl && rep.scale) {
+      const { mask, w, h } = this.imageMask(), u = rep.unitPx, tan = Math.tan((dna.slant || 0) * DEG);
+      const memo = new Map();
+      colInk = (x) => {
+        const key = Math.round(x * 25);
+        if (memo.has(key)) return memo.get(key);
+        let c = 0;
+        for (let y = -1; y <= 2; y += 1 / u) {
+          const px = Math.round((x + y * tan) * u + rep.rightPx), py = Math.round(rep.baselinePx - y * u);
+          if (px >= 0 && py >= 0 && px < w && py < h && mask[py * w + px]) c++;
+        }
+        memo.set(key, c / u);
+        return c / u;
+      };
+    }
+    const res = learnGlyphs({ text, strokes, dna, colInk });
+    const v = getVariants();
+    for (const k of Object.keys(v)) if (v[k].src === 'logo') delete v[k]; // a new logo replaces the previous one
+    Object.assign(v, res.variants);
+    setVariants(v);
+    localStorage.setItem(LS_VAR, JSON.stringify(v));
+    if (d.refImg) d.refImg.text = text;
+    this.logoLearn = res;
+    return res;
+  }
+  forgetLogoLetters() {
+    const v = getVariants();
+    for (const k of Object.keys(v)) if (v[k].src === 'logo') delete v[k];
+    setVariants(v); localStorage.setItem(LS_VAR, JSON.stringify(v));
+    this.logoLearn = null;
+    this.regenerate(true); this.updateCoverage();
+    this.toast('عادت الحروف إلى أشكال المحرك (القلم والقانون باقيان)');
+  }
+  /** which letters of the current text come from the logo */
+  updateCoverage() {
+    const box = $('#imgCover');
+    if (!box) return;
+    const v = getVariants();
+    if (!Object.values(v).some((x) => x.src === 'logo')) { box.innerHTML = ''; return; }
+    const c = coverage(this.state.doc.text || '', v);
+    const uniq = (a) => [...new Set(a)].join(' ');
+    box.innerHTML = `<b>في النص الحالي:</b> ${c.logo.length} حرف بشكل الشعار${c.logo.length ? ' (' + uniq(c.logo) + ')' : ''}` + (c.engine.length ? ` · ${c.engine.length} بشكل المحرك بقلم الشعار وقانونه (${uniq(c.engine)})` : '');
+  }
   writeInImageStyle() {
     const rep = this.imgRep;
     if (!rep) return this.toast('ارفع صورة الشعار أولاً');
     const d = this.state.doc;
+    let learned = null;
+    if (this.imgOpts.letters && (this.imgOpts.logoText || '').trim()) {
+      try { learned = this.learnLogoLetters(); } catch (e) { this.toast('تعذر تعلّم الحروف: ' + e.message); }
+    }
     const sg = suggestedStyle(rep);
     const pf = rep.penFit || rep.nib; // the pen after matching the image, else the fitted law
-    d.style = makeStyle({ ...d.style, method: sg.method === 'pressure' ? 'calligraphic' : sg.method, pen: { ...d.style.pen, ...(pf ? { angle: pf.angle, roundness: Math.max(0.03, pf.roundness) } : {}), size: 1, shape: 'ellipse', profile: { type: 'none' } } });
+    d.style = makeStyle({ ...d.style, method: sg.method === 'pressure' ? 'calligraphic' : sg.method, pen: { ...d.style.pen, ...(pf ? { angle: pf.angle, roundness: Math.max(0.03, pf.roundness) } : {}), size: rep.penFit?.size || 1, shape: 'ellipse', profile: { type: 'none' } } });
     if (rep.dna) { d.dna = makeDNA({ ...rep.dna, name: 'من صورة الشعار' }); d.dnaPreset = 'image'; }
     d.strokes.forEach((s) => { if (s.src === 'image' || s.src === 'image-outline') s.hidden = true; });
     if (d.refImg) d.refImg.show = false;
@@ -726,7 +798,14 @@ class App {
     this.refreshPanels();
     this.regenerate(true);
     this.fitView();
-    this.toast('اكتب النص في اللوحة اليمنى: يُرسم بقلم الشعار وقانونه');
+    if (learned) {
+      const n = learned.glyphs.filter((g) => g.learned).length;
+      const list = learned.glyphs.map((g) => (g.learned ? `${g.ch}(${g.formAr})` : g.dup ? '' : `<s>${g.ch}</s>`)).filter(Boolean).join(' ');
+      this.logoLearnHTML = `<b>حروف الشعار المتعلّمة:</b> ${n} شكل — ${list}${learned.mode === 'parts' ? ' · قُسّم حسب أجزاء الكلمات' : ''}${learned.warnings.length ? '<br><span class="hint">' + learned.warnings.join(' · ') + '</span>' : ''}`;
+      this.showImageReport();
+      this.toast(`تعلّمت ${n} شكل حرف من الشعار — اكتب أي نص في اللوحة اليمنى`);
+    } else this.toast('اكتب النص في اللوحة اليمنى: يُرسم بقلم الشعار وقانونه' + (this.imgOpts.letters ? ' — اكتب «نص الشعار» ليتعلّم المحرك أشكال حروفه أيضاً' : ''));
+    this.updateCoverage();
     $('#txt').focus();
   }
   buildImageTab() {
@@ -747,12 +826,19 @@ class App {
     this.slider(c2, 'دقة التحليل (بكسل لكل نقطة)', () => o.targetPx, (v) => { o.targetPx = v; }, 14, 48, 1);
     this.slider(c2, 'العتبة (أثخن ↔ أرق)', () => o.bias, (v) => { o.bias = v; }, -0.3, 0.3, 0.02);
     this.check(c2, 'عكس الألوان (حبر فاتح على داكن)', () => o.invert, (v) => { o.invert = v; });
-    c2.append(el('div', { class: 'row' }, el('button', { class: 'primary', on: { click: reanalyze } }, 'حلّل وابنِ ↻'), el('button', { title: 'جولات إضافية بخطوات أدق', on: { click: () => this.refineImage(4) } }, 'حسّن المطابقة'), el('button', { title: 'يكتب أي نص جديد بقلم الشعار وقانونه', on: { click: () => this.writeInImageStyle() } }, 'اكتب نصاً بنفس الأسلوب')));
+    c2.append(el('div', { class: 'row' }, el('button', { class: 'primary', on: { click: reanalyze } }, 'حلّل وابنِ ↻'), el('button', { title: 'جولات إضافية بخطوات أدق', on: { click: () => this.refineImage(4) } }, 'حسّن المطابقة')));
+    const lt = el('input', { type: 'text', id: 'logoText', dir: 'rtl', placeholder: 'مثال: هلا بشر', value: o.logoText || '', style: 'flex:1;min-width:120px' });
+    lt.addEventListener('input', () => { o.logoText = lt.value; });
+    c2.append(el('b', { style: 'display:block;margin-top:8px' }, '٣) اكتب بحروف الشعار'),
+      el('p', { class: 'hint' }, 'اكتب نص الشعار كما يظهر في الصورة، فيتعلّم المحرك شكل كل حرف فيه (أول/وسط/آخر/منفرد) ويكتب به أي نص جديد. الحروف غير الموجودة في الشعار تُرسم بقلمه وقانونه. لشعار من عدة أسطر: حدّد جرّات سطر واحد (مع نقاطه) واكتب نصه.'),
+      el('div', { class: 'row' }, 'نص الشعار', lt));
+    this.check(c2, 'استعمل أشكال حروف الشعار (لا القلم والقانون فقط)', () => o.letters, (v) => { o.letters = v; });
+    c2.append(el('div', { class: 'row' }, el('button', { class: 'primary', title: 'يتعلّم حروف الشعار ثم يكتب أي نص جديد بها', on: { click: () => this.writeInImageStyle() } }, '✍ اكتب نصاً بأسلوب الشعار'), el('button', { title: 'يحذف أشكال حروف الشعار من مكتبة اليد', on: { click: () => this.forgetLogoLetters() } }, 'انسَ حروف الشعار')));
     const refUpd = () => { const r = d().refImg; if (r) { r.opacity = o.opacity; r.show = o.showRef; r.compare = o.compare; this.save(); } this.redraw(); };
     this.check(c2, 'إظهار الصورة تحت الرسم', () => o.showRef, (v) => { o.showRef = v; }, refUpd);
     this.check(c2, 'تلوين الرسم للمقارنة', () => o.compare, (v) => { o.compare = v; }, refUpd);
     this.slider(c2, 'شفافية الصورة', () => o.opacity, (v) => { o.opacity = v; }, 0, 1, 0.05, refUpd);
-    const c3 = el('div', {}, el('b', {}, '٣) ما استنتجه المحرك'), el('div', { id: 'imgReport', class: 'report' }, this.refSrc ? '' : 'لم تُرفع صورة بعد. ارفع صورة الشعار ليبدأ التحليل.'));
+    const c3 = el('div', {}, el('b', {}, '٤) ما استنتجه المحرك'), el('div', { id: 'imgReport', class: 'report' }, this.refSrc ? '' : 'لم تُرفع صورة بعد. ارفع صورة الشعار ليبدأ التحليل.'));
     g.append(c1, c2, c3);
     box.append(g);
     if (this.imgRep) this.showImageReport();
@@ -810,7 +896,7 @@ class App {
     const lib = el('div', { class: 'lib' });
     const keys = Object.keys(v);
     if (!keys.length) lib.append(el('p', { class: 'hint' }, 'لا توجد أشكال محفوظة بعد. احفظ أشكالك من «دراسة الحروف».'));
-    keys.forEach((k) => lib.append(el('div', { class: 'card' }, k, ' ', el('button', { on: { click: () => { delete v[k]; setVariants(v); localStorage.setItem(LS_VAR, JSON.stringify(v)); this.buildLibrary(); this.regenerate(true); } } }, 'حذف'))));
+    keys.forEach((k) => lib.append(el('div', { class: 'card' }, v[k].src === 'logo' ? `${v[k].ch || ''} · ${k} (من الشعار)` : k, ' ', el('button', { on: { click: () => { delete v[k]; setVariants(v); localStorage.setItem(LS_VAR, JSON.stringify(v)); this.buildLibrary(); this.regenerate(true); } } }, 'حذف'))));
     const exp = el('button', { on: { click: () => download('khatt-hand.json', JSON.stringify(v, null, 1), 'application/json') } }, '⬇ تصدير المكتبة');
     const impf = el('input', { type: 'file', accept: '.json' });
     impf.onchange = async () => { const f = impf.files[0]; if (!f) return; const nv = { ...v, ...JSON.parse(await f.text()) }; setVariants(nv); localStorage.setItem(LS_VAR, JSON.stringify(nv)); this.buildLibrary(); this.regenerate(true); };
@@ -820,7 +906,9 @@ class App {
   buildHelp() {
     $('#tab-help').innerHTML = `<div class="help-cols">
 <h4>البدء من صورة الشعار</h4>
-<p>١) ارفع الصورة (زر «رفع شعار»، أو اسحبها إلى اللوحة، أو الصقها) ← ٢) يفصل المحرك الحبر عن الخلفية ويقيس سُمك الخط في كل نقطة ← ٣) يستخرج هيكل كل جرّة واتجاهها ويصل الجرّات عبر التقاطعات ← ٤) يستنتج القلم (الزاوية والاستدارة والعرض) من قانون السن، والقانون (ارتفاع الألف والميل والسطر) ← ٥) يكتشف القطع والنقاط المكررة ويجعلها نسخاً مرتبطة ← ٦) يعيد رسم الشعار جرّاتٍ بالقلم ثم يطابقها بالصورة بكسلاً ببكسل، أو محيطاً دقيقاً مطابقاً ← ٧) عدّل، غيّر القلم أو الطريقة، أو اكتب نصاً جديداً بنفس الأسلوب، ثم صدّر SVG.</p>
+<p>١) ارفع الصورة (زر «رفع شعار»، أو اسحبها إلى اللوحة، أو الصقها) ← ٢) يفصل المحرك الحبر عن الخلفية ويقيس سُمك الخط في كل نقطة ← ٣) يستخرج هيكل كل جرّة واتجاهها ويصل الجرّات عبر التقاطعات ← ٤) يستنتج القلم (الزاوية والاستدارة والعرض) من قانون السن، والقانون (ارتفاع الألف والميل والسطر) ← ٥) يكتشف القطع والنقاط المكررة ويجعلها نسخاً مرتبطة ← ٦) يعيد رسم الشعار جرّاتٍ بالقلم ثم يطابقها بالصورة بكسلاً ببكسل، أو محيطاً دقيقاً مطابقاً ← ٧) عدّل، غيّر القلم أو الطريقة، ثم صدّر SVG.</p>
+<h4>الكتابة بحروف الشعار</h4>
+<p>اكتب «نص الشعار» كما يظهر في الصورة ثم «اكتب نصاً بأسلوب الشعار». يركّب المحرك النص نفسه بقانون الشعار ليعرف ترتيب الحروف وأشكالها ونسب عروضها، ويقابل كل جزء متصل في الصورة بجزء الكلمة الذي يناظره، ويضع حدود الحروف عند أرفق نقاط الوصل على السطر. لا تُقطع الجرّة إلا عند وصلة على السطر، فيبقى ذيل الياء أو رأس العين مع حرفه. يُحفظ كل شكل (أول/وسط/آخر/منفرد) في مكتبة اليد، فيكتب المحرك به أي نص جديد. الحروف التي لم ترد في الشعار تُرسم بقلمه وقانونه. لشعار من عدة أسطر: حدّد جرّات سطر واحد مع نقاطه واكتب نصه.</p>
 <h4>سير العمل (كما في الفيديوهات)</h4>
 <p>١) اكتب النص ← ٢) اختر فرشاة فيديو أو طريقة ← ٣) اضبط القانون (ارتفاع الألف بالنقاط، الميل) أو ارسم الألف الأول ← ٤) فعّل الأدلة (السطر، سلّم النقاط، أدلة الميل) ← ٥) عدّل النقاط وزوايا السن ← ٦) انسخ القطع المتكررة (Alt+سحب أو نسخة مرتبطة) ← ٧) صدّر SVG موحّداً منعّماً.</p>
 <h4>القانون</h4>

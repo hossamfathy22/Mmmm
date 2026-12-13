@@ -26,7 +26,7 @@ python3 tools/extract_strokes.py VIDEO.mp4 --t0 2.5 --t1 4.6 --ink 180,10,10 --t
 
 | | |
 |---|---|
-| **من صورة الشعار** | ١) فصل الحبر عن الخلفية: أي لون، أو شفافية. ٢) خريطة المسافة لقياس السُّمك في كل نقطة. ٣) استخراج الهيكل، ثم تقليم الزوائد بالمحور الوسيط، ثم وصل الجرّات عبر التقاطعات. ٤) استنتاج قانون السن (الزاوية والاستدارة والعرض)، أو التعرّف على السُّمك الواحد أو الضغط. ٥) قياس السطر وارتفاع الألف والميل. ٦) تحويل النقاط والأجزاء المكررة إلى نسخ مرتبطة. ٧) مطابقة الرسم بالصورة بكسلاً ببكسل: ضبط القلم ثم تحريك كل نقطة. ٨) أو محيط دقيق بدقة أقل من البكسل (Marching squares + بيزييه). |
+| **من صورة الشعار** | ١) فصل الحبر عن الخلفية: أي لون، أو شفافية. ٢) خريطة المسافة لقياس السُّمك في كل نقطة. ٣) استخراج الهيكل، ثم تقليم الزوائد بالمحور الوسيط، ثم وصل الجرّات عبر التقاطعات. ٤) استنتاج قانون السن (الزاوية والاستدارة والعرض)، أو التعرّف على السُّمك الواحد أو الضغط. ٥) قياس السطر وارتفاع الألف والميل. ٦) تحويل النقاط والأجزاء المكررة إلى نسخ مرتبطة. ٧) مطابقة الرسم بالصورة بكسلاً ببكسل: ضبط القلم ثم تحريك كل نقطة. ٨) أو محيط دقيق بدقة أقل من البكسل (Marching squares + بيزييه). ٩) اكتب نص الشعار فيتعلّم المحرك شكل كل حرف منه، ويكتب بها أي نص جديد. |
 | **القانون** | كل المقاييس بالنقطة (عرض السن). الحرف الأول يحدد ارتفاع الألف والميل، وبقية الحروف تتبعه: الأسنان والأحواض والنزول والرؤوس. أداة «↧ الحرف الأول» تستنتج القانون من أول جرّة ترسمها. |
 | **الحروف** | كل العائلات في أشكالها الأربعة، بترتيب الجرّات واتجاهها كما في الفيديوهات، مع لام ألف والهمزات والتشكيل. الجزء المتصل من الكلمة يُرسم جرّة واحدة. |
 | **السن** | محاكاة دقيقة لسن بيضاوي، أو مسطح، أو مستطيل، أو دائري، أو معين: زاوية واستدارة وحجم بأوضاع Fixed / Random / Pressure، ومعها «تتبع الاتجاه» وزاوية خاصة لكل نقطة (Power nib). |
@@ -55,6 +55,7 @@ js/presets.js               فرش الفيديوهات بإعداداتها ا�
 js/guides.js, analyzer.js   الأدلة ومحلل الانسجام
 js/imagelearn.js            من صورة الشعار: الحبر، السُّمك، الهيكل، الجرّات، قانون السن، السطر، النسخ، المحيط
 js/imagefit.js              مطابقة الجرّات بالصورة بكسلاً ببكسل (ضبط القلم + تحريك النقاط)
+js/glyphlearn.js            تعلّم أشكال حروف الشعار من نصه، للكتابة بها نصاً جديداً
 js/videolearn.js            التعلّم من الفيديو داخل المتصفح
 js/exporter.js              SVG / PNG / الهياكل
 js/doc.js, view.js, editor.js, app.js   المستند واللوحة والأدوات والواجهة
@@ -75,6 +76,7 @@ A dependency-free JavaScript engine and editor for Arabic logo lettering, built 
 - Linked components, guides and a harmony analyser.
 - Pen-trajectory and nib learning from screen recordings.
 - Start from a logo image. The engine separates the ink and builds a distance map. It extracts the skeleton graph, prunes spurs, and chains strokes through junctions. It then fits the broad-nib law (or detects monoline or pressure strokes) and measures the baseline and alef height. Repeated dots and parts become linked copies. Finally it redraws the logo either as pen strokes refined against the image pixel by pixel, or as an exact sub-pixel outline. On frames from the videos, the refined strokes overlap the source ink by 95–97% (IoU), and the outline by about 98%.
+- Write with the logo's own letters. Type the logo's text and the engine learns each letterform from the image. It matches image parts to word parts, cuts letters only at baseline joins, and stores each form in the hand library. Any new text is then written with those shapes, and letters missing from the logo fall back to the engine's forms drawn with the logo's pen and law.
 - Clean SVG export (union plus Schneider fitting).
 
 Third-party code: `js/vendor/clipper.js`, Clipper by Angus Johnson (Boost Software License).
