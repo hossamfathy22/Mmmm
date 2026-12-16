@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Calligraphy brush engine, without its page</title></head>
+<body>
+<!-- Loads the engine alone (no page, no buttons) to show it does the whole analysis by itself: tests/engine.js drives it -->
+<script src="../engine.js"></script>
+<script>
+'use strict';
+/* analyse one picture with the engine alone and give back what it read */
+window.analyseWith=(url,opts)=>new Promise((res,rej)=>{const H=FSH.hooks,st=FSH.st,log=[];
+  H.status=t=>log.push(t);H.opt=k=>opts?opts[k]:undefined;
+  H.done=()=>{const f=st.fix||FSH.fixShape();res({strokes:st.strokes.map(s=>({pts:s.pts,pp:s.pp,ang:s.ang,rnd:s.rnd,sz:s.sz})),brush:st.brush,iou:st.iou,ill:st.iouIll,method:st.method,fixd:f.d,fixF:f.iouF,log});};
+  const im=new Image();im.onload=()=>{try{FSH.prep(im);st.strokes=[];st.fix=null;FSH.runAnalysis();}catch(e){rej(e.message);}};im.onerror=()=>rej('image');im.src=url;});
+</script>
+</body></html>
