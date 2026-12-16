@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>محرك القطع</title>
+<meta name="claude:search" content="A page that writes a new Arabic word from the pieces of an uploaded logo: its alef, tooth, loop, frame and dots are cut, flipped and lowered as a designer does in Illustrator, and missing letters are borrowed from a reference font redrawn with the logo's pen. The new word shows beside the logo on its guide lines, coloured by where each part came from, with copies that change one letter. Plum ink on white paper, a calligraphy piece builder or logo lettering generator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Readex+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* the same desk as the pen engine's page: white paper, plum ink, a brass accent; Aref Ruqaa for the title, Readex Pro for the rest */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#150b14);--ink:light-dark(#1d1219,#f3e9f0);--mut:light-dark(#6b5865,#b9a6b4);--pan:light-dark(#f7f2f6,#221420);--line:light-dark(#e3d7e0,#3b2638);--plum:light-dark(#4f1f47,#e3b6d9);--brass:light-dark(#9a6326,#e2ad6b);--on:light-dark(#ffffff,#1a0f18)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Readex Pro",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1320px;margin:auto;padding-inline:max(4vw,16px)}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding-block:22px 10px}
+h1{font:700 clamp(34px,5vw,50px)/1.05 "Aref Ruqaa",serif;margin:0;color:var(--plum)}
+h2{font-size:19px;margin:0 0 10px}
+.lede{margin:6px 0 0;color:var(--mut);max-width:70ch}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--pan);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+button:hover,.btn:hover{border-color:var(--plum)}
+button:focus-visible,.btn:focus-within,input:focus-visible,a:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.pri{background:var(--plum);color:var(--on);border-color:var(--plum)}
+button[aria-pressed=true]{background:color-mix(in srgb,var(--plum) 18%,var(--pan));border-color:var(--plum)}
+input[type=text]{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.ctl{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;padding-bottom:8px}
+.ctl label.f{display:grid;gap:2px;font-size:14px;color:var(--mut)}
+.status{min-height:1.6em;color:var(--mut);font-size:15px;padding-block:4px}
+.status.err{color:light-dark(#a3242f,#ff9aa2)}
+.cv{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:0}
+.cv canvas{display:block;width:100%;height:auto}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 0;font-size:14px;color:var(--mut);align-items:center}
+.key i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-inline-end:6px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+section.blk{padding-block:18px 6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:6px;align-content:start}
+.card b{font-size:22px;line-height:1.1;color:var(--plum)}
+.card .how{font-size:14px;color:var(--mut)}
+.card .vs{display:flex;flex-wrap:wrap;gap:6px}
+.card .vs button{min-height:40px;font-size:14px;padding:0 10px}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.thumb{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px;display:grid;gap:6px;cursor:pointer;text-align:start;color:#2a1d26;font-size:14px;min-height:0}
+.thumb canvas{width:100%;height:auto;display:block}
+.thumb[aria-pressed=true]{border-color:var(--plum);box-shadow:0 0 0 2px var(--plum)}
+.pcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.pc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px;display:grid;gap:4px;color:#2a1d26;font-size:14px}
+.pc canvas{width:100%;height:90px;object-fit:contain;display:block}
+.pc span{color:#6b5865;font-size:13px}
+.steps{margin:0;padding-inline-start:1.3em;color:var(--mut);max-width:80ch}
+.steps li{margin-block:4px}
+details{border-top:1px solid var(--line);padding-block:10px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.nums{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut)}
+.nums b{color:var(--ink);font-weight:600}
+footer{padding-block:18px 40px;color:var(--mut);font-size:14px}
+@media(max-width:760px){.ctl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ctl .up{grid-column:1/-1}.ctl #go{grid-column:1/-1;justify-content:center}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div>
+    <h1>محرك القطع</h1>
+    <p class="lede">يكتب كلمة جديدة من قطع الشعار نفسه كما يفعل المصمم في Illustrator: يقصّ ويقلب ويُنزل ولا يكبّر، وما ينقص الشعارَ يستعيره من خط مرجعي ثم يعيد رسمه بقلم الشعار.</p>
+  </div>
+  <a class="btn" href="index.html">فرشاة الشعار</a>
+</header>
+
+<section class="wrap ctl" aria-label="الشعار والكلمة">
+  <label class="btn pri up" for="file">ارفع شعارًا<input id="file" type="file" accept="image/*" hidden></label>
+  <label class="f" for="ltext">نص الشعار العربي<input id="ltext" type="text" dir="rtl" lang="ar" autocomplete="off" placeholder="كما هو مكتوب في الشعار"></label>
+  <label class="f" for="word">الكلمة الجديدة<input id="word" type="text" dir="rtl" lang="ar" autocomplete="off" placeholder="مثل: عروس البحر"></label>
+  <button id="go" class="pri" type="button">اكتب</button>
+</section>
+<div class="wrap"><div class="status" id="status" role="status">جارٍ التحميل…</div></div>
+
+<section class="wrap" aria-label="الشعار والكلمة الجديدة">
+  <figure class="cv"><canvas id="cv" width="1200" height="600" aria-label="الشعار في الأعلى والكلمة الجديدة تحته بالمقياس نفسه وعلى خطوطه"></canvas></figure>
+  <p class="key"><span><i style="background:#4f1f47"></i>من قطع الشعار</span><span><i style="background:#c27a1e"></i>مستعار من الخط المرجعي أو السطر اللاتيني، بقلم الشعار</span><span><i style="background:#9b8794"></i>الوصلة على خط الشعار</span><span><i style="background:#2f7d8c"></i>نقاط الشعار</span></p>
+  <div class="tools">
+    <button id="plain" type="button" aria-pressed="false">حبر أسود فقط</button>
+    <button id="lines" type="button" aria-pressed="true">خطوط الشعار</button>
+    <button id="png" type="button">نزّل الكلمة PNG</button>
+  </div>
+</section>
+
+<section class="wrap blk" aria-labelledby="h-let">
+  <h2 id="h-let">كل حرف ومن أين جاء</h2>
+  <div class="cards" id="letters"></div>
+</section>
+
+<section class="wrap blk" aria-labelledby="h-cp">
+  <h2 id="h-cp">نسخ تغيّر حرفًا واحدًا</h2>
+  <p class="lede" style="margin:0 0 10px">كما ينسخ المصمم الكلمة ويغيّر حرفًا أو حرفين ثم يختار بعينه. اضغط نسخة لتعتمدها.</p>
+  <div class="thumbs" id="copies"></div>
+</section>
+
+<section class="wrap blk" aria-labelledby="h-pc">
+  <h2 id="h-pc">قطع الشعار</h2>
+  <div class="pcs" id="pieces"></div>
+  <details>
+    <summary>خطوط الشعار ومقاييسه</summary>
+    <div class="nums" id="nums"></div>
+  </details>
+</section>
+
+<footer class="wrap">
+  <ol class="steps">
+    <li>تُقرأ حروف الشعار من نصه (القراءة وحدها من محرك الفرشاة)، ثم تُستخرج قطعه: الألف، ساق بقدم، السنّ، الحلقة، إطار الكاف، الراء، النقطة، وحروف السطر اللاتيني.</li>
+    <li>خطوط الشعار: رأس الألف، رأس الحروف القصيرة، رأس إطار الكاف، الوصلة، وخط الذيل. إن وقف إطار الكاف أعلى من الحروف القصيرة أُنزلت القطع الطويلة بالفرق فتصير أقدامها ذيولًا.</li>
+    <li>كل حرف من اليمين بوصفة من القصّ والقلب والإنزال وتقصير الجزء المستقيم، دون تكبير. ما لا قطعة له يُستعار من أقرب خط مرجعي لحروف الشعار ويُعاد رسمه بسنّ الشعار المستطيل.</li>
+    <li>وصلة واحدة بسُمك الشعار، ومسافات المصمم: قريبة داخل الكلمة، وضعف الساق بين الكلمتين.</li>
+  </ol>
+</footer>
+
+<script src="engine.js"></script>
+<script src="piece-engine.js"></script>
+<script>
+{
+'use strict';
+const $=s=>document.querySelector(s);
+const FONTS=['alexandria','amiri','cairo','changa','el-messiri','ibm-plex-sans-arabic','kufam','lalezar','lemonada','markazi-text','mirza',
+  'noto-kufi-arabic','noto-naskh-arabic','qahiri','rakkas','readex-pro','reem-kufi','ruwudu'];
+const NAME={alexandria:'Alexandria',amiri:'Amiri',cairo:'Cairo',changa:'Changa','el-messiri':'El Messiri','ibm-plex-sans-arabic':'IBM Plex Sans Arabic',kufam:'Kufam',
+  lalezar:'Lalezar',lemonada:'Lemonada','markazi-text':'Markazi Text',mirza:'Mirza','noto-kufi-arabic':'Noto Kufi Arabic','noto-naskh-arabic':'Noto Naskh Arabic',
+  qahiri:'Qahiri',rakkas:'Rakkas','readex-pro':'Readex Pro','reem-kufi':'Reem Kufi',ruwudu:'Ruwudu'};
+const SAMPLE={text:'الكرم',font:'reem-kufi',word:'عروس البحر'};
+/* where each part came from (piece-engine.js TAG): the logo's pieces in plum, borrowed parts in brass, the bar muted, the dots teal */
+const COL={3:[79,31,71],4:[79,31,71],5:[79,31,71],6:[79,31,71],2:[47,125,140],9:[155,135,148],10:[194,122,30],11:[194,122,30]};
+const S={logo:null,R:null,lg:null,word:null,pick:{},plain:false,lines:true,fonts:[],img:null,sample:true,busy:false};
+const say=(t,err)=>{const e=$('#status');e.textContent=t;e.classList.toggle('err',!!err);};
+const store={get:k=>{try{return localStorage.getItem('pieces:'+k);}catch(e){return null;}},set:(k,v)=>{try{localStorage.setItem('pieces:'+k,v);}catch(e){}}};
+const tick=()=>new Promise(r=>setTimeout(r,20));
+
+/* the reference fonts, loaded once: a borrowed letter is measured and drawn in them */
+let fontsReady=null;
+function loadFonts(){if(fontsReady)return fontsReady;let n=0;
+  fontsReady=Promise.all(FONTS.map(id=>{const f=new FontFace('pe-'+id,`url(fonts/ref/${id}-arabic-400.woff2)`);
+    return f.load().then(()=>{document.fonts.add(f);S.fonts.push({id,fam:'pe-'+id});n++;if(S.busy)say(`تحميل الخطوط المرجعية ${n}/${FONTS.length}…`);}).catch(()=>{});}))
+    .then(()=>{S.fonts.sort((a,b)=>FONTS.indexOf(a.id)-FONTS.indexOf(b.id));});
+  return fontsReady;}
+
+/* the sample: a word drawn by the page in a reference font, so the page opens working; an uploaded logo takes its place */
+async function sampleImage(){await loadFonts();const c=document.createElement('canvas');c.width=1100;c.height=520;const x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#000';x.font=`300px "pe-${SAMPLE.font}"`;x.direction='rtl';x.textAlign='center';x.textBaseline='alphabetic';
+  x.fillText(SAMPLE.text,c.width/2,360);const im=new Image();await new Promise(r=>{im.onload=r;im.src=c.toDataURL('image/png');});return im;}
+
+/* the pen engine's reading of the logo: its ink, which ink is which letter of the typed text (its first stroke extraction is enough:
+   the reading is the same as after the full refinement, in a second instead of minutes) */
+function readLogo(img,text){const E=FSH,st=E.st;E.hooks.status=()=>{};E.hooks.opt=()=>undefined;
+  E.prep(img);st.strokes=[];st.fix=null;E.analyze('pen');st.text=text;E.applyText();
+  if(!st.letters||!st.letterLab||!st.letters.length)throw new Error('لم أقرأ حروف الشعار من هذا النص'+(st.textNote?': '+st.textNote:''));
+  const lab=new Int32Array(st.W*st.H);for(let i=0;i<lab.length;i++)lab[i]=st.letterLab[i];
+  const m=new Uint8Array(st.W*st.H);for(let i=0;i<m.length;i++)m[i]=st.mask[i]?1:0;
+  return{W:st.W,H:st.H,crop:st.crop,size:st.brush.size,mask:m,lab,note:st.textNote||'',
+    letters:st.letters.map(T=>({ch:T.ch,form:T.form,yb:T.yb,word:T.word,line:T.line,comps:T.comps||[],got:(T.got||[]).map(q=>q.l),cxl:T.xl,cxr:T.xr}))};}
+
+async function run(){if(S.busy)return;S.busy=true;$('#go').disabled=true;
+  try{const text=$('#ltext').value.trim(),word=$('#word').value.trim();
+    if(!text){say('اكتب نص الشعار العربي كما هو فيه: منه تُعرف الحروف.',true);return;}
+    if(!word){say('اكتب الكلمة الجديدة.',true);return;}
+    if(!S.img){say('جارٍ رسم المثال…');S.img=await sampleImage();}
+    const key=text+'|'+(S.imgKey||'');
+    if(!S.lg||S.lgKey!==key){say('جارٍ قراءة الشعار…');await tick();S.R=readLogo(S.img,text);await loadFonts();
+      say('جارٍ استخراج القطع…');await tick();S.lg=PIECES.prepare(S.R,S.fonts);S.lgKey=key;S.pick={};S.word=null;showPieces();}
+    else await loadFonts();
+    if(S.wordText!==word){S.pick={};S.wordText=word;}
+    say('جارٍ كتابة الكلمة من القطع…');await tick();const t0=performance.now();
+    S.word=PIECES.build(S.lg,word,{pick:S.pick});if(!S.word)throw new Error('لا حبر في الكلمة');
+    draw();showLetters();showNums();
+    const borrowed=S.word.letters.filter(l=>/^ref:|latin/.test(l.variants[l.pick]||'')).length,g=S.word.guides,K=Math.max(g.T,g.S);
+    /* a logo written with a pen, not built from pieces: its guide lines run together, or few letters find a piece */
+    const pen=g.XH-g.ASC<K||g.Bt-g.XH<K||borrowed>S.word.letters.length/2;
+    say(`كُتبت «${word}» في ${((performance.now()-t0)/1000).toFixed(1)} ث: ${S.word.letters.length-borrowed} من ${S.word.letters.length} حروف من قطع الشعار`+
+      (borrowed?`، ${borrowed} مستعار بقلم الشعار`:'')+(S.sample?'. هذا مثال مرسوم بخط Reem Kufi: ارفع شعارك واكتب نصه.':'.')+(S.R.note?' ملاحظة القراءة: '+S.R.note:'')+
+      (pen&&!S.sample?' يبدو هذا الشعار مكتوبًا بالقلم لا مبنيًا من قطع، فـ«فرشاة الشعار» أنسب له.':''));
+    store.set('ltext',text);store.set('word',word);
+    S.busy=false;$('#go').disabled=false;await copies();}
+  catch(e){console.error(e);say('تعذّر: '+e.message,true);}
+  finally{S.busy=false;$('#go').disabled=false;}}
+
+/* ---------- drawing ---------- */
+function inkImage(mask,tags,W,H,plain){const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),d=x.createImageData(W,H);
+  for(let i=0;i<W*H;i++){if(!mask[i])continue;const k=i*4,col=plain?[29,18,25]:COL[tags?tags[i]:3]||[79,31,71];d.data[k]=col[0];d.data[k+1]=col[1];d.data[k+2]=col[2];d.data[k+3]=255;}
+  x.putImageData(d,0,0);return c;}
+const rowsOf=(m,W,H)=>{let a=H,b=-1;for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(m[y*W+x]){if(y<a)a=y;b=y;break;}return[a,b];};
+const colsOf=(m,W,H)=>{let a=W,b=-1;for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(m[y*W+x]){if(x<a)a=x;if(x>b)b=x;}return[a,b];};
+/* the logo above, the new word under it at the same scale, both on the logo's guide lines, right-aligned as Arabic is read */
+function draw(){const cv=$('#cv'),R=S.R,w=S.word,lg=S.lg;if(!R||!w)return;const g=w.guides;
+  const[lx0,lx1]=colsOf(R.mask,R.W,R.H),[ly0,ly1]=rowsOf(R.mask,R.W,R.H),[wy0,wy1]=rowsOf(w.mask.a,w.W,w.H);
+  const pad=Math.round(lg.K*1.2),top1=Math.min(ly0,g.ASC)-pad,bot1=Math.max(ly1,g.DESC)+pad,top2=Math.min(wy0,g.ASC)-pad,bot2=Math.max(wy1,g.DESC)+pad;
+  const lw=lx1-lx0+1,Wt=Math.max(lw,w.W)+2*pad,h1=bot1-top1+1,h2=bot2-top2+1,gap=pad,Ht=h1+gap+h2;
+  const css=cv.clientWidth||900,dpr=Math.min(2,window.devicePixelRatio||1),k=css/Wt;
+  cv.width=Math.round(css*dpr);cv.height=Math.round(Ht*k*dpr);const x=cv.getContext('2d');x.setTransform(dpr*k,0,0,dpr*k,0,0);
+  x.fillStyle='#fff';x.fillRect(0,0,Wt,Ht);
+  const right=Wt-pad,tags=[],fs=(css<560?11:13)/k,lines=(y0,y1)=>{if(!S.lines)return;const G=[['ASC','رأس الألف',g.ASC],['XH','رأس الحروف القصيرة',g.XH],['MID','رأس الكاف',g.MID],['Bt','الوصلة',g.Bt],['Bb','',g.Bb],['DESC','خط الذيل',g.DESC]];
+    const lab=[];x.lineWidth=1/k;
+    for(const[id,t,y]of G){if(y==null||y<y0||y>y1)continue;const Y=y-y0+(y0===top1?0:h1+gap);
+      x.strokeStyle=id==='Bt'||id==='Bb'?'#c27a1e88':'#4f1f4755';x.setLineDash(id==='Bt'||id==='Bb'?[]:[6/k,4/k]);x.beginPath();x.moveTo(0,Y+.5);x.lineTo(Wt,Y+.5);x.stroke();
+      if(t){const q=lab.find(o=>Math.abs(o.Y-Y)<1.3*fs);if(q)q.t+=' · '+t;else lab.push({Y,t});}}
+    x.setLineDash([]);tags.push(...lab);};
+  lines(top1,bot1);
+  x.imageSmoothingEnabled=true;x.drawImage(inkImage(R.mask,null,R.W,R.H,true),lx0,top1,lw,h1,right-lw,0,lw,h1);
+  lines(top2,bot2);
+  x.drawImage(inkImage(w.mask.a,w.tags,w.W,w.H,S.plain),0,top2,w.W,h2,right-w.W,h1+gap,w.W,h2);
+  /* the guide names last, over the ink, each on a white halo so neither hides the other */
+  x.font=`${fs}px "Readex Pro",system-ui,sans-serif`;x.direction='rtl';x.textAlign='left';x.lineJoin='round';x.lineWidth=3/k;x.strokeStyle='rgba(255,255,255,.9)';x.fillStyle='#6b5865';
+  for(const o of tags){const up=o.Y>1.3*fs;x.textBaseline=up?'bottom':'top';const yy=up?o.Y-2/k:o.Y+2/k;x.strokeText(o.t,4/k,yy);x.fillText(o.t,4/k,yy);}
+  x.fillStyle='#6b5865';x.font=`${fs}px "Readex Pro",system-ui,sans-serif`;x.textAlign='right';x.textBaseline='top';x.direction='rtl';
+  x.fillText(S.sample?'الشعار (مثال)':'الشعار',Wt-4/k,4/k);x.fillText('الكلمة الجديدة',Wt-4/k,h1+gap+4/k);}
+
+const vName=v=>v==='alef'?'الألف':v==='stem'?'ساق مُنزلة':v==='logo'?'راء الشعار':v==='latin'?'«C» اللاتيني':v==='loop'?'الحلقة':v==='frame'?'إطار الكاف':
+  v==='teeth'?'أسنان':v==='bowl'?'حوض':v==='toothR'?'سنّ مقلوب':v==='tooth'?'سنّ':v==='own'?'حرف الشعار':v==='loopL'?'حلقة':v==='ref:*'?'من الخط المرجعي':v.startsWith('ref:')?NAME[v.slice(4)]||v.slice(4):v;
+function showLetters(){const box=$('#letters');box.textContent='';
+  for(const l of S.word.letters){const c=document.createElement('div');c.className='card';
+    const b=document.createElement('b');b.textContent=l.ch;const f=document.createElement('span');f.className='how';f.textContent=l.how;c.append(b,f);
+    if(l.variants.length>1){const vs=document.createElement('div');vs.className='vs';
+      l.variants.forEach((v,i)=>{const bt=document.createElement('button');bt.type='button';bt.textContent=vName(v);bt.setAttribute('aria-pressed',String(i===l.pick));
+        bt.onclick=()=>{S.pick[l.li]=i;run();};vs.append(bt);});c.append(vs);}
+    box.append(c);}}
+
+/* copies that change one letter: each other way of making a letter, the rest kept */
+async function copies(){const box=$('#copies');box.textContent='';const list=[];
+  for(const l of S.word.letters)l.variants.forEach((v,i)=>{if(i!==l.pick)list.push([l,i,v]);});
+  if(!list.length){const p=document.createElement('p');p.className='lede';p.style.margin='0';p.style.gridColumn='1/-1';p.textContent='لكل حرف في هذه الكلمة طريقة واحدة من قطع هذا الشعار.';box.append(p);return;}
+  const token=S.word;if(list.some(q=>q[2]==='ref:*')&&!S.lg.refFont){say($('#status').textContent+' جارٍ اختيار الخط المرجعي الأقرب لحروف الشعار للنسخ…');await tick();PIECES.refFont(S.lg);
+    say($('#status').textContent.replace(/ جارٍ اختيار.*$/,'')+` الخط المرجعي الأقرب: ${NAME[S.lg.refFont]||S.lg.refFont}.`);}
+  for(const[l,i,v]of list.slice(0,8)){await tick();if(S.word!==token)return;
+    const pick={...S.pick,[l.li]:i};let w;try{w=PIECES.build(S.lg,S.wordText,{pick});}catch(e){continue;}if(!w)continue;
+    const bt=document.createElement('button');bt.type='button';bt.className='thumb';bt.setAttribute('aria-pressed','false');
+    const c=document.createElement('canvas'),[y0,y1]=rowsOf(w.mask.a,w.W,w.H),h=y1-y0+21;c.width=w.W;c.height=h;
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w.W,h);x.drawImage(inkImage(w.mask.a,w.tags,w.W,w.H,S.plain),0,y0-10,w.W,h,0,0,w.W,h);
+    const t=document.createElement('span');t.textContent=`«${l.ch}»: ${vName(v)}`;bt.append(c,t);bt.onclick=()=>{S.pick=pick;run();};box.append(bt);}}
+
+function thumb(p,W=260,H=180){const c=document.createElement('canvas'),m=p.m,k=Math.min(W/m.w,H/m.h,1)||1;c.width=Math.max(1,Math.round(m.w*k)+8);c.height=Math.max(1,Math.round(m.h*k)+8);
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(inkImage(m.a,null,m.w,m.h,false),4,4,Math.round(m.w*k),Math.round(m.h*k));return c;}
+function showPieces(){const box=$('#pieces');box.textContent='';
+  for(const q of PIECES.pieceList(S.lg)){const d=document.createElement('div');d.className='pc';const n=document.createElement('b');n.textContent=q.name;
+    const s=document.createElement('span');s.textContent=q.src;d.append(thumb(q.p),n,s);box.append(d);}}
+function showNums(){const g=S.word.guides,f=v=>Math.round(v*10)/10,T=S.R.crop&&S.R.crop.T||1,px=v=>f(v/T),box=$('#nums');box.textContent='';
+  const rows=[['سُمك الوصلة',px(g.T)],['عرض الساق',px(g.S)],['إنزال القطع الطويلة',px(g.DROP)],['خطوة الأسنان',px(g.PER)],['الوصلة بين الحروف',px(g.J)],
+    ['بين أجزاء الكلمة',px(g.G)],['بين الكلمتين',px(g.WG)],['سنّ القلم',`${px(g.pen[0])} × ${px(g.pen[1])} (يطابق حلقة الشعار ${Math.round(100*g.pen[2])}٪)`],
+    ['الخط المرجعي',g.ref?NAME[g.ref]||g.ref:'لم يُحتج إليه']];
+  for(const[a,b]of rows){const s=document.createElement('span');s.append(a+': ');const v=document.createElement('b');v.textContent=String(b);s.append(v);box.append(s);}
+  const s=document.createElement('span');s.textContent='(بكسل الصورة الأصلية)';box.append(s);}
+
+/* ---------- controls ---------- */
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();
+  im.onload=()=>{S.img=im;S.imgKey=f.name+f.size+f.lastModified;S.sample=false;S.lg=null;if(!$('#ltext').value.trim()||$('#ltext').value.trim()===SAMPLE.text){$('#ltext').value='';$('#ltext').focus();
+      say('رُفع الشعار. اكتب نصه العربي كما هو فيه ثم اضغط «اكتب».');return;}
+    run();};
+  im.onerror=()=>say('تعذّر فتح الصورة.',true);im.src=URL.createObjectURL(f);e.target.value='';};   // so that picking the same file again runs again
+$('#go').onclick=run;
+for(const id of['#ltext','#word'])$(id).onkeydown=e=>{if(e.key==='Enter')run();};
+$('#plain').onclick=e=>{S.plain=!S.plain;e.currentTarget.setAttribute('aria-pressed',String(S.plain));draw();};
+$('#lines').onclick=e=>{S.lines=!S.lines;e.currentTarget.setAttribute('aria-pressed',String(S.lines));draw();};
+$('#png').onclick=()=>{const w=S.word;if(!w)return;const[x0,x1]=colsOf(w.mask.a,w.W,w.H),[y0,y1]=rowsOf(w.mask.a,w.W,w.H),T=S.R.crop&&S.R.crop.T||1;
+  const src=inkImage(w.mask.a,w.tags,w.W,w.H,true),c=document.createElement('canvas');c.width=Math.round((x1-x0+1)/T);c.height=Math.round((y1-y0+1)/T);
+  const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(src,x0,y0,x1-x0+1,y1-y0+1,0,0,c.width,c.height);
+  c.toBlob(bl=>{const u=URL.createObjectURL(bl),a=document.createElement('a');a.download=(S.wordText||'word').replace(/\s+/g,'-')+'.png';a.href=u;
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);},'image/png');};
+new ResizeObserver(()=>draw()).observe($('#cv'));
+window.piecesPage=S;   // the page's state, for its tests
+window.claude?.hot?.snapshot?.(()=>({ltext:$('#ltext').value,word:$('#word').value}));
+
+function start(d){d=d||{};const wd=d.word||store.get('word');
+  $('#ltext').value=SAMPLE.text;$('#word').value=wd||SAMPLE.word;
+  run();}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

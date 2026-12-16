@@ -542,6 +542,22 @@ function parseText(t){const lines=[];let li=0;
     if(words.length)lines.push(words);}
   return lines;}
 /* reads st.text onto the ink: st.letters (letters with their ink), st.textNote (what did not fit) */
+/* a band's baseline: the row with the most ink, unless a lower row holds about as much (0.9 of it) and at least three letters end
+   on it. A letter ends in a run of columns whose ink ends on one row (a run counts once however long it is; dots and marks are
+   left out). The row with the most ink can be the letters' tops: a logo with a hairline along its x-height as heavy as its
+   baseline. Where letters end alone is not the baseline: ن و ر ي come down below it together in a hand's sketch */
+function baseRow(bd,sz,lab){const{W,H,mask}=st,y0=Math.max(0,bd.y0),y1=Math.min(H-1,bd.y1),bot=new Int32Array(W).fill(-1),row=new Float64Array(H);
+  let mx=0,top=y0;for(let y=y0;y<=y1;y++){let c=0;for(let x=0;x<W;x++)c+=mask[y*W+x];row[y]=c;if(c>mx){mx=c;top=y;}}
+  /* the rows below the top one with about as much ink, each the most of its own nib */
+  const r=Math.max(2,Math.round(.5*sz)),pk=[];
+  for(let y=top+2*r;y<=y1;y++){if(row[y]<.9*mx)continue;let ok=true;for(let d=-r;d<=r&&ok;d++){const q=y+d;if(q>=y0&&q<=y1&&(row[q]>row[y]||row[q]===row[y]&&q<y))ok=false;}if(ok)pk.push(y);}
+  if(!pk.length)return top;
+  lab=lab||comps(mask,W,H,1);const area=new Float64Array(lab.size.length);for(let y=y0;y<=y1;y++)for(let x=0;x<W;x++){const l=lab.lab[y*W+x];if(l>=0)area[l]++;}
+  const big=Math.max(1,...area),own=l=>l>=0&&area[l]>=.1*big;
+  for(let x=0;x<W;x++)for(let y=y1;y>=y0;y--)if(own(lab.lab[y*W+x])){bot[x]=y;break;}
+  const runs=[];for(let x=0;x<W;){if(bot[x]<0){x++;continue;}let a=x,sy=0;while(x<W&&bot[x]>=0&&(x===a||Math.abs(bot[x]-bot[x-1])<=1)){sy+=bot[x];x++;}if(x-a>=.3*sz)runs.push(sy/(x-a));}
+  let best=top;for(const y of pk)if(runs.filter(v=>v>=y-.25*sz&&v<=y+.9*sz).length>=3)best=y;
+  return best;}
 function readLetters(sz0){
   st.letters=null;st.textNote='';const lines=parseText(st.text);if(!lines.length||!st.mask)return;
   const{W,H,mask}=st,sz=sz0||st.brush.size||10,lab=comps(mask,W,H,1),nl=lab.size.length,box=[];
@@ -556,8 +572,7 @@ function readLetters(sz0){
   const use=lines.length===1?[ar.reduce((a,b)=>!a||b.ink*(b.bd.ltr?.5:1)>a.ink*(a.bd.ltr?.5:1)?b:a,null)].filter(Boolean):ar.slice(0,lines.length);
   const letters=[],notes=[];let ok=0,expect=0;
   use.forEach((o,lnI)=>{const bd=o.bd,words=lines[lnI],parts=words.flatMap((w,wi)=>w.map(P=>{P.forEach(L=>{L.line=lnI;L.word=wi;});return P;}));
-    /* the band's baseline: the row with the most ink */
-    let yb=bd.y0,bestR=-1;for(let y=Math.max(0,bd.y0);y<=Math.min(H-1,bd.y1);y++){let c=0;for(let x=0;x<W;x++)c+=mask[y*W+x];if(c>bestR){bestR=c;yb=y;}}
+    const yb=baseRow(bd,sz,lab);
     const cs=[];for(let l=0;l<nl;l++){const b=box[l];if(b[4]<3)continue;const cy=(b[1]+b[3])/2;if(cy<bd.y0-3*sz||cy>bd.y1+3*sz)continue;if(B.some(q=>q!==bd&&q.ltr&&cy>=q.y0&&cy<=q.y1))continue;cs.push(l);}
     const big=Math.max(1,...cs.map(l=>box[l][4]));
     /* two or three dots drawn as one dash: a flat piece, about a nib thick, wholly under the baseline (or above the letters), no longer
@@ -666,9 +681,11 @@ function letterCellsBy(){const L=st.letters,W=st.W,sz=st.brush.size||10,cell=new
   for(const G of groups){const k=G.length-1;if(k<1)continue;const set=new Set(G[0].comps),xa=Math.floor(G[k].xl+1),xb=Math.ceil(G[0].xr),n=xb-xa+1;if(n<2*sep*(k+1))continue;
     /* each column: how the strokes on this piece cross it */
     const cr=new Float64Array(n),yb=G[0].yb;
-    for(const g of lines)for(let j=1;j<g.length;j++){const p=g[j-1],q=g[j],lo=Math.ceil(Math.min(p.x,q.x)),hi=Math.floor(Math.max(p.x,q.x));if(hi<lo)continue;
+    /* a stroke whose end only reaches the border (within 0.6 nib) is not cut by it: the slash of ك that touches the alif after it */
+    for(const g of lines){const Lt=g[g.length-1].s;for(let j=1;j<g.length;j++){const p=g[j-1],q=g[j],lo=Math.ceil(Math.min(p.x,q.x)),hi=Math.floor(Math.max(p.x,q.x));if(hi<lo)continue;
+      if(Lt>2*sz&&(q.s<.6*sz||p.s>Lt-.6*sz))continue;
       const y=(p.y+q.y)/2,id=st.letterLab[Math.round(y-.5)*W+Math.round((p.x+q.x)/2-.5)];if(id>=0&&!set.has(id))continue;
-      const v=Math.abs(y-yb)>.9*sz?3:.4;for(let x=Math.max(lo,xa);x<=Math.min(hi,xb);x++)if(x!==hi||hi===lo)cr[x-xa]+=v;}
+      const v=Math.abs(y-yb)>.9*sz?3:.4;for(let x=Math.max(lo,xa);x<=Math.min(hi,xb);x++)if(x!==hi||hi===lo)cr[x-xa]+=v;}}
     /* right to left: dp[q][i] the best q+1 borders with the last at column i; a border stays near the reading's own, weakly */
     const want=G.slice(0,k).map(T=>T.xl),lam=1.5,dp=Array.from({length:k},()=>new Float64Array(n).fill(1e9)),from=Array.from({length:k},()=>new Int32Array(n).fill(-1));
     for(let q=0;q<k;q++){let best=q?1e9:0,arg=-1;
@@ -677,7 +694,15 @@ function letterCellsBy(){const L=st.letters,W=st.W,sz=st.brush.size||10,cell=new
     let i=-1,bv=1e9;for(let c=sep;c<n-sep;c++)if(dp[k-1][c]<bv){bv=dp[k-1][c];i=c;}
     const cuts=[];for(let q=k-1;q>=0&&i>=0;q--){cuts.unshift(xa+i);i=from[q][i];}
     if(cuts.length!==k)continue;
-    for(let q=0;q<k;q++){cell.get(G[q]).xl=cuts[q];cell.get(G[q+1]).xr=cuts[q];}}
+    for(let q=0;q<k;q++){cell.get(G[q]).xl=cuts[q];cell.get(G[q+1]).xr=cuts[q];}
+    /* an alef joined to the letter before it is its upright: the border runs half a nib right of that upright, not where the columns
+       hold the fewest strokes (where the top bar of a ك reaches over to the alef after it, the slash of the ك fell to the alef) */
+    for(let q=1;q<=k;q++){const T=G[q];if((AR[T.ch]||[])[3]!=='alef'||T.lamAlef)continue;const cr=cell.get(T),pr=cell.get(G[q-1]);let best=null;
+      for(const g of lines){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,n=0;
+        for(const o of g){const id=st.letterLab[Math.round(o.y-.5)*W+Math.round(o.x-.5)];if(id<0||!set.has(id))continue;n++;x0=Math.min(x0,o.x);x1=Math.max(x1,o.x);y0=Math.min(y0,o.y);y1=Math.max(y1,o.y);}
+        if(n<3||y1-y0<2*sz||y1-y0<1.5*(x1-x0)||y0>yb-1.5*sz)continue;const cx=(x0+x1)/2;if(cx<cr.xl-sz||cx>cr.xr+sz)continue;
+        if(!best||y1-y0>best.h)best={x1,h:y1-y0};}
+      if(best&&best.x1+.5*sz<cr.xr){const b=Math.round(best.x1+.5*sz);if(b>cr.xl+.3*sz){cr.xr=b;pr.xl=b;}}}}
   return cell;}
 /* the logo's letters with their strokes: the body, and the marks with how many dots each holds */
 function letterBank(){const L=st.letters;if(!L||!st.letterLab)return[];const B=L.map(T=>({T,body:[],marks:[]})),C=letterCellsBy(),W=st.W,H=st.H,sz=st.brush.size||10;

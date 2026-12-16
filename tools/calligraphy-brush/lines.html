@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>محرك الخطوط</title>
+<meta name="claude:search" content="A page that writes a new Arabic word from an uploaded logo by reading letters as lines: an upright with a flat stroke leaving its top to the right makes ع, to the left makes ح, a run of teeth makes س, ب, ل. It finds the logo's slant, stem, hairline and guide lines, cuts its parts where the white separates them, lengthens them only along their own slant or flat stroke, ranks reference fonts against the logo's word for lengths and places, and shows every step with a picture and an Arabic explanation. Plum ink on white paper, a logo lettering step-by-step teacher.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Readex+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* the same desk as the other engines' pages: white paper, plum ink, a brass accent; Aref Ruqaa for the title, Readex Pro for the rest */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#150b14);--ink:light-dark(#1d1219,#f3e9f0);--mut:light-dark(#6b5865,#b9a6b4);--pan:light-dark(#f7f2f6,#221420);--line:light-dark(#e3d7e0,#3b2638);--plum:light-dark(#4f1f47,#e3b6d9);--brass:light-dark(#9a6326,#e2ad6b);--on:light-dark(#ffffff,#1a0f18)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Readex Pro",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1320px;margin:auto;padding-inline:max(4vw,16px)}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding-block:22px 10px}
+h1{font:700 clamp(34px,5vw,50px)/1.05 "Aref Ruqaa",serif;margin:0;color:var(--plum)}
+h2{font-size:19px;margin:0 0 10px}
+h3{font-size:17px;margin:0}
+.lede{margin:6px 0 0;color:var(--mut);max-width:72ch}
+.nav{display:flex;flex-wrap:wrap;gap:8px}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--pan);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+button:hover,.btn:hover{border-color:var(--plum)}
+button:focus-visible,.btn:focus-within,input:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.pri{background:var(--plum);color:var(--on);border-color:var(--plum)}
+button[aria-pressed=true]{background:color-mix(in srgb,var(--plum) 18%,var(--pan));border-color:var(--plum)}
+input[type=text]{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.ctl{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;padding-bottom:8px}
+.ctl label.f{display:grid;gap:2px;font-size:14px;color:var(--mut)}
+.status{min-height:1.6em;color:var(--mut);font-size:15px;padding-block:4px}
+.status.err{color:light-dark(#a3242f,#ff9aa2)}
+.cv{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:0}
+.cv canvas{display:block;width:100%;height:auto}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 0;font-size:14px;color:var(--mut);align-items:center}
+.key i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-inline-end:6px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+section.blk{padding-block:18px 6px}
+.empty{background:var(--pan);border:1px dashed var(--line);border-radius:14px;padding:22px;color:var(--mut)}
+.empty b{color:var(--ink)}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:14px;counter-reset:st}
+ol.steps>li{counter-increment:st;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:8px}
+ol.steps>li>h3::before{content:counter(st,arabic-indic) " · ";color:var(--brass)}
+ol.steps>li p{margin:0;max-width:85ch}
+.nums{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--mut)}
+.nums b{color:var(--ink);font-weight:600}
+.pic{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pic canvas{display:block;width:100%;height:auto}
+.pcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px;display:grid;gap:4px;color:#2a1d26;font-size:14px;align-content:start}
+.pc canvas{width:100%;height:90px;object-fit:contain;display:block}
+.pc span{color:#6b5865;font-size:13px}
+.lts{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.lt{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:grid;gap:4px;color:#2a1d26;font-size:14px;align-content:start}
+.lt b{font-size:24px;line-height:1.1;color:#4f1f47}
+.lt canvas{width:100%;height:110px;object-fit:contain;display:block}
+.lt span{color:#6b5865;font-size:13px}
+.lt.ref{border-color:#d9363e}
+footer{padding-block:18px 40px;color:var(--mut);font-size:14px}
+@media(max-width:760px){.ctl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ctl .up{grid-column:1/-1}.ctl #go{grid-column:1/-1;justify-content:center}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div>
+    <h1>محرك الخطوط</h1>
+    <p class="lede">يقرأ الحرف خطوطاً كما يفعل المصمم: العين قائم على اليسار وشرطة إلى اليمين من رأسه، والحاء قائم على اليمين وشرطة إلى اليسار من رأسه. يبحث في الشعار عن أنسب قائم وأنسب شرطة، ويقصّهما من البياض، ويمدّهما على ميلهما فقط، ويشرح كل خطوة بصورة.</p>
+  </div>
+  <nav class="nav"><a class="btn" href="pieces.html">محرك القطع</a><a class="btn" href="index.html">فرشاة الشعار</a></nav>
+</header>
+
+<section class="wrap ctl" aria-label="الشعار والكلمة">
+  <label class="btn pri up" for="file">ارفع شعارًا<input id="file" type="file" accept="image/*" hidden></label>
+  <label class="f" for="ltext">كلمة الشعار العربية<input id="ltext" type="text" dir="rtl" lang="ar" autocomplete="off" placeholder="كما هي مكتوبة في الشعار"></label>
+  <label class="f" for="word">الكلمة الجديدة<input id="word" type="text" dir="rtl" lang="ar" autocomplete="off" placeholder="مثل: عروس البحر"></label>
+  <button id="go" class="pri" type="button" disabled>اكتب</button>
+</section>
+<div class="wrap"><div class="status" id="status" role="status">ارفع صورة شعار عربي واضحة (حبر داكن على خلفية فاتحة أو العكس)، واكتب كلمته والكلمة الجديدة.</div></div>
+
+<section class="wrap" aria-label="الشعار والكلمة الجديدة">
+  <div class="empty" id="empty">
+    <b>لا شعار بعد.</b> هذا المحرك يعمل على شعار حقيقي: يبحث فيه عن القوائم والشرطات الرفيعة وصفّ الأسنان والحرف النازل، ثم يكتب الكلمة الجديدة منها.
+    أفضل الشعارات له: حروف بقوائم واضحة وشرطات رفيعة وأسنان متصلة.
+  </div>
+  <figure class="cv" id="fig" hidden><canvas id="cv" width="1200" height="600" aria-label="الشعار في الأعلى والكلمة الجديدة تحته بالمقياس نفسه وعلى خطوطه"></canvas></figure>
+  <p class="key" id="key" hidden></p>
+  <div class="tools" id="tools" hidden>
+    <button id="plain" type="button" aria-pressed="false">حبر أسود فقط</button>
+    <button id="over" type="button" aria-pressed="false">فوق الخط المرجعي</button>
+    <button id="guides" type="button" aria-pressed="true">خطوط الشعار</button>
+    <span id="vars" class="tools" style="margin:0"></span>
+    <button id="png" type="button">نزّل الكلمة PNG</button>
+    <button id="svg" type="button" title="مسارات مغلقة بمنحنيات، تُفتح في Illustrator">نزّل الكلمة SVG</button>
+  </div>
+</section>
+
+<section class="wrap blk" aria-labelledby="h-st" id="stepsBox" hidden>
+  <h2 id="h-st">الخطوات كما عملها المصمم</h2>
+  <ol class="steps" id="steps"></ol>
+</section>
+
+<footer class="wrap">
+  <p>الطريقة: الخط المرجعي يُقرأ ولا يُرسم به. كل جزء من الحرف هو جزء الشعار الذي يؤدي الدور نفسه، مقصوصاً من البياض. لا يُكبَّر جزء ولا يُثنى ولا يُدار؛ يُمدّ القائم على ميله فقط، والشرطة على خطها بتكرار مقطعها. مسافة الحروف من الشعار نفسه.
+  ما لم يجد له المحرك أجزاءً في الشعار يظهر بالأحمر من الخط المرجعي، ولا يُخفى.</p>
+</footer>
+
+<script src="line-engine.js"></script>
+<script>
+{
+'use strict';
+const $=s=>document.querySelector(s);
+const FONTS=[['el-messiri','arabic-700','El Messiri 700'],['changa','arabic-700','Changa 700'],['cairo','arabic-700','Cairo 700'],['beiruti','arabic-700','Beiruti 700'],
+  ['alexandria','arabic-400','Alexandria'],['amiri','arabic-400','Amiri'],['cairo','arabic-400','Cairo'],['changa','arabic-400','Changa'],['el-messiri','arabic-400','El Messiri'],
+  ['ibm-plex-sans-arabic','arabic-400','IBM Plex Sans Arabic'],['kufam','arabic-400','Kufam'],['lalezar','arabic-400','Lalezar'],['lemonada','arabic-400','Lemonada'],
+  ['markazi-text','arabic-400','Markazi Text'],['mirza','arabic-400','Mirza'],['noto-kufi-arabic','arabic-400','Noto Kufi Arabic'],['noto-naskh-arabic','arabic-400','Noto Naskh Arabic'],
+  ['qahiri','arabic-400','Qahiri'],['rakkas','arabic-400','Rakkas'],['readex-pro','arabic-400','Readex Pro'],['reem-kufi','arabic-400','Reem Kufi'],['ruwudu','arabic-400','Ruwudu']];
+/* colours by where a piece came from in the logo */
+const COL={'Γ':[79,31,71],'ع':[79,31,71],'قوس':[120,60,30],'و':[120,60,30],'ㄱ':[205,95,30],'قدم':[205,95,30],'ذيل':[190,30,105],'سن':[20,110,60],'أسنان':[20,110,60],
+  'قدم حرة':[20,150,95],'حوض':[200,135,20],'نقطة':[47,125,140],'طرف':[90,90,200],'شرطة':[150,135,145],'لاتيني':[40,90,200],'حرف الشعار':[25,95,125],'مرجع':[217,54,62]};
+const KEY=[['قائم وشرطة Γ / ㄱ','Γ'],['قدم مستديرة','قدم'],['الحرف النازل','ذيل'],['الأسنان','سن'],['الحوض','حوض'],['طرف الشرطة','طرف'],['خط القاعدة','شرطة'],['السطر اللاتيني','لاتيني'],['النقطة','نقطة'],['حرف من حروف الشعار نفسه','حرف الشعار'],['من الخط المرجعي (لم يُبنَ من الشعار)','مرجع']];
+const S={img:null,name:'',s:null,plain:false,over:false,guides:true,fonts:null,busy:false,pick:null,font:null};
+const say=(t,err)=>{const e=$('#status');e.textContent=t;e.classList.toggle('err',!!err);};
+const tick=()=>new Promise(r=>setTimeout(r,30));
+const store={get:k=>{try{return localStorage.getItem('lines:'+k);}catch(e){return null;}},set:(k,v)=>{try{localStorage.setItem('lines:'+k,v);}catch(e){}}};
+
+/* the reference fonts, loaded once */
+let fontsReady=null;
+function loadFonts(){if(fontsReady)return fontsReady;const out=[];
+  fontsReady=Promise.all(FONTS.map(([id,w,name])=>{const fam='le-'+id+'-'+w,f=new FontFace(fam,`url(fonts/ref/${id}-${w}.woff2)`);
+    return f.load().then(()=>{document.fonts.add(f);out.push({family:fam,id:id+'-'+w,name});}).catch(()=>{});}))
+    .then(()=>{out.sort((a,b)=>FONTS.findIndex(f=>f[0]+'-'+f[1]===a.id)-FONTS.findIndex(f=>f[0]+'-'+f[1]===b.id));return out;});
+  return fontsReady;}
+/* text drawn for the engine: the glyphs' alpha, the baseline row and the text's right end */
+const _c=document.createElement('canvas'),_x=_c.getContext('2d',{willReadFrequently:true});
+function drawText(text,family,px){px=Math.max(4,px);_x.font=`${px}px "${family}"`;_x.direction='rtl';
+  const pad=Math.ceil(px*0.7),w=Math.ceil(_x.measureText(text).width+2*pad),h=Math.ceil(px*2.4);_c.width=w;_c.height=h;
+  _x.font=`${px}px "${family}"`;_x.direction='rtl';_x.textAlign='right';_x.textBaseline='alphabetic';_x.fillStyle='#000';
+  const base=Math.round(px*1.5),right=w-pad;_x.fillText(text,right,base);
+  const d=_x.getImageData(0,0,w,h).data,a=new Uint8Array(w*h);for(let i=0;i<w*h;i++)a[i]=d[4*i+3];return{w,h,a,base,right};}
+/* the logo's grey pixels (on white), at most 1800 px on its long side */
+function grayOf(img){const k=Math.min(1,1800/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.round(img.naturalWidth*k),h=Math.round(img.naturalHeight*k);
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data,g=new Uint8Array(w*h);for(let i=0;i<w*h;i++)g[i]=Math.round(0.299*d[4*i]+0.587*d[4*i+1]+0.114*d[4*i+2]);return{g,w,h};}
+
+async function run(){if(S.busy||!S.img)return;S.busy=true;$('#go').disabled=true;
+  try{const text=$('#ltext').value.trim(),word=$('#word').value.trim();
+    if(!word){say('اكتب الكلمة الجديدة.',true);return;}
+    say('جارٍ تحميل الخطوط المرجعية…');await tick();if(!S.fonts)S.fonts=await loadFonts();
+    say('جارٍ قراءة الشعار وقصّ أجزائه وترتيب الخطوط المرجعية…');await tick();
+    const t0=performance.now(),{g,w,h}=grayOf(S.img);
+    S.s=LINES.write(g,w,h,{logoText:text,word,fonts:S.fonts,drawText,waw:S.pick,font:S.font});S.pick=S.s.pick;
+    const v=S.s.variants[S.pick];if(!v)throw new Error('لم أستطع بناء حروف من أجزاء هذا الشعار.');
+    const b=v.out.built,own=b.filter(x=>x.fromLogo).length;
+    show();store.set('ltext',text);store.set('word',word);
+    say(`كُتبت «${word}» في ${((performance.now()-t0)/1000).toFixed(1)} ث: ${own} من ${b.length} حروف من أجزاء الشعار`+(own<b.length?`، والباقي بالأحمر من الخط المرجعي`:'')+
+      (S.s.font&&S.s.ranked&&S.s.ranked.length?(S.s.font.id===S.s.ranked[0].id?`. الخط المرجعي الأقرب: ${S.s.font.name}.`:`. الخط المرجعي: ${S.s.font.name} (اخترته؛ الأقرب ${S.s.ranked[0].name}).`):text?'.':'. لم تُكتب كلمة الشعار، فاستُعمل أول خط مرجعي.'));}
+  catch(e){console.error(e);say('تعذّر: '+(/[A-Za-z]{3}/.test(e.message)?'خطأ في البرنامج أثناء قراءة هذا الشعار ('+e.message+')':e.message),true);}
+  finally{S.busy=false;$('#go').disabled=!S.img;}}
+
+/* ---------- drawing helpers ---------- */
+function canvasFor(W,H,maxW){const c=document.createElement('canvas'),k=Math.min(1,(maxW||W)/W);c.width=Math.max(1,Math.round(W*k));c.height=Math.max(1,Math.round(H*k));
+  const x=c.getContext('2d');x.setTransform(k,0,0,k,0,0);x.fillStyle='#fff';x.fillRect(0,0,W,H);return{c,x,k};}
+/* a bitmap drawn in one colour, or coloured per pixel */
+function bmpImage(m,col){const c=document.createElement('canvas');c.width=m.w;c.height=m.h;const x=c.getContext('2d'),d=x.createImageData(m.w,m.h);
+  for(let i=0;i<m.w*m.h;i++){if(!m.a[i])continue;const k=i*4,cc=typeof col==='function'?col(i):col;d.data[k]=cc[0];d.data[k+1]=cc[1];d.data[k+2]=cc[2];d.data[k+3]=cc[3]==null?255:cc[3];}
+  x.putImageData(d,0,0);return c;}
+const colOf=p=>COL[p.src]||[29,18,25];
+/* the frame of the logo's Arabic word (working px) */
+function band(s,pad){const p=pad==null?0.8*s.S:pad;let x0=Infinity,x1=-1;const A=s.ar.m;for(let y=0;y<A.h;y++)for(let x=0;x<A.w;x++)if(A.a[y*A.w+x]){if(x<x0)x0=x;if(x>x1)x1=x;}
+  return{x0:Math.max(0,Math.round(x0-p)),x1:Math.min(s.W,Math.round(x1+p)),y0:Math.max(0,Math.round(Math.min(s.A,s.main[0])-p)),y1:Math.min(s.H,Math.round(Math.max(s.D,s.main[1])+p))};}
+function guideLines(x,s,fr,W,k,labels){const G=[['A','أعلى خط',s.A],['T','رؤوس القوائم',s.T],['T2','رؤوس الأسنان القصيرة',s.T2],['B','السطر',s.B],['D','أسفل ذيل',s.D]],fs=12/k;
+  x.lineWidth=1/k;x.font=`${fs}px "Readex Pro",system-ui,sans-serif`;x.direction='rtl';x.textAlign='left';
+  // each label sits just above its line, or below it, moved along to the right of a label already there; on a narrow screen only
+  // the line's letter is written (the guide-line step says what each is). A label with no room left of the logo is left out.
+  const used=[],h=fs*1.15,short=W*k<640,maxX=0.3*W;
+  const at=(X,yy,tw)=>used.find(b=>!(yy<=b[2]||yy-h>=b[3]||X+tw<=b[0]||X>=b[1]));
+  for(const[id,t,y]of G){if(id==='T2'&&Math.abs(s.T2-s.T)<0.1*s.S)continue;const Y=y-fr.y0;x.strokeStyle=id==='B'?'#9a6326cc':'#4f1f4766';x.setLineDash(id==='B'?[]:[6/k,4/k]);
+    x.beginPath();x.moveTo(0,Y+.5/k);x.lineTo(W,Y+.5/k);x.stroke();
+    if(!labels)continue;const txt=short?id:id+' '+t,tw=x.measureText(txt).width;let put=null;
+    for(const yy of[Y-2/k,Y+h+2/k]){if(yy-h<0)continue;let X=4/k,hit;while((hit=at(X,yy,tw))&&X<maxX)X=hit[1]+6/k;if(!hit&&X+tw<=Math.max(maxX,tw+4/k)){put=[X,yy];break;}}
+    if(!put)continue;const[X,yy]=put;used.push([X,X+tw,yy-h,yy]);
+    x.textBaseline='bottom';x.fillStyle='#6b5865';x.strokeStyle='rgba(255,255,255,.9)';x.lineWidth=3/k;x.setLineDash([]);
+    x.strokeText(txt,X,yy);x.fillText(txt,X,yy);x.lineWidth=1/k;}
+  x.setLineDash([]);}
+function drawLogo(x,s,fr,col){const crop=LINES._.bm(fr.x1-fr.x0,fr.y1-fr.y0);for(let y=fr.y0;y<fr.y1;y++)for(let X=fr.x0;X<fr.x1;X++)crop.a[(y-fr.y0)*crop.w+X-fr.x0]=s.M.a[y*s.M.w+X];
+  x.drawImage(bmpImage(crop,col||[29,18,25]),0,0);}
+function drawPiece(x,p,ox,oy,col){if(!p||p.empty)return;x.drawImage(bmpImage(p.m,col||colOf(p)),p.x0-ox,p.y0-oy);}
+
+/* ---------- the result: the logo above, the new word below, same scale, on the logo's lines ---------- */
+function drawResult(){const s=S.s,v=s&&s.variants[S.pick];if(!v)return;const cv=$('#cv'),r=v.pic,fr=band(s);
+  const lw=fr.x1-fr.x0,ww=r.W,Wt=Math.max(lw,ww),h1=fr.y1-fr.y0,y0w=Math.min(r.y0,fr.y0),y1w=Math.max(r.y0+r.H,fr.y1),h2=y1w-y0w,gap=Math.round(0.8*s.S),Ht=h1+gap+h2;
+  const css=cv.clientWidth||900,dpr=Math.min(2,window.devicePixelRatio||1),k=css/Wt;cv.width=Math.round(css*dpr);cv.height=Math.round(Ht*k*dpr);
+  const x=cv.getContext('2d');x.setTransform(dpr*k,0,0,dpr*k,0,0);x.fillStyle='#fff';x.fillRect(0,0,Wt,Ht);x.imageSmoothingEnabled=true;
+  // the logo, right-aligned
+  if(S.guides)guideLines(x,s,fr,Wt,k,true);x.save();x.translate(Wt-lw,0);drawLogo(x,s,fr);x.restore();
+  // the word
+  x.save();x.translate(Wt-ww,h1+gap);const fr2={x0:r.x0,y0:y0w};
+  if(S.guides){x.save();x.translate(ww-Wt,0);guideLines(x,s,fr2,Wt,k,false);x.restore();}
+  if(S.over&&s.ref){const rp=s.ref.full,ux=r.x0+r.W-Math.round(0.6*s.S),dx=ux-(rp.x0+rp.m.w);drawPiece(x,LINES._.place(rp,dx),r.x0,y0w,[217,54,62,70]);}
+  const img=S.plain?bmpImage(r.black,[29,18,25]):bmpImage(r.raw,i=>colOf(r.all[r.who[i]].p));x.drawImage(img,0,r.y0-y0w);
+  x.restore();
+  x.fillStyle='#6b5865';x.font=`${12/k}px "Readex Pro",system-ui,sans-serif`;x.textAlign='right';x.textBaseline='top';x.direction='rtl';
+  x.fillText('الشعار',Wt-4/k,4/k);x.fillText('الكلمة الجديدة',Wt-4/k,h1+gap+4/k);}
+
+/* ---------- the steps ---------- */
+function nums(o){const d=document.createElement('div');d.className='nums';for(const[a,b]of Object.entries(o||{})){const s=document.createElement('span');s.append(a+': ');const v=document.createElement('b');v.textContent=String(b);s.append(v);d.append(s);}return d;}
+function pic(c){const f=document.createElement('div');f.className='pic';f.append(c);return f;}
+function stepPic(st){const s=S.s,fr=band(s),W=fr.x1-fr.x0,H=fr.y1-fr.y0,maxW=1400;
+  if(st.id==='ink'){// the logo's ink, cropped to it: the Arabic line shaded plum, a Latin line blue
+    let X0=s.W,X1=0,Y0=s.H,Y1=0;for(let y=0;y<s.H;y++)for(let X=0;X<s.W;X++)if(s.M.a[y*s.W+X]){if(X<X0)X0=X;if(X>X1)X1=X;if(y<Y0)Y0=y;if(y>Y1)Y1=y;}
+    const pd=Math.round(0.8*s.S);X0=Math.max(0,X0-pd);Y0=Math.max(0,Y0-pd);X1=Math.min(s.W,X1+pd);Y1=Math.min(s.H,Y1+pd);
+    const{c,x}=canvasFor(X1-X0,Y1-Y0,maxW);x.translate(-X0,-Y0);x.fillStyle='#f3e6ef';x.fillRect(X0,s.main[0],X1-X0,s.main[1]-s.main[0]);
+    if(s.latin){x.fillStyle='#e6eef7';x.fillRect(X0,s.latin[0],X1-X0,s.latin[1]-s.latin[0]);}x.drawImage(bmpImage(s.M,[29,18,25]),0,0);return c;}
+  if(st.id==='slant'){const U=s.U.m,{c,x}=canvasFor(U.w,U.h,maxW);x.drawImage(bmpImage(U,[29,18,25]),0,0);return c;}
+  if(st.id==='stroke'){const U=s.U.m,{c,x}=canvasFor(U.w,U.h,maxW);x.drawImage(bmpImage(U,[150,140,148]),0,0);
+    for(const q of s.stemsU){x.fillStyle='rgba(79,31,71,.55)';x.fillRect(q.xl,q.top,q.xr-q.xl,q.bot-q.top);}
+    for(const q of s.diagonals){x.fillStyle='rgba(200,135,20,.45)';x.fillRect(q.xl,q.top,q.xr-q.xl,q.bot-q.top);}return c;}
+  if(st.id==='guides'){const{c,x,k}=canvasFor(W,H,maxW);drawLogo(x,s,fr);guideLines(x,s,fr,W,k,true);return c;}
+  if(st.id==='parts'){const{c,x,k}=canvasFor(W,H,maxW);drawLogo(x,s,fr,[175,165,172]);const fs=Math.max(14,0.55*s.S);x.font=`600 ${fs}px "Readex Pro",system-ui,sans-serif`;x.textAlign='center';x.direction='ltr';
+    for(const b of s.bars){x.fillStyle=b.freeL&&b.freeR?'rgba(90,90,200,.8)':'rgba(154,99,38,.75)';x.fillRect(b.x0-fr.x0,b.ya-fr.y0,b.x1-b.x0,b.yb-b.ya);}
+    const L=(q,y)=>LINES._.sx(s,q,'left',y),Rr=(q,y)=>LINES._.sx(s,q,'right',y);
+    for(const q of s.stems){const inRun=s.teeth.includes(q),col=q===s.gamma||q===s.kor?'rgba(79,31,71,.75)':inRun?'rgba(20,110,60,.7)':q===s.tailStem?'rgba(190,30,105,.7)':q===s.bowlStem?'rgba(200,135,20,.75)':'rgba(29,18,25,.55)';
+      x.fillStyle=col;x.beginPath();x.moveTo(L(q,q.inkTop)-fr.x0,q.inkTop-fr.y0);x.lineTo(Rr(q,q.inkTop)-fr.x0,q.inkTop-fr.y0);x.lineTo(Rr(q,q.bot)-fr.x0,q.bot-fr.y0);x.lineTo(L(q,q.bot)-fr.x0,q.bot-fr.y0);x.fill();
+      const top=q.topKind==='flat'?'|':q.topKind,foot={left:'↙',right:'↘',down:'↓',flat:'_',none:'·'}[q.foot]||'';
+      x.fillStyle='#4f1f47';x.fillText(top,(L(q,q.inkTop)+Rr(q,q.inkTop))/2-fr.x0,q.inkTop-fr.y0-0.25*s.S);x.fillText(foot,(L(q,s.B)+Rr(q,s.B))/2-fr.x0,s.B-fr.y0+fs+0.2*s.S);}
+    for(const d of s.dots){x.strokeStyle='#2f7d8c';x.lineWidth=2/k;x.beginPath();x.arc((d.x0+d.x1)/2-fr.x0,(d.y0+d.y1)/2-fr.y0,d.d*0.65,0,7);x.stroke();}return c;}
+  if(st.id==='cut'){const{c,x}=canvasFor(W,H,maxW);drawLogo(x,s,fr,[225,218,223]);
+    const order=['tail','gammaTop','korTop','footLow','lastTooth','run','freeFoot','bowl','dot','endL','endR'],cols=[[190,30,105],[79,31,71],[205,95,30],[230,140,40],[20,110,60],[40,150,90],[20,150,160],[200,135,20],[47,125,140],[90,90,200],[90,90,200]];
+    order.forEach((n,i)=>{const p=s.P[n];if(p&&p.m)drawPiece(x,p,fr.x0,fr.y0,cols[i].concat(200));});return c;}
+  if(st.id==='ref'&&s.ref){const rp=s.ref.full,b=LINES._.box(rp),pad=0.6*s.S,fr2={x0:b[0]-pad,y0:Math.min(b[2],s.A)-pad},W2=b[1]-b[0]+2*pad,H2=Math.max(b[3],s.D)-fr2.y0+pad;
+    const{c,x,k}=canvasFor(W2,H2,maxW);guideLines(x,s,fr2,W2,k,false);const pal=[[79,31,71],[20,110,60],[190,30,105],[200,135,20],[40,90,200]];
+    s.ref.letters.forEach((L,i)=>drawPiece(x,L.p,fr2.x0,fr2.y0,pal[i%pal.length]));return c;}
+  return null;}
+function piecesGrid(){const s=S.s,box=document.createElement('div');box.className='pcs';
+  const NAMES={gammaTop:'رأس Γ (قائم وشرطة إلى اليمين)',korTop:'رأس ㄱ (قائم وشرطة إلى اليسار)',arch:'القوس كله',footLow:'قدم مستديرة وقاعدة',tail:'الحرف النازل وذيله',lastTooth:'آخر سن بقاعدتها',
+    run:'الأسنان قبل الأخيرة',firstTop:'أول سن فوق قدمها',runRest:'بقية الأسنان',lastUp:'الجزء المستقيم من آخر سن',freeFoot:'القدم الحرة',bowl:'الحوض',dot:'النقطة',endR:'طرف الشرطة الأيمن',endL:'طرف الشرطة الأيسر',
+    latStem:'قائم لاتيني مستقيم',latLoop:'عروة ونازل لاتيني'};
+  for(const[n,p]of Object.entries(s.P)){if(!p||!p.m||p.empty)continue;const d=document.createElement('div');d.className='pc';const m=p.m,c=document.createElement('canvas');c.width=m.w+8;c.height=m.h+8;
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmpImage(m,colOf(p)),4,4);
+    const b=document.createElement('b');b.textContent=NAMES[n]||n;const w=document.createElement('span');w.textContent=s.why[n]||'';d.append(c,b,w);box.append(d);}
+  return box;}
+function lettersGrid(){const s=S.s,v=s.variants[S.pick],box=document.createElement('div');box.className='lts';
+  for(const b of v.out.built){const d=document.createElement('div');d.className='lt'+(b.fromLogo?'':' ref');const u=LINES._.union(b.pieces),m=u.m;
+    const c=document.createElement('canvas');c.width=m.w+8;c.height=m.h+8;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+    for(const p of b.pieces)x.drawImage(bmpImage(p.m,colOf(p)),p.x0-u.x0+4,p.y0-u.y0+4);
+    const t=document.createElement('b');t.textContent=b.L.ch;const f=document.createElement('span');f.textContent=({ini:'أول الكلمة',med:'وسط',fin:'آخر',iso:'منفرد'})[b.L.form]+' · '+b.note;d.append(t,c,f);box.append(d);}
+  return box;}
+function showSteps(){const ol=$('#steps');ol.textContent='';const s=S.s;
+  for(const st of s.steps){const li=document.createElement('li'),h=document.createElement('h3');h.textContent=st.title;const p=document.createElement('p');p.textContent=st.text;li.append(h,p,nums(st.nums));
+    if(st.id==='ref'&&s.ranked&&s.ranked.length){li.append(nums(Object.fromEntries(s.ranked.slice(0,5).map((r,i)=>[(i+1)+'. '+r.name,r.chamfer.toFixed(2)]))));
+      const fb=document.createElement('div');fb.className='tools';fb.style.margin='0';
+      for(const r of s.ranked.slice(0,5)){const b=document.createElement('button');b.type='button';b.textContent=r.name;b.setAttribute('aria-pressed',String(s.font&&s.font.id===r.id));
+        b.onclick=()=>{S.font=r.id;run();};fb.append(b);}
+      li.append(fb);}
+    const c=stepPic(st);if(c)li.append(pic(c));
+    if(st.id==='cut')li.append(piecesGrid());
+    if(st.id==='letters')li.append(lettersGrid());
+    ol.append(li);}
+  $('#stepsBox').hidden=false;}
+function showVars(){const box=$('#vars');box.textContent='';const s=S.s,names={box:'و صندوق من القوس',loop:'و من g اللاتيني',parts:'من أجزاء الشعار'};
+  for(const v of Object.keys(s.variants)){const b=document.createElement('button');b.type='button';b.textContent=names[v];b.setAttribute('aria-pressed',String(v===S.pick));
+    b.onclick=()=>{S.pick=v;s.pick=v;show();};box.append(b);}}
+function showKey(){const k=$('#key');k.textContent='';for(const[t,src]of KEY){const s=document.createElement('span'),i=document.createElement('i');i.style.background=`rgb(${COL[src].join(',')})`;s.append(i,t);k.append(s);}}
+function show(){$('#empty').hidden=true;$('#fig').hidden=false;$('#key').hidden=false;$('#tools').hidden=false;showKey();showVars();drawResult();showSteps();}
+
+/* ---------- controls ---------- */
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();
+  im.onload=()=>{S.img=im;S.name=f.name;S.s=null;$('#go').disabled=false;if(!$('#word').value.trim()){$('#word').focus();say('رُفع الشعار. اكتب كلمته والكلمة الجديدة ثم اضغط «اكتب».');return;}run();};
+  im.onerror=()=>say('تعذّر فتح الصورة.',true);im.src=URL.createObjectURL(f);e.target.value='';};   // so that picking the same file again runs again
+$('#go').onclick=run;
+for(const id of['#ltext','#word'])$(id).onkeydown=e=>{if(e.key==='Enter')run();};
+$('#plain').onclick=e=>{S.plain=!S.plain;e.currentTarget.setAttribute('aria-pressed',String(S.plain));drawResult();};
+$('#over').onclick=e=>{S.over=!S.over;e.currentTarget.setAttribute('aria-pressed',String(S.over));drawResult();};
+$('#guides').onclick=e=>{S.guides=!S.guides;e.currentTarget.setAttribute('aria-pressed',String(S.guides));drawResult();};
+$('#png').onclick=()=>{const s=S.s,v=s&&s.variants[S.pick];if(!v)return;const r=v.pic,src=bmpImage(r.black,[0,0,0]),c=document.createElement('canvas');
+  c.width=Math.round(r.W/s.k);c.height=Math.round(r.H/s.k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(src,0,0,c.width,c.height);
+  c.toBlob(bl=>{const u=URL.createObjectURL(bl),a=document.createElement('a');a.download=($('#word').value.trim()||'word').replace(/\s+/g,'-')+'.png';a.href=u;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);},'image/png');};
+$('#svg').onclick=()=>{const s=S.s,v=s&&s.variants[S.pick];if(!v)return;const o=LINES.toSVG(s,v.out),u=URL.createObjectURL(new Blob([o.svg],{type:'image/svg+xml'})),a=document.createElement('a');
+  a.download=($('#word').value.trim()||'word').replace(/\s+/g,'-')+'.svg';a.href=u;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);};
+new ResizeObserver(()=>drawResult()).observe($('#cv'));
+window.linesPage=S;   // the page's state, for its tests
+window.claude?.hot?.snapshot?.(()=>({ltext:$('#ltext').value,word:$('#word').value}));
+function start(d){d=d||{};$('#ltext').value=d.ltext||store.get('ltext')||'';$('#word').value=d.word||store.get('word')||'عروس البحر';loadFonts().then(f=>{S.fonts=f;});}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

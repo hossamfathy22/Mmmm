@@ -1,6 +1,7 @@
 # فرشاة الشعار الخطية — Calligraphic brush from a logo
 
-Browser tool with no build: `engine.js` (the engine) and `index.html` (the page). Upload a logo written with a calligraphy pen. The tool finds the
+Browser tool with no build: `engine.js` (the engine) and `index.html` (the page). A second, separate engine, `piece-engine.js` with
+its page `pieces.html` («محرك القطع»), writes a new word from the logo's own pieces (see *The piece engine* below). Upload a logo written with a calligraphy pen. The tool finds the
 brushes (the three fields of Illustrator's *Calligraphic Brush Options*: Angle, Roundness, Size), the strokes and the order they are
 written in, and redraws the logo stroke by stroke, as the designer in the videos does in Illustrator and FontLab. It then lists the
 designer's steps for that logo: the brush dialogs to create, the strokes to draw, the edits, Expand and the export.
@@ -170,6 +171,13 @@ How a letter is cut out of the logo:
   because that would cut a head, a loop or a tail in two. The reading's own border only pulls weakly.
 - **Each word part keeps its own ink.** A stroke point counts for a letter only on that letter's ink, so word parts that overlap
   in x do not take each other's strokes (ر no longer carries the tall stroke of the س that tucks under it).
+- **The baseline is where the letters end.** It is the row with the most ink, unless a lower row holds about as much (0.9 of it)
+  and at least three letters end on it. In a logo with a hairline along its x-height as heavy as its bar, the most ink is the
+  letters' tops.
+- **A stroke end that only touches a border does not cross it** (within 0.6 nib): the slash of a ك that touches the alef after it
+  stays with the ك.
+- **An alef joined to the letter before it is its upright.** The border runs half a nib right of the upright, not where the
+  columns hold the fewest strokes (where the top bar of a ك reaches over to the alef, the slash of the ك fell to the alef).
 - **Two or three dots drawn as one dash are dots.** A flat piece about a nib thick, wholly under the baseline (or above the
   letters) and a few nibs long, where the text has two or three dots, is read as those dots, not as a body.
 - **لا is parted by its arms, not by an upright border.** Its two arms cross. The left top is the alef's, the right top the lam's.
@@ -179,7 +187,10 @@ How a letter is cut out of the logo:
 Measured on four «نيوبرسيلا» sketches. The logo's own word is written again from the letters cut out of it, then matched against
 the logo (ink overlap, best shift). Before: 32.4 / 36.1 / 41.5 / 42.8, mean 38.2. After: 64.6 / 54.9 / 50.7 / 46.2, mean 54.1.
 Known flaw: in one of the four, لا was not parted. The lam's stem went to the ي before it, so that logo has no alef to lend. «رجوع إلى الشعار» brings the logo back
-untouched. The word exports like the logo. The font is bundled in `fonts/` (SIL OFL 1.1, `fonts/OFL.txt`).
+untouched. The word exports like the logo. The fonts are bundled in `fonts/` and `fonts/ref/` (SIL OFL 1.1, `fonts/OFL.txt`,
+`fonts/ref/OFL.txt`). The last three rules above leave this round trip as it was (54.1, each sketch the same) and raise «عدن»
+below from 18.2 to 20.7 (the other three words unchanged), measured against the previous version; the brush scores of the test
+logos are unchanged too.
 
 Measured on two two-line logos: write one line from the letters of the other line, and match it against the real line. The score
 is ink overlap of the whole word, at the logo's scale, best shift. Because a word is laid out differently from the real one, the
@@ -197,6 +208,217 @@ still guessed. Before the shape rule, ن and ع were borrowed in the wrong shape
 18.9 / 13.4 but did not read as the word, so it was dropped. Known flaw: where the letter reader draws a cell too wide (ل in «على»
 takes the tail of ع), the borrowed letter carries that piece with it. In a third logo (شاي / شات) the second line was not read
 at all, so it could not be tested.
+
+## The piece engine (page «محرك القطع», `pieces.html` + `piece-engine.js`)
+
+A separate engine for logos built from geometric pieces (Kufic logos drawn in Illustrator with the Pen tool and rectangles). It
+writes a new word the way the designer does in two screen recordings of such logos: it cuts, flips and lowers the logo's own
+pieces and never scales them. It shares nothing with the pen engine but the reading of the logo: `engine.js` says which ink
+belongs to which letter of the typed text (its first stroke extraction is enough: on both recorded logos the reading is the same
+as after the full refinement, in under a second instead of minutes). The pen engine's page and results are unchanged.
+
+The designer's steps, each done without a hand:
+
+1. **The logo's pieces**, found from its letters: the alef (its stub from a touching neighbour cut away; a foot that goes one way
+   is a join, a serif both ways stays), a stem with a foot to one side, the tooth (that stem cut down to the ك's top, or the
+   alef's foot turned up as its head), the loop (the ring round the largest counter) and the whole loop letter, the ك's frame
+   without its flag, the ر, a dot (a round mark of the logo, else a circle) and the Latin letters (a «C» open on the right is
+   the ع's head).
+2. **Guide lines from the logo**: the alef's top, the short letters' top, the ك frame's top, the bar (its top and bottom) and the
+   tail line (as far below the bar as the alef rises over the short letters). Where the ك's frame stands higher than the short
+   letters, full-height pieces are lowered by the difference, so their feet become tails below the line.
+3. **The reference font at the logo's own size**, for what the logo lacks: of 18 fonts (`fonts/ref/`, SIL OFL 1.1), the one
+   whose letters, written at the logo's size and redrawn with the logo's pen, lie nearest the logo's own. The pen is a
+   rectangular nib (width × height) fitted on the logo's loop: thick where the logo is thick, a hairline where it is a hairline.
+4. **Each letter from the right by a recipe**: ا ل from the alef (flipped so its foot meets the join); ر ز from the lowered stem
+   or the logo's ر; ع غ from the Latin «C» or the loop opened on the right; ح ج خ from the ك's frame; و from the whole loop
+   letter lowered, or loop + tooth + the ر's tail; س ش from three teeth and a bowl (two lowered stems whose feet meet, or the
+   reference's bowl in the logo's rhythm with the logo's pen); final ى ي as the bowl hanging from the line; ب ت ث ن ي as a tooth,
+   a final one flipped; the logo's own letter where it has it; otherwise the reference font's letter with the logo's pen and
+   the logo's dots.
+5. **One bar at the logo's thickness**, and the designer's spacing: parts of a word close (0.6 of a stem at most), words two
+   stems apart.
+6. **Copies that change one letter**: every other way of making a letter, the rest kept, to choose by eye.
+
+The word is shown under the logo at the same scale on the logo's guide lines, coloured by where each part came from (the logo's
+pieces, borrowed with the logo's pen, the bar, the dots), with each letter's recipe, the copies, the pieces found and the measures.
+«نزّل الكلمة PNG» saves the word at the image's scale. The page opens on a sample drawn by itself in Reem Kufi («الكرم»).
+
+Measured against the designer's own new word on the two recorded logos (baselines aligned, best shift, ink overlap of the word
+and mean of the letters slid over the designer's), with no hand help:
+
+| Logo | Piece engine: word | letters | Pen engine's new word: word | letters |
+|---|---|---|---|---|
+| lowered style (frame above the short letters) | **57.4** | **75.4** | 24.2 | 49.2 |
+| level style (frame with the short letters) | **59.1** | **82.4** | 32.8 | 51.5 |
+
+These are the numbers of the Python prototype the rules were found with (57.4 / 75.4 and 59.4 / 82.0); the page gives the same
+word through its own upload (pixel overlap with the prototype's 1.000 and 0.98). Weak letters: ع (a «C» where the designer drew an
+«a» and an arm), ب and ر in the lowered style; و and س in the level style.
+
+On logos written with a pen (the test logos of this README) the pieces do not exist as such: the guide lines run together or most
+letters are borrowed, and the page says the pen engine suits the logo better.
+
+## The line engine (page «محرك الخطوط», `lines.html` + `line-engine.js`)
+
+A third engine, for logos whose letters are built from lines: uprights, thin flat strokes, a run of teeth, a letter going down
+under the line. It follows the designer's line method: a letter is read as lines, not as a picture. ع is an upright on the left
+with a flat stroke leaving its top to the right («[»); ح is an upright on the right with a flat stroke leaving its top to the
+left («]»); ل is a tall tooth; س is three teeth and a bowl. The logo is searched for the upright and the flat stroke that meet
+the same way, they are cut out where the white separates them, made longer only along their own slant (a stem) or their own
+flat stroke (its cross-section repeated), never scaled, bent or turned, and put together on the logo's own guide lines with the
+logo's own letter spacing. It shares no code with the other two engines.
+
+Every step is recorded with its numbers and shown on the page with a picture and an Arabic explanation:
+
+1. **The ink**: the logo in black and white, worked at a scale where its stem is about 72 px across (so cuts stay smooth). The
+   Arabic line is the one whose widest joined piece is widest for its height (Latin letters stand apart).
+2. **The slant**: the shear that makes the column profile sharpest, made exact from what the found stems still lean.
+3. **Stem and hairline**: rows of the same width standing on each other in the upright picture (a chain is followed only while
+   its middle stays on the line fitted on its upper part, so a foot does not bend it); the hairline is the most common height
+   of short vertical runs.
+4. **The guide lines**: the stems' tops (T) and the short teeth's (T2) from the most common tops, the line (B) where most
+   columns end, the lowest tail (D), the highest ink that is not a dot (A).
+5. **The parts by lines**: for each upright, the kind of top (cut flat, or a flat stroke leaving it to the right Γ or to the
+   left ㄱ) and of foot (followed down its own ink: going left, going right, going down); the thin flat strokes and whether their
+   ends are free; the run of teeth (flat tops, feet going left, joined); the bowl (a foot running right as a long flat base);
+   the tail; the dot; and from a Latin line a straight stem and a letter with a loop and a descender, moved onto the Arabic line.
+6. **The cuts**: each part is cut where the white separates it: between two teeth in the middle of the notch's white (row by
+   row), between the two uprights under a shared flat stroke in the middle of the white between them, a bowl's base where it is
+   still flat, a free foot where the white above it is deepest; ink that comes in with a region but is not joined is dropped.
+7. **The reference font**: the logo's own word (Persian letters read as their Arabic twins) is written in each of 22 fonts
+   (`fonts/ref/`, SIL OFL 1.1; four at weight 700 added: El Messiri, Changa, Cairo, Beiruti) on the logo's line and slant, at the
+   size that fits best, and ranked by how far its outline lies from the logo's (chamfer distance in the logo's pixels). The new
+   word is written in the nearest font (or one the user picks among the top five) and split into its letters (each prefix drawn
+   with a zero-width joiner keeps the joining form). The reference is read, not drawn with: it gives ع's arm and ح's head beyond
+   their upright (the upright taken as the straight line on the logo's slant that best follows the font's curved side), the
+   final س's bowl length, the dots' places and the gap between words. The lengths of a letter's parts are taken in proportion,
+   as the designer takes them: by the spacing between one letter and the next. The logo's own word is written with the reference
+   at the same size, the white between its letters that do not join is measured, and the logo's own letter gap divided by it is
+   the proportion (on the test logo 20 / 28.7 = 0.70 with Cairo 700); ع's arm, ح's head and the bowl's length are the reference's
+   times that proportion. The gap between words stays the reference's (taking it in proportion too made the word worse: 55%).
+8. **The spacing**: between letters the logo's own gap (the white between neighbouring uprights that do not touch); between
+   words the reference's at the same size.
+9. **Each letter by lines**, from the right: a joined run of tooth letters takes the logo's run of teeth unit by unit (each tooth
+   with its own foot between two notch cuts; longer runs repeat the middle unit), ل lengthened up to the highest line, ح raised to
+   the stems' line with the ㄱ head stretched to the reference's length and given the logo's own free end of a flat stroke; ع is
+   the Γ top with the round foot under it, both arms to the reference's length with the logo's free ends; ر ز the logo's
+   descending letter; و a box (the whole arch, the round foot and base closing it, the descent and tail under its right leg) or
+   the Latin loop letter, whichever is closer to the reference's و (set on the line with their right ends together); ا the Latin straight stem (or a tooth's straight part) lengthened up; a final س its teeth, the last
+   with the free tooth's foot lengthened down to the lowest line, and the logo's bowl lowered as much, kept whole (never pushed
+   closer to the foot than 0.6 of a stem), and joined by the base stroke. A letter the logo has no parts for is shown in red from the reference font, not hidden.
+10. **The word**: letters placed at the logo's spacing, joined letters joined on the line by the logo's thin base stroke, a tail
+    cut short (with a round end of its own width) where the next letter comes down, then the dots. It is shown under the logo at
+    the same scale on its guide lines, coloured by where each part came from, over the reference if asked, with the و copies.
+
+Checked against a word built by hand, step by step, with this method on a test logo (the logo stays local, as all test logos
+do): the reading is within a pixel of the hand measurements for every guide line, and within a pixel for stem, hairline,
+spacing and slant (0.005); all 14 parts cut by hand are found and cut by the engine, overlapping the hand cuts at
+96–99.6% (the two small flat-stroke ends 87 and 94%); the whole word, built with the hand-built word's lengths, overlaps it
+at 88.9% at three times the logo's pixels, every letter within 1.6 px of its place. The engine on its own (its own font choice,
+its own lengths, its own choice of و) overlaps the hand-built word at 86% (it was 61% before the lengths were taken in proportion
+to the spacing, the bowl kept whole and و chosen by closeness to the reference): ع's arm comes out 26.6 px where it had been judged
+by eye at 27, ح's head 32 where it had been 37.
+
+**Every letter read by its lines.** Before building, each letter of the reference is read the way the designer reads it
+(`readLetter`): the ink's middle line (thinned) is cut into straight strokes where it turns, and from those the letter's uprights,
+what each has at its top (a flat stroke going right «Γ», going left «ㄱ», both «T», or nothing), what it has at its foot (the line
+going right, left, both ways, a tail going down, or nothing), a bowl under the line, closed counters and dots; the page says it in
+words for every letter (step «قراءة كل حرف بخطوطه»). Read this way on all 100 letter forms of a reference font, ح is «an upright on
+the right with a flat stroke going left from its top» and ع «an upright with a flat stroke going right from its top», as the
+designer taught. Letters with no rule of their own are then built from that reading (`buildByLines`): each upright from the logo's
+upright with the same head (Γ from the logo's Γ corner, ㄱ from its ㄱ head, a free top from a tooth, raised to the logo's line the
+reference's top is nearest) and the same foot (a tooth's feet, the foot going right, a straight cut, the tail), a closed counter
+from the logo's arch made as wide as the counter and closed by the thin stroke, a bowl from the logo's bowl, the line from the
+logo's thin stroke. The rules for ع ر و س ا ل ب ح are kept as they were (with the hand-built word's lengths it is unchanged, 88.9%); the general rule
+builds the others, which before fell back to the reference letter in red.
+
+The reference fonts' ranking puts the four 700-weight fonts within 3% of each other on that logo; the page uses the nearest
+and offers the others.
+
+**The logo's own letters** (step «حروف الشعار نفسه مقروءة بخطوطها», when the logo's text is given). The logo's word is written
+with the reference and laid along the logo's ink, the reference's width stretched to the logo's. Each piece of the logo's ink goes
+to the group of joined letters it lies over; inside a group two letters are parted where the ink between them is thinnest along
+the logo's slant, near where the reference parts them, and only through a single stroke lying on the line (the join), never
+through a column that crosses a closed counter or a tail. Dots and hamzas go to the letter under or over them. Each letter is then
+read by its lines. A letter of the new word that the logo has, in the same form, is taken whole, its old join cut off on the right
+so the new word's join takes its place (where the method's own cut part is that same ink, as the logo's ر in a logo with a tail,
+the part is used, so a word built before is unchanged: 86.0%, and 87.2% at the best shift). The logo's letters also give what the
+parts step finds only in pairs of stems: a head bending left «ㄱ» from a letter of one upright that has one (as د), used for ح,
+and turned over as «Γ» for ع (ع and ح are the same two lines, the flat one leaving from the left in ع and from the right in ح);
+and a closed counter alone (as ـمـ) for و.
+
+**A logo with nothing under the line.** Where no part of the logo goes down, ر and و still need their tail: the logo's straight
+upright comes down from the letter's head on its right (a tooth's straight part for ر, the right side of the closed counter for و)
+and goes on under the line slanting left, as deep as the reference's tail goes and at its slope (how far left its lowest rows
+reach for how deep it goes), both by the logo's proportion; under the line the stroke is made wider by as much as it leans, so it
+keeps the upright's thickness across it. On a logo of that kind (heavy, flat, no tail, no Γ/ㄱ corner) «عروس البحر» comes out with
+all 9 letters from the logo: س ا ل whole, ب from its teeth, ع and ح from its د, و from its م with the tail, ر with the tail; a
+bowl is only taken from a stem that does not reach the top line (a tall stem with a base running right is a ك, not a bowl).
+
+**Measured against true answers** (`tests/bench.js`). A logo made by hand has no right answer to compare with, so the bench makes
+logos whose answer is known: each of the reference fonts in turn plays the logo (the logo's word is written in it), the engine is
+given every other family as its references (never the logo's own), and what it writes is set against the new word written in the
+logo's own font, at the same size and on the same baseline (overlap of the two shapes, IoU, at the best small shift). The same
+overlap is taken for the chosen reference font alone, the new word typed in it with nothing from the logo: the logo's parts are
+worth something only where the engine comes closer to the true answer than that. On a two-word logo phrase → «عروس البحر» over 22 fonts
+the first run gave 33.6% against 41.0% for the reference alone: the parts made it worse. The pictures (each letter in its own
+colour over the true answer in grey, `NOTES=1 OUT=dir`) showed why, and each cause was fixed in general:
+
+- the letter gap was read between uprights, and an upright's neighbour can be in the same letter or cross it (a lam-alef), so a
+  logo could come out with a gap below nothing and its letters on top of each other; a gap is never below nothing, and where the
+  logo's own letters are found the gap is read again between them (the uprights' reading is kept where both agree);
+- the two halves of a lam-alef are one crossed shape, and are not taken as the ordinary ل or ا;
+- a logo's part under the line can be a bowl (it comes back up on the left, as a س's), which as it is reads ن, not ر: ر takes its
+  right half, cut where the reference's ر ends, never before the bowl's lowest point; where no upright of the logo goes down into a
+  hanging bowl, the logo's upright is lengthened down to the line over the bowl's right arm, then halved the same way; و is the
+  logo's closed counter with that tail on its right;
+- a middle letter is taken from the logo's initial one (and the other way round), as a final from an isolated one;
+- in a logo of one thickness (no thin stroke) the join on the line is as thick as a stem's width, so no join was found, none was
+  laid, and a join was not told from the letter's body; the join's thickness is now read where two uprights of one piece meet on
+  the line, and a join is what is no taller than that;
+- one upright found twice on the same column (a tooth whose foot goes both right and down) was taken for a neighbour, and the
+  descending part was cut through its middle;
+- two letters that join are put apart by the white the reference leaves between them, in the logo's proportion for joined letters
+  (read the same way on the logo's own word); letters that do not join keep the logo's one letter gap, as the designer set it;
+- the space between words, where the logo has two, is the reference's space in the new word times the logo's space against the
+  reference's between the same two letters of the logo's word (the letters on either side of a space are not the same ones): on
+  the bench it comes within a few pixels of the true answer's (320 for 322, 301 for 293);
+- a short letter built from the logo (a ر) is put side by side with its neighbour wherever the reference has them side by side:
+  their bands, read along the slant, must not overlap where the reference's do not (a short ر slid under ح's head);
+- a bowl's left arm going down is not a ر's tail;
+- the head «ㄱ» for ح (and, turned, «Γ» for ع) is taken first from a letter built that way (د), else from a short letter whose
+  head is at least a stem long, never from a tall letter; and it is made as long beyond its upright as the reference's head (ع's
+  arm), in the logo's proportion, carried on along its own direction;
+- a logo with no run of teeth still gives an upright to lengthen: its straightest short upright;
+- a ر cut from a bowl's right half that ends before the reference's reach is carried on flat along the bowl's bottom (the part's
+  own direction) to the reach, rather than stopping at the lowest point;
+- a و's tail with no ink on the row where it is set against the head (it starts lower) is set by its top under the head's right
+  edge (it had stayed where it was in the logo, the word's width away);
+- a reference letter is cut as "this prefix minus the one before", which leaves specks along the word where two drawings differ
+  by a pixel; they stretched the letter's box and pushed the next letters away, and are dropped;
+- a closed counter with uprights only at its sides (a م's) is still the counter for و.
+
+After these the same bench gives 51.3% against 41.0% for the reference alone, and 20 of the 22 fonts come closer to the true
+answer than their reference does (letters made from the logo: 173 of 198).
+
+A hamza is no longer taken for the logo's dot (a dot is solid: one run on every row and column), and the join laid across is one
+stroke of the logo's join thickness (it was the two edges of the line with white between them). The logo worked by hand stays at 86.0% of the hand result (87.2% at
+the best shift), and «عروس البحر» on a second logo of two words stays 9 of 9.
+
+**The reading check.** A letter made from the logo's parts is set against the reference's letters in the same form (each one's
+body without its dots, so letters that differ only by dots are one shape): the mean distance between the outlines (chamfer), the
+reference letter put on the built one's middle and line, a little wider or narrower and to either side, in stems. Where another
+letter is clearly nearer (by a fifth; for the logo's own letter taken as it is, by two fifths), or the letter is nearly a stem
+away from its own everywhere, it reads as another letter and the reference's letter is used, with the reason in its note. On the
+logos with their words given it set aside a ر that read ه and a ب cut with a ك's stroke that read س; the nine letters on each
+of those two logos all pass. On the bench the mean is unchanged (51.4%): wrong letters it removes are as many as right ones it
+doubts, in the naskh fonts.
+
+**The word as SVG** (button «نزّل الكلمة SVG»). The new word's outline is traced from its pixels, smoothed, broken at its corners
+(a turn of more than 50°) and fitted with cubic Bézier curves (each stretch to within a quarter of a working pixel of the traced
+edge), then written in the logo's own pixels as one even-odd path, ready for Illustrator. On the two logos above the SVG covers the
+engine's picture to 99% with about 300 points for the word.
 
 ## Copying repeats (option «انسخ الأجزاء المتكررة», on)
 
@@ -432,6 +654,22 @@ changed nothing on the test logos.
 `node tests/run.js [images-dir]` draws the demo and each logo listed in `tests/baseline.json` that is found in the folder (default
 `tests/images`, not committed: the logos belong to their owners) and fails if a number drops more than 0.1 points; `--update` rewrites
 the baseline.
+
+`node tests/pieces.js [logo=text ...]` opens the piece engine's page on its own sample and fails on a page error, a word not
+written, a letter of the sample's word not made from its pieces, no copies, or a page wider than a 400 px phone; logos given
+(looked up in `tests/images`) must be written without an error.
+
+`node tests/lines.js [logo[=logo word][@font] ...]` opens the line engine's page empty and on each logo given (from
+`tests/images`) and fails on a page error, a page wider than a 400 px phone, a run that neither writes the word nor says why, or a
+word whose SVG (filled at the working scale) covers the engine's picture less than 95%;
+a `<logo>.check.json` beside a logo (also kept out of git) holds hand measurements of it, which the reading must match
+within their tolerances, and how many letters must all come from the logo's parts.
+
+`node tests/bench.js "logo word" ["new word" [font-id ...]]` runs the line engine's bench with true answers on the reference fonts
+in `fonts/ref` (each plays the logo in turn) and prints, per font, the letters made from the logo, the overlap with the true
+answer and with the reference font alone, and the means; `PX` sets the logo's size (default 150), `OUT=dir` saves the pictures and
+`NOTES=1` prints the measures (with the true answer's own space between words beside the engine's), what each letter was made
+from, and where a letter's ink is narrower than its box. It makes and keeps no image of anyone's logo.
 
 `node tests/engine.js [images-dir]` runs the engine alone (`tests/engine.html` loads only `engine.js`, with no page around it)
 on the same logos and fails if its numbers differ from `tests/baseline.json`: the engine must give what the page gives.
